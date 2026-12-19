@@ -54,16 +54,31 @@ impl Drop for TempDirGuard {
 }
 
 fn isolated_paths(root: &Path) -> AppPaths {
-    let config_home = root.join("config");
-    let data_home = root.join("data");
-    let state_home = root.join("state");
-    AppPaths::resolve_for(TargetPlatform::Linux, move |key| match key {
-        "XDG_CONFIG_HOME" => Some(OsString::from(&config_home)),
-        "XDG_DATA_HOME" => Some(OsString::from(&data_home)),
-        "XDG_STATE_HOME" => Some(OsString::from(&state_home)),
-        _ => None,
-    })
-    .expect("resolve isolated Linux AppPaths")
+    #[cfg(target_os = "windows")]
+    {
+        let config_home = root.join("config");
+        let data_home = root.join("data");
+        AppPaths::resolve_for(TargetPlatform::Windows, move |key| match key {
+            "APPDATA" => Some(OsString::from(&config_home)),
+            "LOCALAPPDATA" => Some(OsString::from(&data_home)),
+            _ => None,
+        })
+        .expect("resolve isolated Windows AppPaths")
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let config_home = root.join("config");
+        let data_home = root.join("data");
+        let state_home = root.join("state");
+        AppPaths::resolve_for(TargetPlatform::Linux, move |key| match key {
+            "XDG_CONFIG_HOME" => Some(OsString::from(&config_home)),
+            "XDG_DATA_HOME" => Some(OsString::from(&data_home)),
+            "XDG_STATE_HOME" => Some(OsString::from(&state_home)),
+            _ => None,
+        })
+        .expect("resolve isolated Linux AppPaths")
+    }
 }
 
 #[derive(Clone, Default)]
