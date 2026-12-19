@@ -1,0 +1,25 @@
+//! Application shell library exposing structured logging, the async-to-UI bridge, and UI state.
+
+pub mod bridge;
+pub mod logging;
+pub mod services;
+pub mod state;
+
+pub use bridge::{AppHandleWaker, BridgeConfig, BridgeError, BridgeHandle, RuneWaker, UiBridge};
+pub use logging::{LogGuard, LoggingStatus, init_logging, try_init};
+pub use services::{Phase1Services, StartupConfig, init_tls_provider, load_startup_config};
+pub use state::{AppState, MAX_NOTIFICATIONS, PendingTofuChallenge};
+
+#[cfg(test)]
+mod tests {
+    use emumble_core::ConnectionPhase;
+
+    use super::AppState;
+
+    #[test]
+    fn app_state_defaults_disconnected() {
+        let state = AppState::default();
+        assert_eq!(state.connection_phase, ConnectionPhase::Disconnected);
+        assert!(!state.is_connected());
+    }
+}

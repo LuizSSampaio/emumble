@@ -1,3 +1,31 @@
 [target.x86_64-pc-windows-gnu]
 linker = "x86_64-w64-mingw32-gcc"
+# Note: `rustc -C ar` was removed and Cargo 1.100.0 ignores this key harmlessly;
+# `cc-rs` reads `AR_x86_64_pc_windows_gnu` from `[env]` below.
 ar = "x86_64-w64-mingw32-ar"
+
+[env]
+# Defaults for Linux -> Windows (MinGW-w64) cross-compilation.
+# `force = false` preserves Nix /nix/store/... overrides from `devenv.nix` and user shells.
+# Note: `aws-lc-sys 0.48.0` requires the MinGW GCC POSIX thread model (`<pthread.h>` and `-pthread`);
+# on Debian/Ubuntu install `gcc-mingw-w64-x86-64-posix` / `g++-mingw-w64-x86-64-posix`.
+# Keep the generic `x86_64-w64-mingw32-gcc` name (not `-gcc-posix`) to avoid `cmake-0.1.58`'s
+# `replace("gcc", "windres")` heuristic turning it into a nonexistent `windres-posix` binary.
+CC_x86_64_pc_windows_gnu = { value = "x86_64-w64-mingw32-gcc", force = false }
+CXX_x86_64_pc_windows_gnu = { value = "x86_64-w64-mingw32-g++", force = false }
+AR_x86_64_pc_windows_gnu = { value = "x86_64-w64-mingw32-ar", force = false }
+
+# Prevent `aws-lc-sys` from probing host Linux `openssl.pc` during Windows cross-builds
+# (its `pkg_config_candidates()` helper is compiled under `#[cfg(unix)]` on the host).
+AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu = { value = "0", force = false }
+
+# Safe fallback to `aws-lc-sys`'s bundled COFF `.obj` files when `nasm` is missing from PATH.
+# When `nasm` IS installed (`devenv.nix` / CI), `aws-lc-sys` still prefers compiling from source.
+AWS_LC_SYS_PREBUILT_NASM = { value = "1", force = false }
+
+# Do NOT set global `PKG_CONFIG_ALLOW_CROSS = "1"` here: it leaks host Linux `.pc` files
+# into cross-builds when `FFMPEG_DIR` or a Windows sysroot is unset.
+# Instead, when adding native Windows C-FFI crates (Phase 2+), pass target-scoped variables:
+#   FFMPEG_DIR=/path/to/ffmpeg-win64-lgpl-shared
+#   PKG_CONFIG_SYSROOT_DIR_x86_64_pc_windows_gnu=/path/to/mingw-sysroot
+#   PKG_CONFIG_PATH_x86_64_pc_windows_gnu=/path/to/mingw-sysroot/lib/pkgconfig

@@ -1,0 +1,11 @@
+[package]
+name = "emumble-mumble"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+emumble-core.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+rustls.workspace = true

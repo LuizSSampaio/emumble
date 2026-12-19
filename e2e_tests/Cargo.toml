@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "emumble-e2e-tests"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dev-dependencies]
+emumble-core = { path = "../crates/emumble-core" }
+emumble-mumble = { path = "../crates/emumble-mumble" }
+emumble-audio = { path = "../crates/emumble-audio" }
+emumble-media = { path = "../crates/emumble-media" }
+emumble-vdo = { path = "../crates/emumble-vdo" }
+emumble-app = { path = "../crates/emumble-app" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "974a6c17c2a99c0d04e817ebe3fb7d29394bd37b" }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "std", "tls12"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

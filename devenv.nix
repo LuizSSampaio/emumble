@@ -7,21 +7,41 @@
 }:
 
 let
-  # Runtime libraries loaded via dlopen by rune-window, wgpu, and audio backends on Linux
+  # Canonical warning-free MinGW-w64 (MSVCRT ABI matching Rust's x86_64-pc-windows-gnu).
+  # Replaces deprecated alias `pkgs.pkgsCross.mingwW64`.
+  mingwPkgs = pkgs.pkgsCross.mingw-msvcrt-x86_64;
+
+  # Runtime libraries loaded via dlopen by rune-window, rune-media-av, wgpu,
+  # audio, capture, and media backends on Linux.
+  # Note: lib.makeLibraryPath picks the `lib` output when present (ffmpeg, dbus, fontconfig)
+  # and falls back to `out` otherwise.
   linuxRuntimeLibs = with pkgs; [
+    # GPU / windowing / fonts
     vulkan-loader
     libGL
     wayland
     libxkbcommon
-    xorg.libX11
-    xorg.libXcursor
-    xorg.libXrandr
-    xorg.libXi
-    xorg.libxcb
-    alsa-lib
-    libpulseaudio
     fontconfig
     freetype
+
+    # X11 / XShm / screen capture (canonical lowercase names; replace deprecated xorg.libX*)
+    libx11
+    libxext # provides XShm
+    libxfixes
+    libxcomposite
+    libxdamage
+    libxcursor
+    libxrandr
+    libxi
+    libxcb
+
+    # Audio, media & IPC
+    alsa-lib
+    libpulseaudio
+    pipewire
+    libopus
+    ffmpeg
+    dbus
   ];
 in
 {
@@ -44,48 +64,72 @@ in
   };
 
   packages = with pkgs; [
+    # Core build tools (nasm satisfies aws-lc-sys natively; AWS_LC_SYS_PREBUILT_NASM=1
+    # is only a fallback on hosts without nasm on PATH)
     git
     pkg-config
     cmake
+    nasm
     protobuf
 
     # C/C++ & bindgen support
     llvmPackages.clang
 
-    # Linux audio & codec dependencies (cpal, opus, tls)
+    # Linux audio, media, codec, IPC & TLS dependencies (bare packages so devenv links
+    # bin/lib/dev/include into $DEVENV_PROFILE and mkShell's getDev feeds pkg-config)
     alsa-lib
+    libpulseaudio
+    pipewire
     libopus
+    ffmpeg # unversioned ffmpeg is ffmpeg_9 (9.0.2); swap to ffmpeg_7/ffmpeg_8 if future ffmpeg-next needs an older major
+    dbus
     openssl
     fontconfig
     freetype
 
-    # Linux GPU & windowing libraries (rune / wgpu / wayland / x11)
+    # Linux GPU, windowing & X11/XShm capture libraries (canonical lowercase attrs; replace xorg.libX*)
     vulkan-loader
     libGL
     wayland
     libxkbcommon
-    xorg.libX11
-    xorg.libXcursor
-    xorg.libXrandr
-    xorg.libXi
-    xorg.libxcb
+    libx11
+    libxext # provides XShm
+    libxfixes
+    libxcomposite
+    libxdamage
+    libxcursor
+    libxrandr
+    libxi
+    libxcb
 
-    # Windows cross-compilation toolchain (MinGW-w64)
-    pkgsCross.mingwW64.stdenv.cc
+    # Windows cross-compilation toolchain (MinGW-w64, MSVCRT ABI)
+    # Note: pinned nixpkgs defaults MinGW GCC threads to `windows.mcfgthreads`, whereas
+    # `aws-lc-sys 0.48.0` (`aws-lc/crypto/internal.h:37-42` + `builder/cc_builder.rs:298-304`)
+    # includes `<pthread.h>` and passes `-pthread` under MinGW GCC (`__MINGW32__ && !__clang__`).
+    # Nix users hitting missing `<pthread.h>` should overlay/use `windows.pthreads`.
+    mingwPkgs.stdenv.cc
   ];
 
   env = {
-    # Expose dlopen'd GPU, Wayland/X11, and audio libraries on Linux
+    # Expose dlopen'd GPU, Wayland/X11/XShm, audio, PipeWire, FFmpeg, and D-Bus libs on Linux.
+    # PKG_CONFIG_PATH is intentionally NOT overridden here: devenv passes `packages` into
+    # pkgs.mkShell (strictDeps unset), so pkg-config's setup hook automatically populates
+    # PKG_CONFIG_PATH with every package's `dev` output and transitive propagatedBuildInputs
+    # (both lib/pkgconfig and share/pkgconfig).
     LD_LIBRARY_PATH = lib.makeLibraryPath linuxRuntimeLibs;
 
     # Bindgen support
     LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
 
-    # Windows (x86_64-pc-windows-gnu) cross-compilation toolchain for Cargo & cc-rs
-    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = "${pkgs.pkgsCross.mingwW64.stdenv.cc}/bin/x86_64-w64-mingw32-gcc";
-    CC_x86_64_pc_windows_gnu = "${pkgs.pkgsCross.mingwW64.stdenv.cc}/bin/x86_64-w64-mingw32-gcc";
-    CXX_x86_64_pc_windows_gnu = "${pkgs.pkgsCross.mingwW64.stdenv.cc}/bin/x86_64-w64-mingw32-g++";
-    AR_x86_64_pc_windows_gnu = "${pkgs.pkgsCross.mingwW64.stdenv.cc.bintools.bintools_bin}/bin/x86_64-w64-mingw32-ar";
+    # Windows (x86_64-pc-windows-gnu) cross-compilation toolchain for Cargo & cc-rs.
+    # Do NOT set PKG_CONFIG_ALLOW_CROSS=1 globally (would leak Linux .pc files into MinGW).
+    # Do NOT hardcode FFMPEG_DIR: pass your prebuilt BtbN/FFmpeg-Builds MinGW FFmpeg SDK
+    # (win64-lgpl-shared / win64-gpl-shared) via `export FFMPEG_DIR=/path/to/ffmpeg-win64`.
+    # AWS_LC_SYS_PREBUILT_NASM is also intentionally omitted because `pkgs.nasm` is on PATH.
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = "${mingwPkgs.stdenv.cc}/bin/x86_64-w64-mingw32-gcc";
+    CC_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc}/bin/x86_64-w64-mingw32-gcc";
+    CXX_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc}/bin/x86_64-w64-mingw32-g++";
+    AR_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc.bintools.bintools_bin}/bin/x86_64-w64-mingw32-ar";
   };
 
   scripts = {
@@ -93,23 +137,49 @@ in
       cargo check --target x86_64-unknown-linux-gnu "$@"
     '';
     check-windows.exec = ''
-      cargo check --target x86_64-pc-windows-gnu "$@"
+      if [ -n "''${FFMPEG_DIR:-}" ]; then
+        PKG_CONFIG_ALLOW_CROSS=1 \
+        PKG_CONFIG_PATH_x86_64_pc_windows_gnu="''${FFMPEG_DIR}/lib/pkgconfig" \
+        AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu=0 \
+          cargo check --target x86_64-pc-windows-gnu "$@"
+      else
+        cargo check --target x86_64-pc-windows-gnu "$@"
+      fi
     '';
     build-windows.exec = ''
-      cargo build --target x86_64-pc-windows-gnu "$@"
+      if [ -n "''${FFMPEG_DIR:-}" ]; then
+        PKG_CONFIG_ALLOW_CROSS=1 \
+        PKG_CONFIG_PATH_x86_64_pc_windows_gnu="''${FFMPEG_DIR}/lib/pkgconfig" \
+        AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu=0 \
+          cargo build --target x86_64-pc-windows-gnu "$@"
+      else
+        cargo build --target x86_64-pc-windows-gnu "$@"
+      fi
     '';
   };
 
   enterShell = ''
     echo "emumble devenv ready (Rust $(rustc --version | cut -d' ' -f2), targets: linux + windows-gnu)"
+    if [ -z "''${FFMPEG_DIR:-}" ]; then
+      echo "Hint: set FFMPEG_DIR to a BtbN/FFmpeg-Builds MinGW FFmpeg SDK (win64-lgpl-shared / win64-gpl-shared) for future ffmpeg-sys-next Windows builds."
+    fi
   '';
 
+  # Note: devenv executes enterTest with `set -euo pipefail`.
   enterTest = ''
     echo "Verifying toolchain..."
     rustc --version
     cargo --version
-    x86_64-w64-mingw32-gcc --version
-    pkg-config --modversion opus alsa
+    nasm --version
+    cmake --version
     protoc --version
+    x86_64-w64-mingw32-gcc --version
+    x86_64-w64-mingw32-g++ --version
+    x86_64-w64-mingw32-ar --version
+    pkg-config --modversion \
+      opus alsa \
+      libavcodec libavformat libavutil libswscale libswresample \
+      libpipewire-0.3 libpulse dbus-1 \
+      x11 xext xfixes xcomposite xdamage xrandr xi xcursor xcb
   '';
 }

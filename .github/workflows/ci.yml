@@ -1,0 +1,232 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  fmt:
+    name: Format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+  linux:
+    name: Linux (clippy, test, check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux native toolchain and dev libraries
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            cmake \
+            nasm \
+            protobuf-compiler \
+            libclang-dev \
+            libopus-dev \
+            libasound2-dev \
+            libpipewire-0.3-dev \
+            libpulse-dev \
+            libavcodec-dev \
+            libavformat-dev \
+            libavutil-dev \
+            libswscale-dev \
+            libswresample-dev \
+            libavdevice-dev \
+            libavfilter-dev \
+            libdbus-1-dev \
+            libx11-dev \
+            libxext-dev \
+            libxfixes-dev \
+            libxcomposite-dev \
+            libxdamage-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libxcursor-dev \
+            libxcb1-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libfontconfig1-dev \
+            libfreetype-dev \
+            libwayland-dev \
+            libssl-dev \
+            libvulkan-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --workspace --locked
+
+      - name: Check Linux target
+        run: cargo check --workspace --target x86_64-unknown-linux-gnu --locked
+
+  windows-gnu-cross:
+    name: Windows GNU Cross (Linux -> MinGW)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+      CC_x86_64_pc_windows_gnu: x86_64-w64-mingw32-gcc
+      CXX_x86_64_pc_windows_gnu: x86_64-w64-mingw32-g++
+      AR_x86_64_pc_windows_gnu: x86_64-w64-mingw32-ar
+      PKG_CONFIG_ALLOW_CROSS: "1"
+      AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install MinGW-w64 POSIX toolchain and build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-mingw-w64-x86-64-posix \
+            g++-mingw-w64-x86-64-posix \
+            binutils-mingw-w64-x86-64 \
+            nasm \
+            cmake \
+            pkg-config \
+            unzip
+
+          # aws-lc-sys 0.48.0 requires MinGW GCC's POSIX thread model (<pthread.h> and -pthread).
+          gcc_ver="$(x86_64-w64-mingw32-gcc -v 2>&1)"
+          if [[ -x /usr/bin/x86_64-w64-mingw32-gcc-posix && "${gcc_ver}" != *"Thread model: posix"* ]]; then
+            sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix
+            gcc_ver="$(x86_64-w64-mingw32-gcc -v 2>&1)"
+          fi
+          gxx_ver="$(x86_64-w64-mingw32-g++ -v 2>&1)"
+          if [[ -x /usr/bin/x86_64-w64-mingw32-g++-posix && "${gxx_ver}" != *"Thread model: posix"* ]]; then
+            sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix
+            gxx_ver="$(x86_64-w64-mingw32-g++ -v 2>&1)"
+          fi
+          if [[ "${gcc_ver}" != *"Thread model: posix"* ]]; then
+            echo "error: expected x86_64-w64-mingw32-gcc to use Thread model: posix" >&2
+            printf '%s\n' "${gcc_ver}" >&2
+            exit 1
+          fi
+          if [[ "${gxx_ver}" != *"Thread model: posix"* ]]; then
+            echo "error: expected x86_64-w64-mingw32-g++ to use Thread model: posix" >&2
+            printf '%s\n' "${gxx_ver}" >&2
+            exit 1
+          fi
+          echo "Verified MinGW-w64 POSIX thread model"
+
+      - name: Cache FFmpeg Windows SDK
+        id: cache-ffmpeg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ffmpeg-win64
+          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-v1
+
+      - name: Download and configure FFmpeg Windows SDK
+        # Uses FFmpeg-Builds/FFmpeg-Builds (canonical repo after BtbN/FFmpeg-Builds redirect).
+        # Selects win64-lgpl-shared (LGPLv2.1+ dynamic DLLs; avoids GPL copyleft while keeping
+        # hardware encoders NVENC/AMF/QSV plus OpenH264, SVT-AV1, VPx, and Opus).
+        env:
+          FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
+          FFMPEG_CACHE_DIR: ${{ runner.temp }}/ffmpeg-win64
+          FFMPEG_CACHE_HIT: ${{ steps.cache-ffmpeg.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [[ "${FFMPEG_CACHE_HIT}" != "true" ]]; then
+            archive="$(mktemp --suffix=.zip)"
+            trap 'rm -f "${archive}"' EXIT
+            curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused -o "${archive}" "${FFMPEG_URL}"
+            rm -rf "${FFMPEG_CACHE_DIR}"
+            mkdir -p "${FFMPEG_CACHE_DIR}"
+            unzip -q "${archive}" -d "${FFMPEG_CACHE_DIR}"
+          fi
+          ffmpeg_dir="$(find "${FFMPEG_CACHE_DIR}" -mindepth 1 -maxdepth 2 -type d -exec test -d '{}/include/libavutil' -a -d '{}/lib' ';' -print -quit)"
+          if [[ -z "${ffmpeg_dir}" ]]; then
+            echo "error: could not locate FFmpeg include/libavutil and lib/ under ${FFMPEG_CACHE_DIR}" >&2
+            exit 1
+          fi
+          # Write target-scoped pkg-config path (NOT global PKG_CONFIG_PATH) so host .pc files do not interfere.
+          echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
+          echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          env-vars: AWS_LC_SYS_PREBUILT_NASM AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER CC_x86_64_pc_windows_gnu CXX_x86_64_pc_windows_gnu AR_x86_64_pc_windows_gnu
+
+      - name: Check workspace for Windows GNU
+        run: cargo check --workspace --target x86_64-pc-windows-gnu --locked
+
+      - name: Build core and mumble crates for Windows GNU
+        run: cargo build -p emumble-core -p emumble-mumble --target x86_64-pc-windows-gnu --locked
+
+      - name: Build app binary for Windows GNU
+        run: cargo build -p emumble-app --target x86_64-pc-windows-gnu --locked
+
+  windows-native:
+    name: Windows Native (clippy, test)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          env-vars: AWS_LC_SYS_PREBUILT_NASM
+
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --workspace --locked
