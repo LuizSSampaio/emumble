@@ -664,8 +664,14 @@ mod tests {
         // Verify resolve_for never creates directories on disk.
         let tmp = tempfile::tempdir().expect("tempdir");
         let missing_home = tmp.path().join("does-not-exist-home");
+        #[cfg(not(target_os = "windows"))]
         let resolved = AppPaths::resolve_for(TargetPlatform::Linux, |k| {
             (k == "HOME").then(|| missing_home.clone().into_os_string())
+        })
+        .expect("resolve_for with missing dir");
+        #[cfg(target_os = "windows")]
+        let resolved = AppPaths::resolve_for(TargetPlatform::Windows, |k| {
+            matches!(k, "APPDATA" | "LOCALAPPDATA").then(|| missing_home.clone().into_os_string())
         })
         .expect("resolve_for with missing dir");
         assert!(!missing_home.exists());
