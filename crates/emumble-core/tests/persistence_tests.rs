@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 
 use emumble_core::config::{
     AudioSettings, ClientIdentityMeta, DEFAULT_MUMBLE_PORT, DEFAULT_VDO_SIGNALING_URL,
