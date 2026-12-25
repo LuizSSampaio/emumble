@@ -291,7 +291,7 @@ impl VideoFrameMeta {
 
     /// Returns the display aspect ratio (`width / height`) if both dimensions are positive.
     pub fn aspect_ratio(&self) -> Option<f32> {
-        (self.width > 0 && self.height > 0).then(|| self.width as f32 / self.height as f32)
+        (self.width > 0 && self.height > 0).then_some(self.width as f32 / self.height as f32)
     }
 }
 

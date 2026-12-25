@@ -226,7 +226,7 @@ impl AudioStreamConfig {
     /// Returns the nominal buffer duration in milliseconds if `sample_rate_hz > 0`.
     pub fn frame_duration_ms(&self) -> Option<f32> {
         (self.sample_rate_hz > 0)
-            .then(|| (self.buffer_frames as f32 * 1000.0) / self.sample_rate_hz as f32)
+            .then_some((self.buffer_frames as f32 * 1000.0) / self.sample_rate_hz as f32)
     }
 
     /// Computes total interleaved samples per buffer using overflow-safe arithmetic.
