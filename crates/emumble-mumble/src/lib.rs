@@ -1,12 +1,33 @@
 //! Mumble protocol, TLS control channel, and voice transport boundary.
 //!
 //! Phase 1 provides the decoupled trait, DTO, non-blocking stub client, and `rustls`
-//! (`aws-lc-rs`) TLS configuration contracts; concrete `mumble-client-protocol`, TOFU
-//! verification, client certificate loading, and voice transport land in Phase 2 (`#3`).
+//! (`aws-lc-rs`) TLS configuration contracts; Phase 2 adds [`LiveMumbleClient`] uniting
+//! TOFU verification, client certificates, UDP server ping, session state mirror,
+//! HTML sanitization, and OCB2-AES128 / Opus voice transport.
 
+pub mod client;
+pub mod html;
+pub mod identity;
+pub mod query;
+pub mod session;
 pub mod tls;
 pub mod traits;
+pub mod voice;
 
+pub use client::{LiveMumbleClient, LiveMumbleConfig};
+pub use html::{parse_sanitized_to_blocks, sanitize_and_parse, sanitize_mumble_html};
+pub use identity::{
+    ClientKeyAlgorithm, GeneratedClientIdentity, IdentityError, IdentityFormat,
+    LoadedClientIdentity, export_pem_bundle, export_pkcs12_bundle, generate_self_signed_identity,
+    load_identity_for_tls,
+};
+pub use query::{QueryError, ping_server_udp};
+pub use session::{EventTranslator, ServerStateMirror, SessionError, SessionPacketTap};
+pub use tls::cert_parse::{ParsedCertDetails, TlsCertParseError, extract_cert_details};
+pub use tls::tofu::{
+    InMemoryTofuStore, PendingTofuSlot, SessionPinSet, TofuLookup, TofuServerCertVerifier,
+    TofuTrustStore, build_protocol_cert_verifier,
+};
 pub use tls::{
     CertificateDer, CertifiedKey, ClientConfig, ClientConnection, CryptoProvider,
     DigitallySignedStruct, HandshakeSignatureValid, PrivateKeyDer, ResolvesClientCert,
@@ -15,6 +36,11 @@ pub use tls::{
     default_crypto_provider, install_crypto_provider, server_name_from_endpoint, validate_provider,
 };
 pub use traits::{
-    BoxFuture, MumbleClient, MumbleClientState, MumbleConnectRequest, MumbleError,
-    PendingTofuChallenge, ServerPingInfo, StubMumbleClient, TofuResolution,
+    BoxFuture, ClientIdentityProvider, MumbleClient, MumbleClientState, MumbleConnectRequest,
+    MumbleError, MumbleSessionControl, NoopClientIdentityProvider, PendingTofuChallenge,
+    ServerPingInfo, StubMumbleClient, TofuResolution,
+};
+pub use voice::{
+    DEFAULT_JITTER_LATENCY_MS, JitterBufferPool, JitterConfig, LiveVoicePipeline,
+    OPUS_SAMPLE_RATE_HZ, OpusVoiceChannels, SpeakerPcmFrame, VoiceError, VoicePipelineConfig,
 };

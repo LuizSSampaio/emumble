@@ -178,6 +178,15 @@ pub enum MumbleError {
 
     #[error("TOFU certificate rejected by user for {0}")]
     TofuRejected(ServerEndpointKey),
+
+    #[error("TOFU verification required for {0}")]
+    TofuVerificationRequired(ServerEndpointKey),
+
+    #[error("server rejected login ({reason}): {message}")]
+    ServerRejected { reason: String, message: String },
+
+    #[error("mumble connection failed: {0}")]
+    ConnectionFailed(String),
 }
 
 impl From<MumbleError> for EmumbleError {

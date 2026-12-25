@@ -5,10 +5,12 @@
 //! No permissive `AcceptAllVerifier` is exported here; callers must inject a real TOFU
 //! [`ServerCertVerifier`] implementation (wired in Phase 2, `#3`).
 
+pub mod cert_parse;
 mod client_config;
 mod provider;
 #[cfg(test)]
 mod tests;
+pub mod tofu;
 
 pub use client_config::{
     TofuTlsConfig, build_client_config, build_client_config_with_client_auth_cert,

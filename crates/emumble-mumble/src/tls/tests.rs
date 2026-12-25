@@ -1,6 +1,7 @@
 //! Test doubles and crypto provider unit tests for `emumble-mumble::tls`.
 
 mod client_config;
+mod tofu;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
