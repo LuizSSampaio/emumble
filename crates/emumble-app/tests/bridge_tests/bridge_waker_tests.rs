@@ -36,6 +36,7 @@ fn bridge_custom_handler_tofu_challenge_and_waker_counts() {
                 }
                 BackendCommand::Shutdown => CoordinatorControl::Stop,
                 BackendCommand::Disconnect => CoordinatorControl::Continue,
+                _ => CoordinatorControl::Continue,
             }
         }
     }
@@ -152,4 +153,54 @@ fn bridge_drain_events_returns_false_on_empty_and_noop_events() {
         .expect("send disconnect");
     assert!(waker.wait_for_at_least(3, TEST_WAIT_TIMEOUT));
     assert!(!bridge.handle().drain_events(&mut state));
+}
+
+#[test]
+fn bridge_wake_then_drain_and_poll_before_wake_are_race_free() {
+    // 1. Immediately draining after wake() observes the emitted state change every time.
+    let waker = Arc::new(CountingWaker::new());
+    let mut bridge = UiBridge::start(waker.clone()).expect("start bridge");
+    let handle = bridge.handle();
+    let mut state = AppState::default();
+    assert!(wait_until(TEST_WAIT_TIMEOUT, || {
+        handle.drain_events(&mut state) && state.backend_ready
+    }));
+
+    for _ in 0..40 {
+        let wakes_before = waker.count();
+        handle
+            .send_command(BackendCommand::Connect {
+                bookmark_id: None,
+                endpoint: sample_endpoint(),
+                username: "alice".to_owned(),
+                password: None,
+                identity_id: None,
+            })
+            .expect("send connect");
+        assert!(waker.wait_for_at_least(wakes_before + 1, TEST_WAIT_TIMEOUT));
+        assert!(
+            handle.drain_events(&mut state),
+            "drain_events immediately after wake must observe queued event"
+        );
+        // Drain any remaining events from the Connect transition before the next iteration.
+        while handle.drain_events(&mut state) {}
+    }
+    bridge.shutdown();
+
+    // 2. Polling until BackendReady always observes wake() having already run.
+    for _ in 0..20 {
+        let start_waker = Arc::new(CountingWaker::new());
+        let mut start_bridge = UiBridge::start(start_waker.clone()).expect("start bridge");
+        let start_handle = start_bridge.handle();
+        let mut start_state = AppState::default();
+        assert!(wait_until(TEST_WAIT_TIMEOUT, || {
+            let _ = start_handle.drain_events(&mut start_state);
+            start_state.backend_ready
+        }));
+        assert!(
+            start_waker.count() >= 1,
+            "BackendReady drained before wake() completed"
+        );
+        start_bridge.shutdown();
+    }
 }

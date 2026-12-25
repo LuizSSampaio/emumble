@@ -33,6 +33,7 @@ pub(super) fn exercise_settings_and_reload(
         master_output_gain: 1.5,
         opus_bitrate_bps: 64_000,
         opus_frame_ms: 10,
+        opus_vbr: false,
     };
     store.set_audio_settings(audio.clone()).expect("set audio");
 

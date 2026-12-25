@@ -6,11 +6,16 @@ use std::time::Duration;
 
 mod handle;
 mod handler;
+mod identity_access;
+mod identity_ops;
+mod live_handler;
+mod live_ops;
 mod runtime;
 mod waker;
 
 pub use handle::BridgeHandle;
 pub use handler::{BackendHandler, CoordinatorControl, DefaultBackendHandler};
+pub use live_handler::LiveBackendHandler;
 pub use runtime::UiBridge;
 pub use waker::{AppHandleWaker, EventEmitter, RuneWaker};
 

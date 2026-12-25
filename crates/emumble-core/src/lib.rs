@@ -9,8 +9,13 @@ pub mod store;
 pub use config::{AppConfig, CURRENT_SCHEMA_VERSION};
 pub use error::{EmumbleError, Result};
 pub use events::{
-    AppEvent, BackendCommand, ConnectionPhase, NoopUiWaker, NoticeLevel, TrustedServerCertSummary,
-    UiWaker,
+    AdminUserAction, AppEvent, BackendCommand, ChannelCreateSpec, ChannelEditSpec, ChatTarget,
+    ClientCertAlgorithmDto, ClientIdentitySummary, ConnectionPhase, IdentityFormatDto,
+    MumbleBanEntry, MumbleChannel, MumblePermissionDenied, MumbleRegisteredUser,
+    MumbleServerConfig, MumbleServerSnapshot, MumbleUser, MumbleUserStats, NoopUiWaker,
+    NoticeLevel, RichTextBlock, RichTextBlockKind, RichTextSpan, RichTextStyle,
+    SanitizedTextMessage, ServerPingSummary, TrustedServerCertSummary, UiWaker, VoiceLinkMetrics,
+    VoiceTargetChannelSpec, VoiceTransportKind,
 };
 pub use ids::{IdentityId, ServerEndpointKey, ServerId, UserKey, UserOverrideKey};
 pub use paths::{AppPaths, TargetPlatform};

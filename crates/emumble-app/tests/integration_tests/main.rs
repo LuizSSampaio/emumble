@@ -1,4 +1,6 @@
 mod helpers;
+mod mumble_live;
+mod mumble_state_ping;
 
 use std::fs;
 use std::sync::Arc;

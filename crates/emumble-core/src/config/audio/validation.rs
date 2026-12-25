@@ -129,6 +129,7 @@ impl AudioSettings {
                 .opus_bitrate_bps
                 .clamp(MIN_OPUS_BITRATE_BPS, MAX_OPUS_BITRATE_BPS),
             opus_frame_ms: self.opus_frame_ms,
+            opus_vbr: self.opus_vbr,
         };
         out.validate()?;
         Ok(out)

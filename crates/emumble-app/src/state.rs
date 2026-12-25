@@ -1,15 +1,26 @@
 //! Pure UI state model and `rune` view rendering for the `emumble` application shell.
 
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::fmt;
+
 use emumble_core::{
-    AppEvent, ConnectionPhase, NoticeLevel, ServerEndpointKey, TrustedServerCertSummary,
+    AppEvent, ClientIdentitySummary, ConnectionPhase, IdentityFormatDto, IdentityId,
+    MumbleBanEntry, MumbleChannel, MumbleRegisteredUser, MumbleServerSnapshot, MumbleUser,
+    MumbleUserStats, NoticeLevel, SanitizedTextMessage, ServerEndpointKey, ServerPingSummary,
+    TrustedServerCertSummary, VoiceLinkMetrics, VoiceTransportKind,
 };
 
+mod apply;
+mod mumble_views;
 mod render;
 
 pub use render::{render, view};
 
 /// Maximum number of recent notifications retained in [`AppState::notifications`].
 pub const MAX_NOTIFICATIONS: usize = 100;
+
+/// Maximum number of recent chat messages retained in [`AppState::chat_messages`].
+pub const MAX_CHAT_MESSAGES: usize = 200;
 
 /// Active TOFU certificate verification challenge awaiting a user decision.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,12 +31,73 @@ pub struct PendingTofuChallenge {
 }
 
 /// Pure UI-thread state rendered by [`render`] / [`view`].
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct AppState {
     pub connection_phase: ConnectionPhase,
     pub pending_tofu: Option<PendingTofuChallenge>,
     pub notifications: Vec<(NoticeLevel, String)>,
     pub backend_ready: bool,
+    pub pending_tofu_san: Vec<String>,
+    pub ping_results: BTreeMap<ServerEndpointKey, ServerPingSummary>,
+    pub server_snapshot: Option<MumbleServerSnapshot>,
+    pub channels: BTreeMap<u32, MumbleChannel>,
+    pub users: BTreeMap<u32, MumbleUser>,
+    pub permissions: BTreeMap<u32, u32>,
+    pub chat_messages: VecDeque<SanitizedTextMessage>,
+    pub user_stats: BTreeMap<u32, MumbleUserStats>,
+    pub registered_users: Vec<MumbleRegisteredUser>,
+    pub ban_list: Vec<MumbleBanEntry>,
+    pub voice_transport: Option<VoiceTransportKind>,
+    pub speaking_sessions: BTreeSet<u32>,
+    pub voice_metrics: Option<VoiceLinkMetrics>,
+    pub client_identities: Vec<ClientIdentitySummary>,
+    pub last_exported_identity: Option<(IdentityId, IdentityFormatDto, Vec<u8>)>,
+}
+
+struct RedactedExport<'a>(&'a Option<(IdentityId, IdentityFormatDto, Vec<u8>)>);
+
+impl fmt::Debug for RedactedExport<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            None => f.write_str("None"),
+            Some((id, format, bytes)) => f
+                .debug_struct("Some")
+                .field("id", id)
+                .field("format", format)
+                .field("bytes_len", &bytes.len())
+                .field("bytes", &"[REDACTED]")
+                .finish(),
+        }
+    }
+}
+
+impl fmt::Debug for AppState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppState")
+            .field("connection_phase", &self.connection_phase)
+            .field("pending_tofu", &self.pending_tofu)
+            .field("notifications", &self.notifications)
+            .field("backend_ready", &self.backend_ready)
+            .field("pending_tofu_san", &self.pending_tofu_san)
+            .field("ping_results", &self.ping_results)
+            .field("server_snapshot", &self.server_snapshot)
+            .field("channels", &self.channels)
+            .field("users", &self.users)
+            .field("permissions", &self.permissions)
+            .field("chat_messages", &self.chat_messages)
+            .field("user_stats", &self.user_stats)
+            .field("registered_users", &self.registered_users)
+            .field("ban_list", &self.ban_list)
+            .field("voice_transport", &self.voice_transport)
+            .field("speaking_sessions", &self.speaking_sessions)
+            .field("voice_metrics", &self.voice_metrics)
+            .field("client_identities", &self.client_identities)
+            .field(
+                "last_exported_identity",
+                &RedactedExport(&self.last_exported_identity),
+            )
+            .finish()
+    }
 }
 
 impl AppState {
@@ -60,49 +132,6 @@ impl AppState {
     /// Note: [`AppEvent::Notification`] always appends via bounded FIFO eviction and returns
     /// `true`, even if the buffer was already full of identical entries.
     pub fn apply_event(&mut self, event: AppEvent) -> bool {
-        match event {
-            AppEvent::BackendReady => {
-                if self.backend_ready {
-                    false
-                } else {
-                    self.backend_ready = true;
-                    true
-                }
-            }
-            AppEvent::ConnectionStateChanged(phase) => {
-                let phase_changed = self.connection_phase != phase;
-                self.connection_phase = phase;
-                let cleared_tofu = if phase != ConnectionPhase::TofuPromptRequired {
-                    self.pending_tofu.take().is_some()
-                } else {
-                    false
-                };
-                phase_changed || cleared_tofu
-            }
-            AppEvent::TofuChallenge {
-                endpoint,
-                cert,
-                previous_sha256,
-            } => {
-                let challenge = PendingTofuChallenge {
-                    endpoint,
-                    cert,
-                    previous_sha256,
-                };
-                if self.connection_phase == ConnectionPhase::TofuPromptRequired
-                    && self.pending_tofu.as_ref() == Some(&challenge)
-                {
-                    false
-                } else {
-                    self.connection_phase = ConnectionPhase::TofuPromptRequired;
-                    self.pending_tofu = Some(challenge);
-                    true
-                }
-            }
-            AppEvent::Notification { level, message } => {
-                self.push_notification(level, message);
-                true
-            }
-        }
+        apply::apply_event(self, event)
     }
 }

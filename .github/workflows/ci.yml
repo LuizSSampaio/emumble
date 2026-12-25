@@ -17,6 +17,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
 jobs:
   fmt:
@@ -115,6 +116,7 @@ jobs:
       PKG_CONFIG_ALLOW_CROSS: "1"
       AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
       AWS_LC_SYS_PREBUILT_NASM: "1"
+      LIBOPUS_NO_PKG: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,9 +213,10 @@ jobs:
   windows-native:
     name: Windows Native (clippy, test)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       AWS_LC_SYS_PREBUILT_NASM: "1"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -226,7 +229,7 @@ jobs:
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          env-vars: AWS_LC_SYS_PREBUILT_NASM
+          env-vars: AWS_LC_SYS_PREBUILT_NASM CARGO_PROFILE_DEV_DEBUG
 
       - name: Run clippy
         run: cargo clippy --workspace --all-targets -- -D warnings

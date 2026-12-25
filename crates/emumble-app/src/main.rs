@@ -1,18 +1,19 @@
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use emumble_app::bridge::{BridgeConfig, RuneWaker, UiBridge};
+use emumble_app::bridge::{BridgeConfig, LiveBackendHandler, RuneWaker, UiBridge};
 use emumble_app::logging::init_logging;
-use emumble_app::services::{Phase1Services, init_tls_provider, load_startup_config};
+use emumble_app::services::{LiveServices, init_tls_provider, load_startup_config};
 use emumble_app::state::{self, AppState};
 use emumble_core::{AppPaths, ConfigStore, NoticeLevel, UiWaker};
+use emumble_mumble::LiveMumbleConfig;
 use rune::{AppSpec, Cx, El, Tx, Waker};
 
 #[derive(Default)]
 struct AppShell {
     ui: AppState,
-    config_store: Option<ConfigStore>,
-    services: Option<Phase1Services>,
+    config_store: Option<Arc<Mutex<ConfigStore>>>,
+    services: Option<LiveServices>,
     bridge: Option<UiBridge>,
 }
 
@@ -20,7 +21,7 @@ impl AppShell {
     fn new(ui: AppState, config_store: Option<ConfigStore>) -> Self {
         Self {
             ui,
-            config_store,
+            config_store: config_store.map(|store| Arc::new(Mutex::new(store))),
             services: None,
             bridge: None,
         }
@@ -29,26 +30,51 @@ impl AppShell {
 
 fn setup_shell(shell: &mut AppShell, waker: Waker) {
     let ui_waker: Arc<dyn UiWaker> = Arc::new(RuneWaker(waker));
-    let services = Phase1Services::with_waker(Arc::clone(&ui_waker));
-    services.log_summary();
+    let mumble_cfg = LiveMumbleConfig::default();
 
-    match &shell.config_store {
-        Some(store) => tracing::debug!(
-            bookmarks = store.bookmarks().len(),
-            trusted_certs = store.trusted_certs().len(),
-            identities = store.identities().len(),
-            "AppShell attached to loaded ConfigStore"
-        ),
-        None => tracing::debug!("AppShell running with default in-memory settings"),
-    }
+    let services_res = match &shell.config_store {
+        Some(store) => {
+            let guard = store.lock().unwrap_or_else(|e| e.into_inner());
+            tracing::debug!(
+                bookmarks = guard.bookmarks().len(),
+                trusted_certs = guard.trusted_certs().len(),
+                identities = guard.identities().len(),
+                "AppShell attached to loaded ConfigStore"
+            );
+            drop(guard);
+            LiveServices::from_config_store(Arc::clone(store), Arc::clone(&ui_waker), mumble_cfg)
+        }
+        None => {
+            tracing::debug!("AppShell running with default in-memory settings");
+            LiveServices::in_memory(Arc::clone(&ui_waker), mumble_cfg)
+        }
+    };
 
-    match UiBridge::start_with_services(ui_waker, BridgeConfig::default(), services.clone()) {
-        Ok(bridge) => {
-            shell.services = Some(services);
-            shell.bridge = Some(bridge);
+    let bridge_res = match services_res {
+        Ok(services) => {
+            services.log_summary();
+            shell.services = Some(services.clone());
+            UiBridge::start_with_handler(
+                ui_waker,
+                BridgeConfig::default(),
+                LiveBackendHandler::with_services(services),
+            )
         }
         Err(err) => {
+            tracing::error!(error = %err, "failed to initialize live Mumble services");
+            shell.ui.push_notification(
+                NoticeLevel::Error,
+                format!("Live services failed to initialize: {err}"),
+            );
+            UiBridge::start(ui_waker)
+        }
+    };
+
+    match bridge_res {
+        Ok(bridge) => shell.bridge = Some(bridge),
+        Err(err) => {
             tracing::error!(error = %err, "failed to start async UI bridge");
+            shell.services = None;
             shell.ui.push_notification(
                 NoticeLevel::Error,
                 format!("Backend failed to start: {err}"),
