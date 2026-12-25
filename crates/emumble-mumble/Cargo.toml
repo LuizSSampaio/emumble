@@ -2,6 +2,7 @@
 name = "emumble-mumble"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 emumble-core.workspace = true

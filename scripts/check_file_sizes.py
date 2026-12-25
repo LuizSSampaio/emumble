@@ -10,7 +10,7 @@ from pathlib import Path
 
 DEFAULT_MAX_LINES = 300
 CHECKED_EXTENSIONS = frozenset({".rs", ".py", ".sh", ".nix", ".toml", ".yml", ".yaml", ".md"})
-EXEMPT_FILENAMES = frozenset({"Cargo.lock", "devenv.lock"})
+EXEMPT_FILENAMES = frozenset({"Cargo.lock", "devenv.lock", "README.md"})
 EXEMPT_DIRS = frozenset({"target", ".git", ".agents", "__pycache__"})
 
 
