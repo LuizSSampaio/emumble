@@ -60,6 +60,7 @@ pub struct AudioSettings {
     pub master_output_gain: f32,
     pub opus_bitrate_bps: u32,
     pub opus_frame_ms: u16,
+    pub opus_vbr: bool,
 }
 
 impl Default for AudioSettings {
@@ -78,6 +79,7 @@ impl Default for AudioSettings {
             master_output_gain: DEFAULT_MASTER_OUTPUT_GAIN,
             opus_bitrate_bps: DEFAULT_OPUS_BITRATE_BPS,
             opus_frame_ms: DEFAULT_OPUS_FRAME_MS,
+            opus_vbr: true,
         }
     }
 }
@@ -98,6 +100,12 @@ struct RawAudioSettings {
     master_output_gain: f32,
     opus_bitrate_bps: u32,
     opus_frame_ms: u16,
+    #[serde(default = "default_true")]
+    opus_vbr: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for RawAudioSettings {
@@ -117,6 +125,7 @@ impl Default for RawAudioSettings {
             master_output_gain: d.master_output_gain,
             opus_bitrate_bps: d.opus_bitrate_bps,
             opus_frame_ms: d.opus_frame_ms,
+            opus_vbr: d.opus_vbr,
         }
     }
 }
@@ -139,6 +148,7 @@ impl TryFrom<RawAudioSettings> for AudioSettings {
             master_output_gain: raw.master_output_gain,
             opus_bitrate_bps: raw.opus_bitrate_bps,
             opus_frame_ms: raw.opus_frame_ms,
+            opus_vbr: raw.opus_vbr,
         };
         settings.validate()?;
         Ok(settings)

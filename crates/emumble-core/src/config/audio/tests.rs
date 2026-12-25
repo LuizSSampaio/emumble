@@ -16,6 +16,7 @@ fn defaults_and_partial_serde_roundtrip() {
     assert_eq!(def.master_output_gain, 1.0);
     assert_eq!(def.opus_bitrate_bps, 40_000);
     assert_eq!(def.opus_frame_ms, 20);
+    assert!(def.opus_vbr);
     def.validate().expect("default audio settings valid");
 
     // Partial TOML fills missing fields and ignores unknown fields.
@@ -26,6 +27,7 @@ fn defaults_and_partial_serde_roundtrip() {
     assert_eq!(partial.opus_frame_ms, 10);
     assert_eq!(partial.master_output_gain, 1.0);
     assert!(partial.aec_enabled);
+    assert!(partial.opus_vbr);
 
     let full = AudioSettings {
         input_device_id: Some("mic-usb-1".to_owned()),
@@ -41,6 +43,7 @@ fn defaults_and_partial_serde_roundtrip() {
         master_output_gain: 2.0,
         opus_bitrate_bps: MAX_OPUS_BITRATE_BPS,
         opus_frame_ms: 10,
+        opus_vbr: false,
     };
     let toml_text = toml::to_string_pretty(&full).expect("toml ser");
     let decoded_toml: AudioSettings = toml::from_str(&toml_text).expect("toml de");

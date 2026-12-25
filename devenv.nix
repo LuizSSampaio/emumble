@@ -141,9 +141,11 @@ in
         PKG_CONFIG_ALLOW_CROSS=1 \
         PKG_CONFIG_PATH_x86_64_pc_windows_gnu="''${FFMPEG_DIR}/lib/pkgconfig" \
         AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu=0 \
+        LIBOPUS_NO_PKG=1 \
           cargo check --target x86_64-pc-windows-gnu "$@"
       else
-        cargo check --target x86_64-pc-windows-gnu "$@"
+        LIBOPUS_NO_PKG=1 \
+          cargo check --target x86_64-pc-windows-gnu "$@"
       fi
     '';
     build-windows.exec = ''
@@ -151,9 +153,11 @@ in
         PKG_CONFIG_ALLOW_CROSS=1 \
         PKG_CONFIG_PATH_x86_64_pc_windows_gnu="''${FFMPEG_DIR}/lib/pkgconfig" \
         AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu=0 \
+        LIBOPUS_NO_PKG=1 \
           cargo build --target x86_64-pc-windows-gnu "$@"
       else
-        cargo build --target x86_64-pc-windows-gnu "$@"
+        LIBOPUS_NO_PKG=1 \
+          cargo build --target x86_64-pc-windows-gnu "$@"
       fi
     '';
   };

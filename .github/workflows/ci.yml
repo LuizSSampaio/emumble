@@ -17,6 +17,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
 jobs:
   fmt:
@@ -115,6 +116,7 @@ jobs:
       PKG_CONFIG_ALLOW_CROSS: "1"
       AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
       AWS_LC_SYS_PREBUILT_NASM: "1"
+      LIBOPUS_NO_PKG: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

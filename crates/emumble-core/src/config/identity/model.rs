@@ -191,15 +191,28 @@ pub struct IdentityImportRequest {
 }
 
 impl IdentityImportRequest {
-    /// Derives validated [`ClientIdentityMeta`] for persistence in `identities.toml`.
+    /// Derives validated [`ClientIdentityMeta`] using container-byte fingerprints
+    /// for persistence in `identities.toml`.
     pub fn to_metadata(&self) -> Result<ClientIdentityMeta> {
         let (sha1_hex, sha256_hex) = self.material.fingerprints();
+        self.to_metadata_with_cert_hashes(&sha1_hex, &sha256_hex)
+    }
+
+    /// Derives validated [`ClientIdentityMeta`] using explicit leaf X.509 DER
+    /// fingerprints (`sha1_hex` 40-hex, `sha256_hex` 64-hex).
+    pub fn to_metadata_with_cert_hashes(
+        &self,
+        sha1_hex: &str,
+        sha256_hex: &str,
+    ) -> Result<ClientIdentityMeta> {
+        let normalized_sha1 = normalize_sha1_hex(sha1_hex)?;
+        let normalized_sha256 = normalize_sha256_hex(sha256_hex)?;
         let meta = ClientIdentityMeta {
             id: self.id.clone(),
             label: validate_label(&self.label)?,
             common_name: self.common_name.clone(),
-            sha1_hex,
-            sha256_hex,
+            sha1_hex: normalized_sha1,
+            sha256_hex: normalized_sha256,
             format: self.format,
             relative_path: managed_relative_path(&self.id, self.format),
             created_at_unix: self.created_at_unix,

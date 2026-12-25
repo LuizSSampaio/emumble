@@ -23,6 +23,9 @@ AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu = { value = "0", force = false }
 # When `nasm` IS installed (`devenv.nix` / CI), `aws-lc-sys` still prefers compiling from source.
 AWS_LC_SYS_PREBUILT_NASM = { value = "1", force = false }
 
+# CMake 4 compatibility for bundled native builds (e.g., opusic-sys / libopus 1.5).
+CMAKE_POLICY_VERSION_MINIMUM = { value = "3.5", force = false }
+
 # Do NOT set global `PKG_CONFIG_ALLOW_CROSS = "1"` here: it leaks host Linux `.pc` files
 # into cross-builds when `FFMPEG_DIR` or a Windows sysroot is unset.
 # Instead, when adding native Windows C-FFI crates (Phase 2+), pass target-scoped variables:

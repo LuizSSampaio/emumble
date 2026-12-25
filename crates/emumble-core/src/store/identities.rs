@@ -35,13 +35,34 @@ impl ConfigStore {
     /// `identities.toml`. Rolls back the written file if metadata persistence fails.
     pub fn import_identity(&mut self, req: IdentityImportRequest) -> Result<ClientIdentityMeta> {
         let meta = req.to_metadata()?;
+        self.import_identity_inner(meta, req.material.as_bytes())
+    }
+
+    /// Imports a managed client identity using explicit leaf X.509 DER fingerprints
+    /// (`sha1_hex` 40-hex, `sha256_hex` 64-hex) so `.pem` and `.p12` conversions
+    /// preserve the same leaf-certificate identity hash.
+    pub fn import_identity_with_cert_hashes(
+        &mut self,
+        req: IdentityImportRequest,
+        sha1_hex: &str,
+        sha256_hex: &str,
+    ) -> Result<ClientIdentityMeta> {
+        let meta = req.to_metadata_with_cert_hashes(sha1_hex, sha256_hex)?;
+        self.import_identity_inner(meta, req.material.as_bytes())
+    }
+
+    fn import_identity_inner(
+        &mut self,
+        meta: ClientIdentityMeta,
+        bytes: &[u8],
+    ) -> Result<ClientIdentityMeta> {
         let mut preview = self.identities.clone();
         preview.add(meta.clone())?;
 
         let dest = preview.resolve_path(&self.paths.certs_dir, &meta.id)?;
         ensure_no_symlinks_under(&self.paths.certs_dir, &meta.relative_path, &dest)?;
 
-        storage::write_atomic(&dest, req.material.as_bytes(), FileSensitivity::Secret)?;
+        storage::write_atomic(&dest, bytes, FileSensitivity::Secret)?;
 
         if let Err(err) = self.identities.add(meta.clone()) {
             let _ = std::fs::remove_file(&dest);
