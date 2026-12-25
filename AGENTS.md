@@ -8,7 +8,7 @@
 - **Maximum file length:** **300 lines** per file (measured by newline/line count, enforced by `scripts/check_file_sizes.py` and CI).
 - **Target length:** **80–250 lines** per file. Split before approaching the 300-line ceiling rather than squeezing code onto fewer lines.
 - **Applies to:** `.rs`, `.py`, `.sh`, `.nix`, `.toml`, `.yml`, `.yaml`, and `.md` files.
-- **Exempt:** Generated lockfiles (`Cargo.lock`, `devenv.lock`), build outputs (`target/`), `.git/`, and local scratch state (`.agents/`).
+- **Exempt:** `README.md`, generated lockfiles (`Cargo.lock`, `devenv.lock`), build outputs (`target/`), `.git/`, and local scratch state (`.agents/`).
 
 ### How to Structure Code
 1. **Split by responsibility**, not arbitrarily by line number:
