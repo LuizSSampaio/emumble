@@ -27,12 +27,16 @@ async fn state_sync_welcome_preservation_tree_and_permissions() {
         .unwrap();
     let (client, mut rx) = make_client(store, Arc::new(NoopClientIdentityProvider));
 
+    let (post_connect_tx, post_connect_rx) = tokio::sync::oneshot::channel::<()>();
+    let (remove_tx, remove_rx) = tokio::sync::oneshot::channel::<()>();
+
     let srv = tokio::spawn({
         let server = Arc::clone(&server);
         async move {
             let mut conn = server.accept_tls().await.unwrap();
             conn.complete_login(&server, 1, 72_000, "<b>Sync Welcome</b>")
                 .await;
+            post_connect_rx.await.expect("post-connect barrier");
 
             // ServerConfig with a DIFFERENT welcome_text must NOT clobber ServerSync welcome!
             conn.send_msg(
@@ -110,6 +114,7 @@ async fn state_sync_welcome_preservation_tree_and_permissions() {
                 },
             )
             .await;
+            remove_rx.await.expect("remove barrier");
             conn.send_msg(
                 MessageType::UserRemove,
                 &proto::UserRemove {
@@ -135,13 +140,19 @@ async fn state_sync_welcome_preservation_tree_and_permissions() {
         .connect(MumbleConnectRequest::new(endpoint, "alice"))
         .await
         .unwrap();
+    let _ = post_connect_tx.send(());
     client.query_permissions(2).unwrap();
 
-    let (mut got_perms, mut got_denied, mut got_ch_rm, mut got_u_rm) = (false, false, false, false);
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
-    while !(got_perms && got_denied && got_ch_rm && got_u_rm) {
-        let rem = deadline.saturating_duration_since(tokio::time::Instant::now());
-        match tokio::time::timeout(rem, rx.recv()).await.unwrap().unwrap() {
+    // Phase A: wait for permissions & denial before the server removes channel 2 and user 20.
+    let (mut got_perms, mut got_denied) = (false, false);
+    let perms_deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while !(got_perms && got_denied) {
+        let rem = perms_deadline.saturating_duration_since(tokio::time::Instant::now());
+        let ev = tokio::time::timeout(rem, rx.recv())
+            .await
+            .expect("timed out waiting for PermissionsUpdated / PermissionDenied")
+            .expect("event channel closed");
+        match ev {
             AppEvent::PermissionsUpdated {
                 channel_id: 2,
                 permissions: 0x1f,
@@ -149,6 +160,25 @@ async fn state_sync_welcome_preservation_tree_and_permissions() {
             AppEvent::PermissionDenied(d) if d.reason.as_deref() == Some("no mute perm") => {
                 got_denied = true;
             }
+            _ => {}
+        }
+    }
+
+    let mid = client.server_snapshot().expect("mid snapshot");
+    assert!(mid.channels.iter().any(|c| c.id == 2));
+    assert!(mid.users.iter().any(|u| u.session == 20));
+    let _ = remove_tx.send(());
+
+    // Phase B: wait for channel and user removals after releasing the barrier.
+    let (mut got_ch_rm, mut got_u_rm) = (false, false);
+    let rm_deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while !(got_ch_rm && got_u_rm) {
+        let rem = rm_deadline.saturating_duration_since(tokio::time::Instant::now());
+        let ev = tokio::time::timeout(rem, rx.recv())
+            .await
+            .expect("timed out waiting for ChannelRemoved / UserRemoved")
+            .expect("event channel closed");
+        match ev {
             AppEvent::ChannelRemoved { channel_id: 2 } => got_ch_rm = true,
             AppEvent::UserRemoved { session: 20, .. } => got_u_rm = true,
             _ => {}
