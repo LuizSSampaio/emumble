@@ -189,6 +189,7 @@ impl BackendHandler for DefaultBackendHandler {
                 }
                 CoordinatorControl::Stop
             }
+            _ => CoordinatorControl::Continue,
         }
     }
 }

@@ -5,9 +5,15 @@ pub mod logging;
 pub mod services;
 pub mod state;
 
-pub use bridge::{AppHandleWaker, BridgeConfig, BridgeError, BridgeHandle, RuneWaker, UiBridge};
+pub use bridge::{
+    AppHandleWaker, BridgeConfig, BridgeError, BridgeHandle, LiveBackendHandler, RuneWaker,
+    UiBridge,
+};
 pub use logging::{LogGuard, LoggingStatus, init_logging, try_init};
-pub use services::{Phase1Services, StartupConfig, init_tls_provider, load_startup_config};
+pub use services::{
+    ConfigClientIdentityProvider, ConfigTofuStore, LiveServices, Phase1Services, StartupConfig,
+    init_tls_provider, load_startup_config,
+};
 pub use state::{AppState, MAX_NOTIFICATIONS, PendingTofuChallenge};
 
 #[cfg(test)]

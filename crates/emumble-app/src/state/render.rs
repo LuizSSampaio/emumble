@@ -5,6 +5,7 @@ use rune::tok::{self, type_};
 use rune::{Cx, El, ScrollSpec, col, row, text};
 
 use super::AppState;
+use super::mumble_views::render_mumble_summary;
 
 fn notice_prefix(level: NoticeLevel) -> &'static str {
     match level {
@@ -133,6 +134,15 @@ pub fn render(s: &AppState) -> El {
                     .wrap(),
             );
         }
+        if !s.pending_tofu_san.is_empty() {
+            tofu_card = tofu_card.child(
+                text(format!("SAN: {}", s.pending_tofu_san.join(", ")))
+                    .key("tofu-san")
+                    .font(type_::LABEL)
+                    .color(t.text_secondary)
+                    .wrap(),
+            );
+        }
 
         tofu_card = tofu_card.child(
             text(format!("SHA-256: {}", tofu.cert.sha256_hex))
@@ -153,6 +163,10 @@ pub fn render(s: &AppState) -> El {
         }
 
         root = root.child(tofu_card);
+    }
+
+    if let Some(summary_card) = render_mumble_summary(s) {
+        root = root.child(summary_card);
     }
 
     let mut notice_list = col()

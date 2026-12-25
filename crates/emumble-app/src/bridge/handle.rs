@@ -11,7 +11,7 @@ use tokio::sync::{mpsc, watch};
 use crate::state::AppState;
 
 use super::BridgeError;
-use super::waker::WakerSlot;
+use super::waker::{WakeSync, WakerSlot, is_in_waker_callback};
 
 pub(super) struct BridgeHandleParts {
     pub(super) cmd_tx: mpsc::Sender<BackendCommand>,
@@ -22,6 +22,7 @@ pub(super) struct BridgeHandleParts {
     pub(super) waker: WakerSlot,
     pub(super) total_dropped: Arc<AtomicU64>,
     pub(super) unreported_dropped: Arc<AtomicU64>,
+    pub(super) wake_sync: Arc<WakeSync>,
     pub(super) command_capacity: usize,
     pub(super) event_capacity: usize,
 }
@@ -37,6 +38,7 @@ pub struct BridgeHandle {
     waker: WakerSlot,
     total_dropped: Arc<AtomicU64>,
     unreported_dropped: Arc<AtomicU64>,
+    wake_sync: Arc<WakeSync>,
     command_capacity: usize,
     event_capacity: usize,
 }
@@ -63,6 +65,7 @@ impl BridgeHandle {
             waker: parts.waker,
             total_dropped: parts.total_dropped,
             unreported_dropped: parts.unreported_dropped,
+            wake_sync: parts.wake_sync,
             command_capacity: parts.command_capacity,
             event_capacity: parts.event_capacity,
         }
@@ -130,6 +133,9 @@ impl BridgeHandle {
     }
 
     fn pop_batch(&self) -> (Vec<AppEvent>, bool) {
+        if !is_in_waker_callback() {
+            self.wake_sync.wait_if_in_flight();
+        }
         let mut rx = self.event_rx.lock().unwrap_or_else(|e| e.into_inner());
         let mut batch = Vec::new();
         while batch.len() < self.event_capacity {

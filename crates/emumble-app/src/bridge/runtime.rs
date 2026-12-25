@@ -13,7 +13,7 @@ use crate::services::Phase1Services;
 
 use super::handle::{BridgeHandle, BridgeHandleParts};
 use super::handler::{BackendHandler, CoordinatorControl, DefaultBackendHandler};
-use super::waker::{EventEmitter, WakerSlot};
+use super::waker::{EventEmitter, WakeSync, WakerSlot};
 use super::{BridgeConfig, BridgeError};
 
 struct ExitGuard {
@@ -119,12 +119,14 @@ impl UiBridge {
         let closed = Arc::new(AtomicBool::new(false));
         let total_dropped = Arc::new(AtomicU64::new(0));
         let unreported_dropped = Arc::new(AtomicU64::new(0));
+        let wake_sync = Arc::new(WakeSync::new());
 
         let emitter = EventEmitter::new(
             event_tx,
             waker_slot.clone(),
             Arc::clone(&total_dropped),
             Arc::clone(&unreported_dropped),
+            Arc::clone(&wake_sync),
         );
 
         let task_accepting = Arc::clone(&accepting_commands);
@@ -174,6 +176,7 @@ impl UiBridge {
             waker: waker_slot,
             total_dropped,
             unreported_dropped,
+            wake_sync,
             command_capacity: config.command_capacity,
             event_capacity: config.event_capacity,
         });
