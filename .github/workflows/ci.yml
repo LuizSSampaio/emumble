@@ -35,6 +35,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
 
+      - name: Check file sizes
+        run: python3 -B scripts/check_file_sizes.py
+
   linux:
     name: Linux (clippy, test, check)
     runs-on: ubuntu-24.04
