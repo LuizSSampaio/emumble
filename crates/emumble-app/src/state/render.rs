@@ -7,6 +7,7 @@ use rune::{Cx, El, ScrollSpec, col, row, text};
 use super::AppState;
 use super::audio_views::render_audio_panel;
 use super::mumble_views::render_mumble_summary;
+use super::vdo_views::render_vdo_summary;
 
 fn notice_prefix(level: NoticeLevel) -> &'static str {
     match level {
@@ -168,6 +169,10 @@ pub fn render(s: &AppState) -> El {
 
     if let Some(summary_card) = render_mumble_summary(s) {
         root = root.child(summary_card);
+    }
+
+    if let Some(vdo_card) = render_vdo_summary(s) {
+        root = root.child(vdo_card);
     }
 
     root = root.child(render_audio_panel(s));

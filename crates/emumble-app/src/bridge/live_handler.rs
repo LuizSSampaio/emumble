@@ -1,9 +1,6 @@
-//! Phase 2/3 live backend command handler delegating asynchronously to [`LiveServices`].
+//! Live backend command handler delegating asynchronously to [`LiveServices`].
 
-use std::sync::Arc;
-
-use emumble_core::{AppEvent, BackendCommand, ConnectionPhase, NoticeLevel};
-use emumble_mumble::MumbleClient;
+use emumble_core::BackendCommand;
 use tracing::debug;
 
 use crate::services::LiveServices;
@@ -11,25 +8,28 @@ use crate::services::LiveServices;
 use super::audio_ops::{
     handle_apply_audio_settings, handle_set_master_output_gain, handle_set_participant_gain,
     handle_set_participant_muted, handle_set_ptt_active, spawn_refresh_audio_devices,
-    spawn_start_audio_preview, spawn_stop_audio_preview, spawn_sync_audio_streams,
+    spawn_start_audio_preview, spawn_stop_audio_preview,
 };
 use super::handler::{BackendHandler, CoordinatorControl};
 use super::identity_access::{spawn_export_identity, spawn_unlock_identity};
 use super::identity_ops::{spawn_generate_identity, spawn_import_identity};
+use super::live_forwarder::{handle_self_audio_flag, perform_live_shutdown, spawn_live_forwarders};
 use super::live_ops::{
     ConnectParams, LifecycleQueue, spawn_connect, spawn_disconnect, spawn_ping_server,
     spawn_session_command, spawn_tofu_decision,
 };
+use super::vdo_ops::try_handle_vdo_command;
 use super::waker::EventEmitter;
 
-/// Non-blocking Phase 2/3 [`BackendHandler`] wired to [`LiveServices`].
+/// Non-blocking [`BackendHandler`] wired to [`LiveServices`].
 ///
-/// Spawns asynchronous protocol, UDP ping, session control, audio, and client identity tasks
+/// Spawns asynchronous Mumble, UDP ping, session, audio, media, VDO.ninja, and identity tasks
 /// via `tokio::spawn` / `spawn_blocking` so the coordinator loop and `rune` UI thread never block.
 #[derive(Debug)]
 pub struct LiveBackendHandler {
     services: LiveServices,
     forwarder_started: bool,
+    shutdown_dispatched: bool,
     lifecycle: LifecycleQueue,
 }
 
@@ -39,6 +39,7 @@ impl LiveBackendHandler {
         Self {
             services,
             forwarder_started: false,
+            shutdown_dispatched: false,
             lifecycle: LifecycleQueue::default(),
         }
     }
@@ -53,37 +54,22 @@ impl LiveBackendHandler {
             return;
         }
         self.forwarder_started = true;
-        if let Some(mut rx) = self.services.take_event_rx() {
-            let emitter = events.clone();
-            let services = self.services.clone();
-            tokio::spawn(async move {
-                while let Some(mut ev) = rx.recv().await {
-                    services.audio_bridge.on_app_event(&ev);
-                    match &mut ev {
-                        AppEvent::ConnectionStateChanged(ConnectionPhase::Connecting) => {
-                            services.set_pending_connect(false);
-                        }
-                        AppEvent::ConnectionStateChanged(ConnectionPhase::Connected) => {
-                            services.set_pending_connect(false);
-                            spawn_sync_audio_streams(&services, &emitter);
-                        }
-                        AppEvent::ConnectionStateChanged(ConnectionPhase::Disconnected) => {
-                            if !services.has_pending_connect()
-                                && services.mumble.phase() == ConnectionPhase::Disconnected
-                            {
-                                services.audio_bridge.set_active_bookmark_id(None);
-                            }
-                            spawn_sync_audio_streams(&services, &emitter);
-                        }
-                        AppEvent::AudioHealthUpdated(health) => {
-                            services.normalize_audio_health(health);
-                        }
-                        _ => {}
-                    }
-                    let _ = emitter.emit(ev);
-                }
-            });
+        spawn_live_forwarders(&self.services, events);
+    }
+
+    fn perform_shutdown(&mut self) {
+        if self.shutdown_dispatched {
+            return;
         }
+        self.shutdown_dispatched = true;
+        self.lifecycle.shutdown(&self.services);
+        perform_live_shutdown(&self.services);
+    }
+}
+
+impl Drop for LiveBackendHandler {
+    fn drop(&mut self) {
+        self.perform_shutdown();
     }
 }
 
@@ -136,14 +122,7 @@ impl BackendHandler for LiveBackendHandler {
                 CoordinatorControl::Continue
             }
             BackendCommand::Shutdown => {
-                self.lifecycle.shutdown(&self.services);
-                self.services.set_preview_active(false);
-                self.services.ptt.shutdown();
-                let _ = self.services.stop_audio_streams();
-                let mumble = Arc::clone(&self.services.mumble);
-                tokio::spawn(async move {
-                    let _ = mumble.shutdown().await;
-                });
+                self.perform_shutdown();
                 CoordinatorControl::Stop
             }
             BackendCommand::PingServer { endpoint } => {
@@ -151,37 +130,11 @@ impl BackendHandler for LiveBackendHandler {
                 CoordinatorControl::Continue
             }
             BackendCommand::SetSelfMute(muted) => {
-                if let Err(err) = self.services.audio.set_self_muted(muted) {
-                    events.emit(AppEvent::Notification {
-                        level: NoticeLevel::Error,
-                        message: err.to_string(),
-                    });
-                }
-                self.services.mumble.voice_pipeline().set_self_mute(muted);
-                if self.services.mumble.phase() == ConnectionPhase::Connected {
-                    spawn_session_command(
-                        &self.services.mumble,
-                        BackendCommand::SetSelfMute(muted),
-                        events,
-                    );
-                }
+                handle_self_audio_flag(&self.services, true, muted, events);
                 CoordinatorControl::Continue
             }
             BackendCommand::SetSelfDeaf(deaf) => {
-                if let Err(err) = self.services.audio.set_self_deafened(deaf) {
-                    events.emit(AppEvent::Notification {
-                        level: NoticeLevel::Error,
-                        message: err.to_string(),
-                    });
-                }
-                self.services.mumble.voice_pipeline().set_self_deaf(deaf);
-                if self.services.mumble.phase() == ConnectionPhase::Connected {
-                    spawn_session_command(
-                        &self.services.mumble,
-                        BackendCommand::SetSelfDeaf(deaf),
-                        events,
-                    );
-                }
+                handle_self_audio_flag(&self.services, false, deaf, events);
                 CoordinatorControl::Continue
             }
             BackendCommand::RefreshAudioDevices => {
@@ -275,8 +228,10 @@ impl BackendHandler for LiveBackendHandler {
                 );
                 CoordinatorControl::Continue
             }
-            session_cmd => {
-                spawn_session_command(&self.services.mumble, session_cmd, events);
+            other => {
+                if let Some(session_cmd) = try_handle_vdo_command(&self.services, other, events) {
+                    spawn_session_command(&self.services.mumble, session_cmd, events);
+                }
                 CoordinatorControl::Continue
             }
         }

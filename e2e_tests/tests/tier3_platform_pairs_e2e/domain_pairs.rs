@@ -120,14 +120,31 @@ fn e2e_t3_10_mumble_aws_lc_rs_isolated_from_siblings() {
         support_app::parse_toml_file(&support_app::crate_manifest_path("emumble-mumble"));
     let mumble_deps = support_app::direct_dependency_names(&mumble_manifest);
     assert!(mumble_deps.iter().any(|d| d == "rustls"));
+    assert!(mumble_deps.iter().any(|d| d == "tokio-rustls"));
     assert!(!mumble_deps.iter().any(|d| d == "ring"));
+    assert!(!mumble_deps.iter().any(|d| d == "emumble-vdo"));
 
-    for isolated_crate in [
-        "emumble-core",
-        "emumble-audio",
-        "emumble-media",
-        "emumble-vdo",
-    ] {
+    let vdo_cfg = emumble_vdo::protocol::build_rustls_client_config()
+        .expect("emumble-vdo builds rustls ClientConfig via aws-lc-rs");
+    assert!(!vdo_cfg.crypto_provider().cipher_suites.is_empty());
+
+    let vdo_manifest =
+        support_app::parse_toml_file(&support_app::crate_manifest_path("emumble-vdo"));
+    let vdo_deps = support_app::direct_dependency_names(&vdo_manifest);
+    for required in ["rustls", "tokio-rustls", "aws-lc-rs"] {
+        assert!(
+            vdo_deps.iter().any(|d| d == required),
+            "emumble-vdo must depend on {required}, found: {vdo_deps:?}"
+        );
+    }
+    for forbidden in ["ring", "emumble-mumble"] {
+        assert!(
+            !vdo_deps.iter().any(|d| d == forbidden),
+            "emumble-vdo must remain decoupled from {forbidden}, found: {vdo_deps:?}"
+        );
+    }
+
+    for isolated_crate in ["emumble-core", "emumble-audio", "emumble-media"] {
         let manifest =
             support_app::parse_toml_file(&support_app::crate_manifest_path(isolated_crate));
         let deps = support_app::direct_dependency_names(&manifest);
@@ -137,6 +154,7 @@ fn e2e_t3_10_mumble_aws_lc_rs_isolated_from_siblings() {
             "aws-lc-rs",
             "ring",
             "emumble-mumble",
+            "emumble-vdo",
         ] {
             assert!(
                 !deps.iter().any(|d| d == forbidden),

@@ -3,10 +3,12 @@ mod commands;
 mod commands_debug;
 #[allow(clippy::module_inception)]
 mod events;
+mod events_debug;
 mod identity_dto;
 mod models;
 mod mumble_actions;
 mod mumble_state;
+mod vdo_dto;
 
 #[cfg(test)]
 mod tests_audio;
@@ -14,6 +16,8 @@ mod tests_audio;
 mod tests_core;
 #[cfg(test)]
 mod tests_mumble;
+#[cfg(test)]
+mod tests_vdo;
 
 pub use audio_dto::{
     AudioDeviceDirectionDto, AudioDeviceDto, AudioEngineHealthDto, AudioMeterDto,
@@ -32,4 +36,9 @@ pub use mumble_state::{
     MumbleServerConfig, MumbleServerSnapshot, MumbleUser, MumbleUserStats, RichTextBlock,
     RichTextBlockKind, RichTextSpan, RichTextStyle, ServerPingSummary, VoiceLinkMetrics,
     VoiceTransportKind,
+};
+pub use vdo_dto::{
+    VdoChannelStreamDto, VdoChannelSwitchPolicy, VdoMetricsDto, VdoPublishStartDto, VdoRoleDto,
+    VdoSignalingStateDto, VdoStreamInfoDto, VdoStreamStateDto, VdoSubscribeArgsDto,
+    VdoVideoCodecDto,
 };
