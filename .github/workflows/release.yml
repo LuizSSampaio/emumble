@@ -134,7 +134,7 @@ jobs:
           fi
           echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
           echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
-          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -D__AMXFP8INTRIN_H -D__AMX_AVX512INTRIN_H -D__AMXMOVRSINTRIN_H"
+          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -D__AMXFP8INTRIN_H -D__AMX_AVX512INTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_BF16TRANSPOSEINTRIN_H -D__AMX_COMPLEXTRANSPOSEINTRIN_H -D__AMX_FP16TRANSPOSEINTRIN_H -D__AMX_MOVRS_TRANSPOSEINTRIN_H -D__AMX_TF32INTRIN_H -D__AMX_TF32TRANSPOSEINTRIN_H -D__AMX_TRANSPOSEINTRIN_H"
           while IFS= read -r inc_dir; do
             inc_dir="${inc_dir% (framework directory)}"
             [[ -d "${inc_dir}" ]] && clang_args="${clang_args} -idirafter${inc_dir}"
