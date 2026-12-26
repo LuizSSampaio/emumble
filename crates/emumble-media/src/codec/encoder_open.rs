@@ -168,6 +168,9 @@ fn build_encoder_options(name: &str, config: &VideoEncoderConfig) -> Dictionary<
         "h264_mf" => {
             opts.set("rate_control", "cbr");
             opts.set("scenario", "live_streaming");
+            if config.zero_latency {
+                opts.set("low_latency", "1");
+            }
         }
         "libvpx" | "libvpx-vp9" => {
             opts.set("deadline", "realtime");

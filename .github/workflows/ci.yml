@@ -191,7 +191,7 @@ jobs:
           # Write target-scoped pkg-config path (NOT global PKG_CONFIG_PATH) so host .pc files do not interfere.
           echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
           echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
-          clang_args="--target=x86_64-w64-mingw32 -I/usr/x86_64-w64-mingw32/include"
+          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -idirafter/usr/x86_64-w64-mingw32/include"
           if [[ ! -f /usr/x86_64-w64-mingw32/include/d3d12video.h ]]; then
             shim_dir="${{ runner.temp }}/mingw-shims"
             mkdir -p "${shim_dir}"

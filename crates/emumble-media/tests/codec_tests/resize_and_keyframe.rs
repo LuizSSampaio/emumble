@@ -111,8 +111,15 @@ fn mid_stream_resize_320x240_to_192x144_roundtrips_cleanly() {
 fn reconfigure_updates_dimensions_and_bitrate() {
     let mut encoder =
         FfmpegVideoEncoder::new(build_config(VideoCodecKind::H264, 320, 240)).expect("open");
-    let frame_a = make_quadrant_bgra_frame(320, 240, 0, 0);
-    assert!(!encoder.encode(&frame_a).expect("encode").is_empty());
+    let mut initial_pkts = Vec::new();
+    for idx in 0..3u32 {
+        let frame = make_quadrant_bgra_frame(320, 240, u64::from(idx) * 33_333, idx);
+        initial_pkts.extend(encoder.encode(&frame).expect("encode initial"));
+    }
+    assert!(
+        !initial_pkts.is_empty(),
+        "expected packets across initial 320x240 frames"
+    );
 
     let mut next_cfg = build_config(VideoCodecKind::H264, 192, 144);
     next_cfg.bitrate_kbps = 900;
@@ -120,8 +127,12 @@ fn reconfigure_updates_dimensions_and_bitrate() {
     assert_eq!(encoder.active_config().width, 192);
     assert_eq!(encoder.active_config().bitrate_kbps, 900);
 
-    let frame_b = make_quadrant_bgra_frame(192, 144, 33_333, 1);
-    let pkts = encoder.encode(&frame_b).expect("encode after reconfigure");
+    let mut pkts = Vec::new();
+    for idx in 3..6u32 {
+        let frame = make_quadrant_bgra_frame(192, 144, u64::from(idx) * 33_333, idx);
+        pkts.extend(encoder.encode(&frame).expect("encode after reconfigure"));
+    }
+    pkts.extend(encoder.flush().expect("flush after reconfigure"));
     assert!(!pkts.is_empty());
     assert!(pkts[0].is_keyframe);
     assert_eq!((pkts[0].width, pkts[0].height), (192, 144));
@@ -131,19 +142,35 @@ fn reconfigure_updates_dimensions_and_bitrate() {
 fn invalid_resize_preserves_existing_encoder_state() {
     let mut encoder =
         FfmpegVideoEncoder::new(build_config(VideoCodecKind::H264, 320, 240)).expect("open");
-    let frame_0 = make_quadrant_bgra_frame(320, 240, 0, 0);
-    assert!(!encoder.encode(&frame_0).expect("encode frame 0").is_empty());
+    let mut initial_pkts = Vec::new();
+    for idx in 0..3u32 {
+        let frame = make_quadrant_bgra_frame(320, 240, u64::from(idx) * 33_333, idx);
+        initial_pkts.extend(encoder.encode(&frame).expect("encode initial"));
+    }
+    assert!(
+        !initial_pkts.is_empty(),
+        "expected packets across initial 320x240 frames"
+    );
 
-    let frame_1x1 = make_quadrant_bgra_frame(1, 1, 33_333, 1);
+    let frame_1x1 = make_quadrant_bgra_frame(1, 1, 100_000, 3);
     assert!(
         encoder.encode(&frame_1x1).is_err(),
         "1x1 resize must return Err"
     );
 
-    let frame_2 = make_quadrant_bgra_frame(320, 240, 66_666, 2);
-    let pkts = encoder
-        .encode(&frame_2)
-        .expect("encoder must remain usable after failed resize");
-    assert!(!pkts.is_empty());
-    assert_eq!((pkts[0].width, pkts[0].height), (320, 240));
+    let mut after_pkts = Vec::new();
+    for idx in 4..7u32 {
+        let frame = make_quadrant_bgra_frame(320, 240, u64::from(idx) * 33_333, idx);
+        after_pkts.extend(
+            encoder
+                .encode(&frame)
+                .expect("encoder must remain usable after failed resize"),
+        );
+    }
+    after_pkts.extend(encoder.flush().expect("flush after failed resize"));
+    assert!(!after_pkts.is_empty());
+    assert!(
+        after_pkts.iter().all(|p| p.width == 320 && p.height == 240),
+        "remaining packets must keep 320x240 geometry"
+    );
 }
