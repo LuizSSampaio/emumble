@@ -1,8 +1,15 @@
 //! Linux media capture and loopback seam (Wayland Portal + PipeWire, X11 MIT-SHM).
 
 mod backends;
+pub mod pa_loopback;
+pub mod pw_loopback;
+pub mod wayland;
+pub mod x11;
 
-pub use backends::{LinuxLoopbackBackend, LinuxScreenCaptureBackend};
+pub use backends::{
+    LinuxLoopbackBackend, LinuxScreenCaptureBackend, UnsupportedScreenCaptureHal,
+    default_loopback_hal, default_screen_capture_hal,
+};
 
 use crate::traits::{MediaError, VideoDecoderBackend, VideoEncoderBackend, validate_non_empty_id};
 

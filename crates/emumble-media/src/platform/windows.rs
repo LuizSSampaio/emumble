@@ -1,18 +1,21 @@
 //! Windows media capture and loopback seam (DXGI Desktop Duplication, WGC, WASAPI loopback).
 
-use emumble_core::error::EmumbleError;
-use tracing::debug;
+mod backends;
+pub mod dxgi;
+pub mod wasapi_loopback;
+pub mod wgc;
+
+pub use backends::{
+    WindowsAutoScreenCaptureHal, WindowsLoopbackBackend, WindowsScreenCaptureBackend,
+    default_loopback_hal, default_screen_capture_hal,
+};
 
 use crate::traits::{
-    CaptureSourceInfo, LoopbackAudioConfig, LoopbackSourceInfo, MAX_LOOPBACK_FRAME_MS,
-    MIN_LOOPBACK_FRAME_MS, MediaError, ScreenCaptureConfig, VideoDecoderBackend,
+    MAX_LOOPBACK_FRAME_MS, MIN_LOOPBACK_FRAME_MS, MediaError, VideoDecoderBackend,
     VideoEncoderBackend,
 };
 
-use super::{
-    DisplayServerKind, LoopbackBackendKind, LoopbackCaptureBackend, MediaPlatformInfo,
-    ScreenCaptureBackend, ScreenCaptureBackendKind,
-};
+use super::{DisplayServerKind, LoopbackBackendKind, MediaPlatformInfo, ScreenCaptureBackendKind};
 
 /// Capture backend selection strategy on Windows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -85,129 +88,6 @@ impl WasapiLoopbackConfig {
             )));
         }
         Ok(())
-    }
-}
-
-/// Stub Windows screen capture backend seam for DXGI / WGC integration.
-#[derive(Debug, Clone, Default)]
-pub struct WindowsScreenCaptureBackend {
-    mode: WindowsCaptureMode,
-    dxgi_config: DxgiDuplicationConfig,
-    wgc_config: WgcConfig,
-}
-
-impl WindowsScreenCaptureBackend {
-    /// Creates a new Windows screen capture seam.
-    pub fn new(
-        mode: WindowsCaptureMode,
-        dxgi_config: DxgiDuplicationConfig,
-        wgc_config: WgcConfig,
-    ) -> Self {
-        Self {
-            mode,
-            dxgi_config,
-            wgc_config,
-        }
-    }
-
-    /// Returns the configured Windows capture mode.
-    pub fn mode(&self) -> WindowsCaptureMode {
-        self.mode
-    }
-
-    /// Returns the DXGI Desktop Duplication options.
-    pub fn dxgi_config(&self) -> &DxgiDuplicationConfig {
-        &self.dxgi_config
-    }
-
-    /// Returns the Windows Graphics Capture options.
-    pub fn wgc_config(&self) -> &WgcConfig {
-        &self.wgc_config
-    }
-}
-
-impl ScreenCaptureBackend for WindowsScreenCaptureBackend {
-    fn backend_kind(&self) -> ScreenCaptureBackendKind {
-        match self.mode {
-            WindowsCaptureMode::Auto | WindowsCaptureMode::DxgiMonitor => {
-                ScreenCaptureBackendKind::DxgiDesktopDuplication
-            }
-            WindowsCaptureMode::WindowsGraphicsCapture => {
-                ScreenCaptureBackendKind::WindowsGraphicsCapture
-            }
-        }
-    }
-
-    fn enumerate_sources(&self) -> Result<Vec<CaptureSourceInfo>, EmumbleError> {
-        debug!(mode = ?self.mode, "windows enumerate_sources seam invoked");
-        Err(MediaError::Unimplemented("windows enumerate_sources").into())
-    }
-
-    fn begin_capture(&self, config: &ScreenCaptureConfig) -> Result<(), EmumbleError> {
-        config.validate()?;
-        debug!(
-            mode = ?self.mode,
-            source_id = %config.source_id,
-            target_fps = config.target_fps,
-            dxgi_auto_recover = self.dxgi_config.auto_recover_on_access_lost,
-            wgc_draw_border = self.wgc_config.draw_border,
-            "windows begin_capture seam invoked"
-        );
-        Err(MediaError::Unimplemented("windows begin_capture").into())
-    }
-
-    fn end_capture(&self) -> Result<(), EmumbleError> {
-        debug!(mode = ?self.mode, "windows end_capture seam invoked");
-        Err(MediaError::Unimplemented("windows end_capture").into())
-    }
-}
-
-/// Stub Windows loopback audio capture backend seam (WASAPI loopback).
-#[derive(Debug, Clone, Default)]
-pub struct WindowsLoopbackBackend {
-    config: WasapiLoopbackConfig,
-}
-
-impl WindowsLoopbackBackend {
-    /// Creates a new Windows WASAPI loopback seam with the supplied configuration.
-    pub fn new(config: WasapiLoopbackConfig) -> Self {
-        Self { config }
-    }
-
-    /// Returns the configured WASAPI loopback options.
-    pub fn config(&self) -> &WasapiLoopbackConfig {
-        &self.config
-    }
-}
-
-impl LoopbackCaptureBackend for WindowsLoopbackBackend {
-    fn backend_kind(&self) -> LoopbackBackendKind {
-        LoopbackBackendKind::WasapiLoopback
-    }
-
-    fn enumerate_loopback_sources(&self) -> Result<Vec<LoopbackSourceInfo>, EmumbleError> {
-        self.config.validate()?;
-        debug!(
-            follow_default = self.config.follow_default_render_device,
-            "windows enumerate_loopback_sources seam invoked"
-        );
-        Err(MediaError::Unimplemented("windows enumerate_loopback_sources").into())
-    }
-
-    fn begin_loopback(&self, config: &LoopbackAudioConfig) -> Result<(), EmumbleError> {
-        self.config.validate()?;
-        config.validate()?;
-        debug!(
-            silence_padding_ms = self.config.silence_padding_ms,
-            auto_rebind = self.config.auto_rebind_on_invalidate,
-            "windows begin_loopback seam invoked"
-        );
-        Err(MediaError::Unimplemented("windows begin_loopback").into())
-    }
-
-    fn end_loopback(&self) -> Result<(), EmumbleError> {
-        debug!("windows end_loopback seam invoked");
-        Err(MediaError::Unimplemented("windows end_loopback").into())
     }
 }
 

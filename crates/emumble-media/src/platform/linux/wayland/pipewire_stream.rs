@@ -1,0 +1,206 @@
+//! PipeWire `MainLoopRc` thread runner and stream connection for Wayland ScreenCast.
+
+use std::os::fd::OwnedFd;
+use std::sync::mpsc as std_mpsc;
+use std::thread::JoinHandle;
+
+use emumble_core::error::EmumbleError;
+use pipewire::context::ContextRc;
+use pipewire::main_loop::MainLoopRc;
+use pipewire::properties::properties;
+use pipewire::spa;
+use pipewire::spa::pod::Pod;
+use pipewire::spa::utils::Direction;
+use pipewire::stream::{StreamBox, StreamFlags, StreamState};
+use tokio::sync::mpsc;
+use tracing::warn;
+
+use super::pods::{build_buffers_pod, build_enum_format_pod};
+use super::process::{StreamUserData, handle_param_changed, handle_process};
+use crate::hal::CaptureSessionEvent;
+use crate::traits::{CapturedVideoFrame, MediaError, PixelFormat};
+
+enum PwControl {
+    Stop,
+}
+
+/// Active PipeWire video capture loop running on a dedicated OS thread.
+pub struct PipeWireVideoStream {
+    tx: pipewire::channel::Sender<PwControl>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for PipeWireVideoStream {
+    fn drop(&mut self) {
+        let _ = self.tx.send(PwControl::Stop);
+        if let Some(handle) = self.thread.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Connects to `pw_fd`, attaches a capture stream to `node_id`, and streams frames.
+#[allow(clippy::too_many_arguments)]
+#[cfg(target_os = "linux")]
+pub fn start_pipewire_stream(
+    pw_fd: OwnedFd,
+    node_id: u32,
+    source_id: String,
+    target_fps: u32,
+    include_cursor: bool,
+    preferred_format: PixelFormat,
+    frame_tx: mpsc::Sender<CapturedVideoFrame>,
+    event_tx: mpsc::Sender<CaptureSessionEvent>,
+) -> Result<PipeWireVideoStream, EmumbleError> {
+    pipewire::init();
+    let (ctrl_tx, ctrl_rx) = pipewire::channel::channel::<PwControl>();
+    let (init_tx, init_rx) = std_mpsc::sync_channel::<Result<(), EmumbleError>>(1);
+
+    let thread = std::thread::Builder::new()
+        .name("emumble-pw-screencast".to_owned())
+        .spawn(move || {
+            run_pipewire_thread(
+                pw_fd,
+                node_id,
+                source_id,
+                target_fps,
+                include_cursor,
+                preferred_format,
+                frame_tx,
+                event_tx,
+                ctrl_rx,
+                init_tx,
+            );
+        })
+        .map_err(|e| {
+            MediaError::BackendUnavailable(format!("failed to spawn pipewire thread: {e}"))
+        })?;
+
+    match init_rx.recv() {
+        Ok(Ok(())) => Ok(PipeWireVideoStream {
+            tx: ctrl_tx,
+            thread: Some(thread),
+        }),
+        Ok(Err(err)) => {
+            let _ = ctrl_tx.send(PwControl::Stop);
+            let _ = thread.join();
+            Err(err)
+        }
+        Err(_) => {
+            let _ = thread.join();
+            Err(MediaError::BackendUnavailable(
+                "pipewire thread exited during initialization".to_owned(),
+            )
+            .into())
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+#[cfg(target_os = "linux")]
+fn run_pipewire_thread(
+    pw_fd: OwnedFd,
+    node_id: u32,
+    source_id: String,
+    target_fps: u32,
+    include_cursor: bool,
+    preferred_format: PixelFormat,
+    frame_tx: mpsc::Sender<CapturedVideoFrame>,
+    event_tx: mpsc::Sender<CaptureSessionEvent>,
+    ctrl_rx: pipewire::channel::Receiver<PwControl>,
+    init_tx: std_mpsc::SyncSender<Result<(), EmumbleError>>,
+) {
+    let Ok(mainloop) = MainLoopRc::new(None) else {
+        let _ = init_tx.send(Err(MediaError::BackendUnavailable(
+            "pipewire MainLoop init failed".to_owned(),
+        )
+        .into()));
+        return;
+    };
+    let Ok(context) = ContextRc::new(&mainloop, None) else {
+        let _ = init_tx.send(Err(MediaError::BackendUnavailable(
+            "pipewire Context init failed".to_owned(),
+        )
+        .into()));
+        return;
+    };
+    let Ok(core) = context.connect_fd_rc(pw_fd, None) else {
+        let _ = init_tx.send(Err(MediaError::BackendUnavailable(
+            "pipewire connect_fd failed".to_owned(),
+        )
+        .into()));
+        return;
+    };
+
+    let props = properties! {
+        *pipewire::keys::MEDIA_TYPE => "Video",
+        *pipewire::keys::MEDIA_CATEGORY => "Capture",
+        *pipewire::keys::MEDIA_ROLE => "Screen",
+    };
+    let Ok(stream) = StreamBox::new(&core, "emumble-wayland-capture", props) else {
+        let _ = init_tx.send(Err(MediaError::BackendUnavailable(
+            "pipewire StreamBox init failed".to_owned(),
+        )
+        .into()));
+        return;
+    };
+
+    let mainloop_weak = mainloop.downgrade();
+    let _ctrl_attached = ctrl_rx.attach(mainloop.loop_(), move |msg| {
+        if matches!(msg, PwControl::Stop)
+            && let Some(ml) = mainloop_weak.upgrade()
+        {
+            ml.quit();
+        }
+    });
+
+    let user_data = StreamUserData {
+        source_id,
+        include_cursor,
+        preferred_format,
+        video_info: None,
+        last_dims: None,
+        frame_tx,
+        event_tx,
+        consecutive_mmap_failures: 0,
+    };
+
+    let ml_err_weak = mainloop.downgrade();
+    let _listener = stream
+        .add_local_listener_with_user_data(user_data)
+        .state_changed(move |_stream, data, _old, new| {
+            if let StreamState::Error(msg) = new {
+                warn!(error = %msg, "pipewire stream entered error state");
+                let _ = data
+                    .event_tx
+                    .try_send(CaptureSessionEvent::Error { reason: msg });
+                if let Some(ml) = ml_err_weak.upgrade() {
+                    ml.quit();
+                }
+            }
+        })
+        .param_changed(handle_param_changed)
+        .process(handle_process)
+        .register();
+
+    let fmt_pod = build_enum_format_pod(target_fps);
+    let buf_mem_pod = build_buffers_pod(false);
+    let buf_dma_pod = build_buffers_pod(true);
+    let mut params: [&spa::pod::Pod; 3] = [
+        Pod::from_bytes(&fmt_pod).expect("valid format pod"),
+        Pod::from_bytes(&buf_mem_pod).expect("valid mem buffers pod"),
+        Pod::from_bytes(&buf_dma_pod).expect("valid dma buffers pod"),
+    ];
+
+    let flags = StreamFlags::AUTOCONNECT | StreamFlags::MAP_BUFFERS;
+    if let Err(e) = stream.connect(Direction::Input, Some(node_id), flags, &mut params) {
+        let _ = init_tx.send(Err(MediaError::BackendUnavailable(format!(
+            "pipewire stream connect failed: {e}"
+        ))
+        .into()));
+        return;
+    }
+
+    let _ = init_tx.send(Ok(()));
+    mainloop.run();
+}

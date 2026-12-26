@@ -1,10 +1,12 @@
 //! Screen capture, loopback capture, and combined media pipeline trait boundaries.
 
 use emumble_core::error::EmumbleError;
+use tokio::sync::mpsc;
 
-use super::capture::CaptureSource;
+use super::capture::{CaptureSource, CapturedVideoFrame, ThumbnailPreview};
 use super::codec::EncoderCapability;
 use super::encoder_config::VideoEncoderConfig;
+use super::error::{MediaError, validate_non_empty_id};
 use super::loopback::{LoopbackAudioConfig, LoopbackCaptureStatus, LoopbackSourceInfo};
 use crate::platform::MediaPlatformInfo;
 
@@ -65,4 +67,15 @@ pub trait MediaPipeline: ScreenCaptureProvider + LoopbackCaptureProvider + Send 
 
     /// Returns static metadata describing the active platform media backend seam.
     fn platform_info(&self) -> MediaPlatformInfo;
+
+    /// Grabs a single `RGBA8` thumbnail preview for `source_id` without starting streaming.
+    fn grab_thumbnail(&self, source_id: &str) -> Result<Option<ThumbnailPreview>, EmumbleError> {
+        validate_non_empty_id("source_id", source_id)?;
+        Err(MediaError::Unimplemented("grab_thumbnail").into())
+    }
+
+    /// Subscribes to a bounded stream of captured video frames when supported by the pipeline.
+    fn subscribe_frames(&self) -> Option<mpsc::Receiver<CapturedVideoFrame>> {
+        None
+    }
 }

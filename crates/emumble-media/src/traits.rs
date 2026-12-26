@@ -6,10 +6,11 @@ mod encoder_config;
 mod error;
 mod loopback;
 mod pipeline;
+mod video_codec;
 
 pub use capture::{
-    CaptureSource, CaptureSourceInfo, CaptureSourceKind, PixelFormat, ScreenCaptureConfig,
-    VideoFrameDescriptor, VideoFrameMeta,
+    CaptureSource, CaptureSourceInfo, CaptureSourceKind, CapturedVideoFrame, PixelFormat,
+    ScreenCaptureConfig, ThumbnailPreview, VideoFrameDescriptor, VideoFrameMeta, VideoFrameSink,
 };
 pub use codec::{EncoderCapability, VideoCodecKind, VideoDecoderBackend, VideoEncoderBackend};
 pub use encoder_config::{ResolvedVideoPreset, VideoEncoderConfig, VideoEncoderPreset};
@@ -22,8 +23,10 @@ pub use error::{
     validate_loopback_gain, validate_non_empty_id,
 };
 pub use loopback::{
-    LoopbackAudioConfig, LoopbackCaptureStatus, LoopbackSampleFormat, LoopbackSourceInfo,
+    LoopbackAudioConfig, LoopbackAudioFrame, LoopbackCaptureStatus, LoopbackPcmSink,
+    LoopbackSampleFormat, LoopbackSourceInfo, SystemAudioCapture,
 };
 pub use pipeline::{
     LoopbackCaptureProvider, MediaPipeline, MediaPipelineState, ScreenCaptureProvider,
 };
+pub use video_codec::{DecodedVideoFrame, EncodedVideoPacket, VideoDecoder, VideoEncoder};

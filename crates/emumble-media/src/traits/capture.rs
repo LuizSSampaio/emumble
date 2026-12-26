@@ -1,5 +1,7 @@
 //! Screen capture source metadata, capture config, pixel formats, and video frame metadata.
 
+use std::sync::Arc;
+
 use super::error::{MAX_FPS, MAX_VIDEO_DIMENSION, MediaError, validate_non_empty_id};
 
 /// Kind of capturable visual source.
@@ -194,4 +196,72 @@ impl VideoFrameMeta {
     pub fn aspect_ratio(&self) -> Option<f32> {
         (self.width > 0 && self.height > 0).then_some(self.width as f32 / self.height as f32)
     }
+}
+
+/// Captured video frame payload paired with validated metadata and source origin.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CapturedVideoFrame {
+    pub meta: VideoFrameMeta,
+    pub data: Arc<[u8]>,
+    pub cursor_included: bool,
+    pub source_id: String,
+}
+
+impl CapturedVideoFrame {
+    /// Constructs and validates a captured video frame.
+    pub fn new(
+        meta: VideoFrameMeta,
+        data: Arc<[u8]>,
+        cursor_included: bool,
+        source_id: impl Into<String>,
+    ) -> Result<Self, MediaError> {
+        let source_id = source_id.into();
+        validate_non_empty_id("source_id", &source_id)?;
+        let required = meta.required_buffer_bytes()?;
+        if data.len() < required {
+            return Err(MediaError::InvalidFrame(format!(
+                "frame buffer length {} is smaller than required {required} bytes",
+                data.len()
+            )));
+        }
+        Ok(Self {
+            meta,
+            data,
+            cursor_included,
+            source_id,
+        })
+    }
+}
+
+/// Tightly packed `RGBA8` thumbnail image suitable for UI source picker previews.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThumbnailPreview {
+    pub width: u32,
+    pub height: u32,
+    pub rgba8: Arc<[u8]>,
+}
+
+impl ThumbnailPreview {
+    /// Constructs and validates a tightly packed `RGBA8` thumbnail preview.
+    pub fn new(width: u32, height: u32, rgba8: Arc<[u8]>) -> Result<Self, MediaError> {
+        let stride = PixelFormat::Rgba8.min_row_stride(width)?;
+        let expected = PixelFormat::Rgba8.required_buffer_bytes(width, height, stride)?;
+        if rgba8.len() != expected {
+            return Err(MediaError::InvalidFrame(format!(
+                "thumbnail rgba8 length {} does not match expected {expected} bytes for {width}x{height}",
+                rgba8.len()
+            )));
+        }
+        Ok(Self {
+            width,
+            height,
+            rgba8,
+        })
+    }
+}
+
+/// Callback sink receiving captured video frames from a capture engine or pipeline.
+pub trait VideoFrameSink: Send + Sync {
+    /// Handles a newly captured video frame.
+    fn on_frame(&self, frame: CapturedVideoFrame);
 }
