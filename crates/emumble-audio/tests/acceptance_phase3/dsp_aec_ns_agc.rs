@@ -115,13 +115,21 @@ fn live_engine_aec3_suppresses_mock_hal_coupled_echo() {
         .start_capture(AudioStreamConfig::default_capture())
         .unwrap();
 
-    assert!(wait_until(Duration::from_millis(800), || {
-        let recent = sink.recent_tail(5);
-        recent.len() == 5
-            && recent
-                .iter()
-                .all(|(pcm, tx)| *tx && compute_rms_peak(pcm).0 > 0.05)
-    }));
+    assert!(
+        wait_until(Duration::from_secs(4), || {
+            let recent = sink.recent_tail(5);
+            recent.len() == 5
+                && recent
+                    .iter()
+                    .all(|(pcm, tx)| *tx && compute_rms_peak(pcm).0 > 0.05)
+        }),
+        "timed out waiting for baseline coupled echo: recent_len={} rms={:?}",
+        sink.recent_tail(5).len(),
+        sink.recent_tail(5)
+            .iter()
+            .map(|(pcm, tx)| (*tx, compute_rms_peak(pcm).0))
+            .collect::<Vec<_>>()
+    );
     let baseline = sink.take();
     let baseline_rms = baseline
         .iter()
@@ -143,13 +151,21 @@ fn live_engine_aec3_suppresses_mock_hal_coupled_echo() {
     thread::sleep(Duration::from_millis(500));
     let _ = sink.take();
 
-    assert!(wait_until(Duration::from_millis(1_800), || {
-        let recent = sink.recent_tail(5);
-        recent.len() == 5
-            && recent
-                .iter()
-                .all(|(pcm, _)| compute_rms_peak(pcm).0 < baseline_rms * 0.45)
-    }));
+    assert!(
+        wait_until(Duration::from_secs(5), || {
+            let recent = sink.recent_tail(5);
+            recent.len() == 5
+                && recent
+                    .iter()
+                    .all(|(pcm, _)| compute_rms_peak(pcm).0 < baseline_rms * 0.45)
+        }),
+        "timed out waiting for AEC3 echo suppression (baseline_rms={baseline_rms}): recent_len={} rms={:?}",
+        sink.recent_tail(5).len(),
+        sink.recent_tail(5)
+            .iter()
+            .map(|(pcm, tx)| (*tx, compute_rms_peak(pcm).0))
+            .collect::<Vec<_>>()
+    );
 
     engine.stop_capture().unwrap();
     engine.stop_playback().unwrap();

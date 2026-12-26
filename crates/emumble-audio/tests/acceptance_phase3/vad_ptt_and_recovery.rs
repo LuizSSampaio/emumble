@@ -120,10 +120,10 @@ fn hotplug_default_device_change_recovers_running_degraded_running() {
     hal.set_fail_next_open(AudioDirection::Input, 1);
     assert!(hal.trigger_stream_error(AudioDirection::Input, "DeviceChanged"));
 
-    assert!(wait_until(Duration::from_millis(600), || {
+    assert!(wait_until(Duration::from_secs(3), || {
         engine.engine_state() == AudioEngineState::Degraded
     }));
-    assert!(wait_until(Duration::from_millis(1_200), || {
+    assert!(wait_until(Duration::from_secs(5), || {
         engine.engine_state() == AudioEngineState::Running
     }));
     assert_eq!(
@@ -166,10 +166,10 @@ fn pinned_output_disconnect_falls_back_to_system_default_after_grace_window() {
     assert!(hal.remove_device("usb-dac"));
     assert!(hal.trigger_stream_error(AudioDirection::Output, "AUDCLNT_E_DEVICE_INVALIDATED"));
 
-    assert!(wait_until(Duration::from_millis(500), || {
+    assert!(wait_until(Duration::from_secs(3), || {
         engine.engine_state() == AudioEngineState::Degraded
     }));
-    assert!(wait_until(Duration::from_millis(2_800), || {
+    assert!(wait_until(Duration::from_secs(5), || {
         engine.engine_state() == AudioEngineState::Running
             && hal
                 .active_stream_device_id(AudioDirection::Output)

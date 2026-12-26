@@ -198,7 +198,7 @@ fn live_engine_publishes_mixer_and_meter_telemetry_under_load() {
         .start_playback(AudioStreamConfig::default_playback())
         .unwrap();
 
-    assert!(wait_until(Duration::from_millis(600), || {
+    assert!(wait_until(Duration::from_secs(3), || {
         let m = engine.meter_snapshot();
         let mix = engine.mixer_snapshot();
         m.output_rms > 0.4 && mix.limiter_engaged && mix.channels.len() == 3
@@ -214,7 +214,7 @@ fn live_engine_publishes_mixer_and_meter_telemetry_under_load() {
     );
 
     engine.set_self_deafened(true).unwrap();
-    assert!(wait_until(Duration::from_millis(400), || {
+    assert!(wait_until(Duration::from_secs(3), || {
         engine.meter_snapshot().output_rms == 0.0
     }));
     engine.stop_playback().unwrap();

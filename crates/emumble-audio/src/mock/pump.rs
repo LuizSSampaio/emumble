@@ -10,6 +10,19 @@ use super::MockInner;
 use crate::ring::{AudioSpscConsumer, AudioSpscProducer};
 
 const MOCK_QUANTUM: Duration = Duration::from_millis(10);
+const MAX_CATCHUP_LAG: Duration = Duration::from_millis(100);
+
+fn advance_tick(next_tick: &mut Instant) {
+    let now = Instant::now();
+    if *next_tick > now {
+        thread::sleep(*next_tick - now);
+        *next_tick += MOCK_QUANTUM;
+    } else if now.saturating_duration_since(*next_tick) < MAX_CATCHUP_LAG {
+        *next_tick += MOCK_QUANTUM;
+    } else {
+        *next_tick = now + MOCK_QUANTUM;
+    }
+}
 
 pub(super) fn spawn_input_pump(
     inner: Arc<Mutex<MockInner>>,
@@ -28,17 +41,12 @@ pub(super) fn spawn_input_pump(
             let mut next_tick = Instant::now() + MOCK_QUANTUM;
             while !stop.load(Ordering::Acquire) {
                 buf.fill(0.0);
-                if let Ok(mut guard) = inner.try_lock() {
+                {
+                    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
                     fill_input_frame(&mut guard, rate_hz, ch, frames_per_tick, &mut buf);
                 }
                 let _ = producer.push_samples_zero_alloc(&buf);
-                let now = Instant::now();
-                if next_tick > now {
-                    thread::sleep(next_tick - now);
-                    next_tick += MOCK_QUANTUM;
-                } else {
-                    next_tick = now + MOCK_QUANTUM;
-                }
+                advance_tick(&mut next_tick);
             }
         })
         .expect("spawn mock-audio-in")
@@ -97,7 +105,8 @@ pub(super) fn spawn_output_pump(
                 if popped < samples_per_tick {
                     buf[popped..].fill(0.0);
                 }
-                if let Ok(mut guard) = inner.try_lock() {
+                {
+                    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
                     if popped > 0 {
                         guard.speaker_captured.extend_from_slice(&buf[..popped]);
                     }
@@ -111,13 +120,7 @@ pub(super) fn spawn_output_pump(
                         }
                     }
                 }
-                let now = Instant::now();
-                if next_tick > now {
-                    thread::sleep(next_tick - now);
-                    next_tick += MOCK_QUANTUM;
-                } else {
-                    next_tick = now + MOCK_QUANTUM;
-                }
+                advance_tick(&mut next_tick);
             }
         })
         .expect("spawn mock-audio-out")
