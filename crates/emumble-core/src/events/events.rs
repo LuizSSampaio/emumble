@@ -2,6 +2,10 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use super::audio_dto::{
+    AudioDeviceDto, AudioEngineHealthDto, AudioMeterDto, AudioMixerTelemetryDto,
+    PttRegistrationStatusDto,
+};
 use super::identity_dto::{ClientIdentitySummary, IdentityFormatDto};
 use super::models::{ConnectionPhase, NoticeLevel, TrustedServerCertSummary};
 use super::mumble_actions::SanitizedTextMessage;
@@ -73,6 +77,14 @@ pub enum AppEvent {
         format: IdentityFormatDto,
         bytes: Vec<u8>,
     },
+    AudioDevicesUpdated {
+        inputs: Vec<AudioDeviceDto>,
+        outputs: Vec<AudioDeviceDto>,
+    },
+    AudioMeterUpdated(AudioMeterDto),
+    AudioMixerUpdated(AudioMixerTelemetryDto),
+    AudioHealthUpdated(AudioEngineHealthDto),
+    PttStatusChanged(PttRegistrationStatusDto),
 }
 
 impl fmt::Debug for AppEvent {
@@ -181,6 +193,23 @@ impl fmt::Debug for AppEvent {
                 .field("bytes_len", &bytes.len())
                 .field("bytes", &"[REDACTED]")
                 .finish(),
+            Self::AudioDevicesUpdated { inputs, outputs } => f
+                .debug_struct("AudioDevicesUpdated")
+                .field("inputs", inputs)
+                .field("outputs", outputs)
+                .finish(),
+            Self::AudioMeterUpdated(meter) => {
+                f.debug_tuple("AudioMeterUpdated").field(meter).finish()
+            }
+            Self::AudioMixerUpdated(mixer) => {
+                f.debug_tuple("AudioMixerUpdated").field(mixer).finish()
+            }
+            Self::AudioHealthUpdated(health) => {
+                f.debug_tuple("AudioHealthUpdated").field(health).finish()
+            }
+            Self::PttStatusChanged(status) => {
+                f.debug_tuple("PttStatusChanged").field(status).finish()
+            }
         }
     }
 }

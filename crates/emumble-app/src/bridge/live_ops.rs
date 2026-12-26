@@ -1,4 +1,6 @@
-//! Non-blocking Phase 2 connect, TOFU decision, UDP ping, and session command helpers.
+//! Non-blocking Phase 2/3 connect, TOFU decision, UDP ping, and session command helpers.
+
+mod lifecycle;
 
 use std::sync::Arc;
 
@@ -7,10 +9,11 @@ use emumble_core::{
     ServerPingSummary,
 };
 use emumble_mumble::{LiveMumbleClient, MumbleClient, MumbleConnectRequest, TofuResolution};
-use tokio::task::AbortHandle;
 
 use crate::services::LiveServices;
 
+use self::lifecycle::LifecycleJob;
+pub(super) use self::lifecycle::LifecycleQueue;
 use super::waker::EventEmitter;
 
 pub(super) struct ConnectParams {
@@ -23,7 +26,7 @@ pub(super) struct ConnectParams {
 
 pub(super) fn spawn_connect(
     services: &LiveServices,
-    active_lifecycle_task: &mut Option<AbortHandle>,
+    lifecycle: &mut LifecycleQueue,
     params: ConnectParams,
     events: &EventEmitter,
 ) {
@@ -78,19 +81,15 @@ pub(super) fn spawn_connect(
         return;
     }
 
-    if let Some(prev) = active_lifecycle_task.take() {
-        prev.abort();
-    }
-    let mumble = Arc::clone(&services.mumble);
-    let handle = tokio::spawn(async move {
-        let _ = MumbleClient::connect(&*mumble, req).await;
-    });
-    *active_lifecycle_task = Some(handle.abort_handle());
+    let gen_id = services.next_lifecycle_gen();
+    services.set_pending_connect(true);
+    services.audio_bridge.set_active_bookmark_id(bookmark_id);
+    lifecycle.enqueue(services, events, LifecycleJob::Connect { gen_id, req });
 }
 
 pub(super) fn spawn_tofu_decision(
-    mumble: &Arc<LiveMumbleClient>,
-    active_lifecycle_task: &mut Option<AbortHandle>,
+    services: &LiveServices,
+    lifecycle: &mut LifecycleQueue,
     endpoint: ServerEndpointKey,
     sha256_hex: String,
     remember: bool,
@@ -116,8 +115,9 @@ pub(super) fn spawn_tofu_decision(
         return;
     }
 
-    if let Some(prev) = active_lifecycle_task.take() {
-        prev.abort();
+    let gen_id = services.next_lifecycle_gen();
+    if accept {
+        services.set_pending_connect(true);
     }
     let decision = TofuResolution {
         endpoint: normalized_endpoint,
@@ -125,35 +125,18 @@ pub(super) fn spawn_tofu_decision(
         remember,
         accept,
     };
-    let mumble = Arc::clone(mumble);
-    let emitter = events.clone();
-    let handle = tokio::spawn(async move {
-        if let Err(err) = MumbleClient::resolve_tofu(&*mumble, decision).await {
-            let msg = err.to_string();
-            if !msg.contains("TOFU verification required")
-                && !msg.contains("TOFU certificate rejected")
-            {
-                emitter.emit(AppEvent::Notification {
-                    level: NoticeLevel::Error,
-                    message: msg,
-                });
-            }
-        }
-    });
-    *active_lifecycle_task = Some(handle.abort_handle());
+    lifecycle.enqueue(services, events, LifecycleJob::Tofu { gen_id, decision });
 }
 
-pub(super) fn spawn_disconnect(mumble: &Arc<LiveMumbleClient>, events: &EventEmitter) {
-    let mumble = Arc::clone(mumble);
-    let emitter = events.clone();
-    tokio::spawn(async move {
-        if let Err(err) = MumbleClient::disconnect(&*mumble).await {
-            emitter.emit(AppEvent::Notification {
-                level: NoticeLevel::Error,
-                message: err.to_string(),
-            });
-        }
-    });
+pub(super) fn spawn_disconnect(
+    services: &LiveServices,
+    lifecycle: &mut LifecycleQueue,
+    events: &EventEmitter,
+) {
+    let gen_id = services.next_lifecycle_gen();
+    services.set_pending_connect(false);
+    services.audio_bridge.set_active_bookmark_id(None);
+    lifecycle.enqueue(services, events, LifecycleJob::Disconnect { gen_id });
 }
 
 pub(super) fn spawn_ping_server(

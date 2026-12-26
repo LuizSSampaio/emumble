@@ -8,3 +8,12 @@ license.workspace = true
 emumble-core.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+rtrb.workspace = true
+rubato.workspace = true
+sonora.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { workspace = true, features = ["pipewire", "pulseaudio"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+cpal = { workspace = true }

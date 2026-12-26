@@ -8,6 +8,9 @@ use emumble_core::error::EmumbleError;
 
 use crate::traits::{AudioDeviceInfo, AudioStreamConfig};
 
+/// CPAL-based cross-platform audio HAL (PipeWire/PulseAudio/ALSA on Linux, WASAPI on Windows).
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub mod cpal_hal;
 /// Linux audio backend seam (PipeWire -> PulseAudio -> ALSA priority).
 #[cfg(target_os = "linux")]
 pub mod linux;

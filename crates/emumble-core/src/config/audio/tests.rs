@@ -9,6 +9,7 @@ fn defaults_and_partial_serde_roundtrip() {
     assert_eq!(def.ptt_shortcut, None);
     assert_eq!(def.ptt_release_delay_ms, 150);
     assert_eq!(def.vad_threshold_db, -40.0);
+    assert_eq!(def.vad_attack_ms, DEFAULT_VAD_ATTACK_MS);
     assert_eq!(def.vad_hold_ms, 250);
     assert!(def.aec_enabled);
     assert!(def.noise_suppression_enabled);
@@ -26,6 +27,7 @@ fn defaults_and_partial_serde_roundtrip() {
     assert_eq!(partial.transmission_mode, TransmissionMode::Vad);
     assert_eq!(partial.opus_frame_ms, 10);
     assert_eq!(partial.master_output_gain, 1.0);
+    assert_eq!(partial.vad_attack_ms, DEFAULT_VAD_ATTACK_MS);
     assert!(partial.aec_enabled);
     assert!(partial.opus_vbr);
 
@@ -36,6 +38,7 @@ fn defaults_and_partial_serde_roundtrip() {
         ptt_shortcut: Some("Ctrl+Alt+Space".to_owned()),
         ptt_release_delay_ms: 0,
         vad_threshold_db: 0.0,
+        vad_attack_ms: MAX_VAD_ATTACK_MS,
         vad_hold_ms: MAX_VAD_HOLD_MS,
         aec_enabled: false,
         noise_suppression_enabled: false,
@@ -87,6 +90,14 @@ fn validation_rejects_nan_infinity_and_out_of_range_and_clamped_helper() {
     );
     s.ptt_release_delay_ms = 150;
 
+    s.vad_attack_ms = MAX_VAD_ATTACK_MS + 1;
+    assert!(s.validate().is_err());
+    assert_eq!(
+        s.clamped().expect("clamp vad_attack_ms").vad_attack_ms,
+        MAX_VAD_ATTACK_MS
+    );
+    s.vad_attack_ms = DEFAULT_VAD_ATTACK_MS;
+
     s.vad_hold_ms = MAX_VAD_HOLD_MS + 1;
     assert!(s.validate().is_err());
     s.vad_hold_ms = 250;
@@ -128,6 +139,7 @@ fn validation_rejects_nan_infinity_and_out_of_range_and_clamped_helper() {
         "master_output_gain = -inf\n",
         "master_output_gain = 2.5\n",
         "vad_threshold_db = nan\n",
+        "vad_attack_ms = 501\n",
         "opus_frame_ms = 15\n",
     ] {
         assert!(

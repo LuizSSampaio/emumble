@@ -5,6 +5,7 @@ use rune::tok::{self, type_};
 use rune::{Cx, El, ScrollSpec, col, row, text};
 
 use super::AppState;
+use super::audio_views::render_audio_panel;
 use super::mumble_views::render_mumble_summary;
 
 fn notice_prefix(level: NoticeLevel) -> &'static str {
@@ -168,6 +169,8 @@ pub fn render(s: &AppState) -> El {
     if let Some(summary_card) = render_mumble_summary(s) {
         root = root.child(summary_card);
     }
+
+    root = root.child(render_audio_panel(s));
 
     let mut notice_list = col()
         .key("notifications-list")

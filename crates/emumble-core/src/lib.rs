@@ -9,13 +9,15 @@ pub mod store;
 pub use config::{AppConfig, CURRENT_SCHEMA_VERSION};
 pub use error::{EmumbleError, Result};
 pub use events::{
-    AdminUserAction, AppEvent, BackendCommand, ChannelCreateSpec, ChannelEditSpec, ChatTarget,
-    ClientCertAlgorithmDto, ClientIdentitySummary, ConnectionPhase, IdentityFormatDto,
-    MumbleBanEntry, MumbleChannel, MumblePermissionDenied, MumbleRegisteredUser,
-    MumbleServerConfig, MumbleServerSnapshot, MumbleUser, MumbleUserStats, NoopUiWaker,
-    NoticeLevel, RichTextBlock, RichTextBlockKind, RichTextSpan, RichTextStyle,
-    SanitizedTextMessage, ServerPingSummary, TrustedServerCertSummary, UiWaker, VoiceLinkMetrics,
-    VoiceTargetChannelSpec, VoiceTransportKind,
+    AdminUserAction, AppEvent, AudioDeviceDirectionDto, AudioDeviceDto, AudioEngineHealthDto,
+    AudioMeterDto, AudioMixerTelemetryDto, AudioSettingsUpdateDto, BackendCommand,
+    ChannelCreateSpec, ChannelEditSpec, ChatTarget, ClientCertAlgorithmDto, ClientIdentitySummary,
+    ConnectionPhase, IdentityFormatDto, MumbleBanEntry, MumbleChannel, MumblePermissionDenied,
+    MumbleRegisteredUser, MumbleServerConfig, MumbleServerSnapshot, MumbleUser, MumbleUserStats,
+    NoopUiWaker, NoticeLevel, PttRegistrationStatusDto, RichTextBlock, RichTextBlockKind,
+    RichTextSpan, RichTextStyle, SanitizedTextMessage, ServerPingSummary, SpeakerLevelDto,
+    TrustedServerCertSummary, UiWaker, VoiceLinkMetrics, VoiceTargetChannelSpec,
+    VoiceTransportKind,
 };
 pub use ids::{IdentityId, ServerEndpointKey, ServerId, UserKey, UserOverrideKey};
 pub use paths::{AppPaths, TargetPlatform};

@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 
+use super::audio_dto::AudioSettingsUpdateDto;
 use super::identity_dto::{ClientCertAlgorithmDto, IdentityFormatDto};
 use super::mumble_actions::{
     AdminUserAction, ChannelCreateSpec, ChannelEditSpec, ChatTarget, VoiceTargetChannelSpec,
 };
 use super::mumble_state::MumbleBanEntry;
-use crate::ids::{IdentityId, ServerEndpointKey, ServerId};
+use crate::ids::{IdentityId, ServerEndpointKey, ServerId, UserKey};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "payload", rename_all = "snake_case")]
@@ -108,4 +109,18 @@ pub enum BackendCommand {
         id: IdentityId,
         passphrase: String,
     },
+    RefreshAudioDevices,
+    ApplyAudioSettings(AudioSettingsUpdateDto),
+    SetMasterOutputGainMillis(u16),
+    SetParticipantGainMillis {
+        user: UserKey,
+        gain_millis: u16,
+    },
+    SetParticipantMuted {
+        user: UserKey,
+        muted: bool,
+    },
+    SetPttActive(bool),
+    StartAudioPreview,
+    StopAudioPreview,
 }

@@ -167,6 +167,27 @@ impl fmt::Debug for BackendCommand {
                 .field("id", id)
                 .field("passphrase", &"[REDACTED]")
                 .finish(),
+            Self::RefreshAudioDevices => f.write_str("RefreshAudioDevices"),
+            Self::ApplyAudioSettings(settings) => {
+                f.debug_tuple("ApplyAudioSettings").field(settings).finish()
+            }
+            Self::SetMasterOutputGainMillis(millis) => f
+                .debug_tuple("SetMasterOutputGainMillis")
+                .field(millis)
+                .finish(),
+            Self::SetParticipantGainMillis { user, gain_millis } => f
+                .debug_struct("SetParticipantGainMillis")
+                .field("user", user)
+                .field("gain_millis", gain_millis)
+                .finish(),
+            Self::SetParticipantMuted { user, muted } => f
+                .debug_struct("SetParticipantMuted")
+                .field("user", user)
+                .field("muted", muted)
+                .finish(),
+            Self::SetPttActive(active) => f.debug_tuple("SetPttActive").field(active).finish(),
+            Self::StartAudioPreview => f.write_str("StartAudioPreview"),
+            Self::StopAudioPreview => f.write_str("StopAudioPreview"),
         }
     }
 }

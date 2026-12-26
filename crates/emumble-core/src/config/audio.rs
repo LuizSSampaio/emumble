@@ -20,6 +20,9 @@ pub const MIN_VAD_THRESHOLD_DB: f32 = -96.0;
 pub const MAX_VAD_THRESHOLD_DB: f32 = 0.0;
 pub const DEFAULT_VAD_THRESHOLD_DB: f32 = -40.0;
 
+pub const DEFAULT_VAD_ATTACK_MS: u32 = 20;
+pub const MAX_VAD_ATTACK_MS: u32 = 500;
+
 pub const DEFAULT_VAD_HOLD_MS: u32 = 250;
 pub const MAX_VAD_HOLD_MS: u32 = 5_000;
 
@@ -53,6 +56,8 @@ pub struct AudioSettings {
     pub ptt_shortcut: Option<String>,
     pub ptt_release_delay_ms: u32,
     pub vad_threshold_db: f32,
+    #[serde(default = "default_vad_attack_ms")]
+    pub vad_attack_ms: u32,
     pub vad_hold_ms: u32,
     pub aec_enabled: bool,
     pub noise_suppression_enabled: bool,
@@ -72,6 +77,7 @@ impl Default for AudioSettings {
             ptt_shortcut: None,
             ptt_release_delay_ms: DEFAULT_PTT_RELEASE_DELAY_MS,
             vad_threshold_db: DEFAULT_VAD_THRESHOLD_DB,
+            vad_attack_ms: DEFAULT_VAD_ATTACK_MS,
             vad_hold_ms: DEFAULT_VAD_HOLD_MS,
             aec_enabled: true,
             noise_suppression_enabled: true,
@@ -93,6 +99,8 @@ struct RawAudioSettings {
     ptt_shortcut: Option<String>,
     ptt_release_delay_ms: u32,
     vad_threshold_db: f32,
+    #[serde(default = "default_vad_attack_ms")]
+    vad_attack_ms: u32,
     vad_hold_ms: u32,
     aec_enabled: bool,
     noise_suppression_enabled: bool,
@@ -108,6 +116,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_vad_attack_ms() -> u32 {
+    DEFAULT_VAD_ATTACK_MS
+}
+
 impl Default for RawAudioSettings {
     fn default() -> Self {
         let d = AudioSettings::default();
@@ -118,6 +130,7 @@ impl Default for RawAudioSettings {
             ptt_shortcut: d.ptt_shortcut,
             ptt_release_delay_ms: d.ptt_release_delay_ms,
             vad_threshold_db: d.vad_threshold_db,
+            vad_attack_ms: d.vad_attack_ms,
             vad_hold_ms: d.vad_hold_ms,
             aec_enabled: d.aec_enabled,
             noise_suppression_enabled: d.noise_suppression_enabled,
@@ -141,6 +154,7 @@ impl TryFrom<RawAudioSettings> for AudioSettings {
             ptt_shortcut: raw.ptt_shortcut,
             ptt_release_delay_ms: raw.ptt_release_delay_ms,
             vad_threshold_db: raw.vad_threshold_db,
+            vad_attack_ms: raw.vad_attack_ms,
             vad_hold_ms: raw.vad_hold_ms,
             aec_enabled: raw.aec_enabled,
             noise_suppression_enabled: raw.noise_suppression_enabled,

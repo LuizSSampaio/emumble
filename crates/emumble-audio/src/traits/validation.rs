@@ -28,6 +28,10 @@ pub const MAX_CHANNELS: u16 = 32;
 pub const MIN_VAD_THRESHOLD_DB: f32 = -96.0;
 /// Maximum accepted VAD activation threshold in dBFS.
 pub const MAX_VAD_THRESHOLD_DB: f32 = 0.0;
+/// Default VAD attack/grace duration in milliseconds.
+pub const DEFAULT_VAD_ATTACK_MS: u32 = 20;
+/// Maximum accepted VAD attack/grace duration in milliseconds.
+pub const MAX_VAD_ATTACK_MS: u32 = 500;
 /// Maximum accepted PTT release tail or VAD hold duration in milliseconds.
 pub const MAX_HOLD_MS: u32 = 5_000;
 
@@ -126,6 +130,16 @@ pub fn validate_hold_ms(ms: u32) -> Result<u32, AudioError> {
     if ms > MAX_HOLD_MS {
         return Err(AudioError::InvalidParameter(format!(
             "hold duration {ms} ms must be <= {MAX_HOLD_MS} ms"
+        )));
+    }
+    Ok(ms)
+}
+
+/// Validates that a VAD attack/grace duration is at most `500` ms.
+pub fn validate_vad_attack_ms(ms: u32) -> Result<u32, AudioError> {
+    if ms > MAX_VAD_ATTACK_MS {
+        return Err(AudioError::InvalidParameter(format!(
+            "vad attack duration {ms} ms must be <= {MAX_VAD_ATTACK_MS} ms"
         )));
     }
     Ok(ms)

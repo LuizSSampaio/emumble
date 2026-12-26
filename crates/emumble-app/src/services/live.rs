@@ -1,145 +1,83 @@
-//! Phase 2 live Mumble service wiring backed by [`ConfigStore`] or in-memory stores.
+//! Phase 2/3 live Mumble + Audio service wiring backed by [`ConfigStore`] or in-memory stores.
+
+mod lifecycle;
+mod stores;
 
 use std::fmt;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use emumble_audio::{AudioEngine, StubAudioEngine};
-use emumble_core::config::{TofuLookup as CoreTofuLookup, TrustedServerCert};
-use emumble_core::{
-    AppEvent, ConfigStore, EmumbleError, IdentityId, ServerEndpointKey, TrustedServerCertSummary,
-    UiWaker,
-};
+use emumble_audio::{AudioEngine, AudioHal, LiveAudioEngine};
+use emumble_core::config::AudioSettings;
+use emumble_core::{AppEvent, ConfigStore, EmumbleError, UiWaker};
 use emumble_media::{MediaPipeline, StubMediaPipeline};
 use emumble_mumble::{
-    ClientIdentityProvider, InMemoryTofuStore, LiveMumbleClient, LiveMumbleConfig,
-    LoadedClientIdentity, MumbleClient, NoopClientIdentityProvider, TofuLookup, TofuTrustStore,
-    load_identity_for_tls,
+    ClientIdentityProvider, InMemoryTofuStore, LiveMumbleClient, LiveMumbleConfig, MumbleClient,
+    NoopClientIdentityProvider, TofuTrustStore,
 };
 use emumble_vdo::{StubVdoCoordinator, VdoCoordinator};
 use tokio::sync::mpsc;
 
+pub use stores::{ConfigClientIdentityProvider, ConfigTofuStore};
+
+use super::audio_bridge::MumbleAudioBridge;
+use super::audio_init::build_live_audio;
 use super::passphrase_cache::IdentityPassphraseCache;
+use super::ptt::{NoopShortcutHost, PttController, ShortcutHost};
 
-fn current_unix_timestamp() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64
-}
-
-/// Persistent TOFU trust store bridging [`TofuTrustStore`] to [`ConfigStore`].
-#[derive(Clone, Debug)]
-pub struct ConfigTofuStore {
-    store: Arc<Mutex<ConfigStore>>,
-}
-
-impl ConfigTofuStore {
-    /// Creates a persistent TOFU trust store backed by `store`.
-    pub fn new(store: Arc<Mutex<ConfigStore>>) -> Self {
-        Self { store }
-    }
-}
-
-impl TofuTrustStore for ConfigTofuStore {
-    fn lookup(
-        &self,
-        endpoint: &ServerEndpointKey,
-        sha256_hex: &str,
-    ) -> Result<TofuLookup, EmumbleError> {
-        let guard = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        match guard.lookup_trusted_cert(endpoint, sha256_hex)? {
-            CoreTofuLookup::Unknown => Ok(TofuLookup::Unknown),
-            CoreTofuLookup::Matched(_) => Ok(TofuLookup::Matched),
-            CoreTofuLookup::Mismatch { expected, .. } => Ok(TofuLookup::Mismatch {
-                expected_sha256: expected.sha256_hex,
-            }),
-        }
-    }
-
-    fn trust_or_replace(
-        &self,
-        endpoint: &ServerEndpointKey,
-        cert: &TrustedServerCertSummary,
-    ) -> Result<(), EmumbleError> {
-        let now_unix = current_unix_timestamp();
-        let record = TrustedServerCert::from_summary(cert, now_unix)?;
-        let mut guard = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        guard.replace_trusted_cert(endpoint.clone(), record)?;
-        guard.save_trusted_certs()
-    }
-}
-
-/// Resolves managed client TLS identities from [`ConfigStore`] for mutual TLS auth.
-#[derive(Clone, Debug)]
-pub struct ConfigClientIdentityProvider {
-    store: Arc<Mutex<ConfigStore>>,
-    passphrases: IdentityPassphraseCache,
-}
-
-impl ConfigClientIdentityProvider {
-    /// Creates a client identity provider backed by `store`.
-    pub fn new(store: Arc<Mutex<ConfigStore>>) -> Self {
-        Self::with_passphrase_cache(store, IdentityPassphraseCache::default())
-    }
-
-    /// Creates a client identity provider backed by `store` and an in-memory `passphrases` cache.
-    pub fn with_passphrase_cache(
-        store: Arc<Mutex<ConfigStore>>,
-        passphrases: IdentityPassphraseCache,
-    ) -> Self {
-        Self { store, passphrases }
-    }
-}
-
-impl ClientIdentityProvider for ConfigClientIdentityProvider {
-    fn resolve_identity(
-        &self,
-        identity_id: &IdentityId,
-    ) -> Result<Option<LoadedClientIdentity>, EmumbleError> {
-        let (format, bytes) = {
-            let guard = self.store.lock().unwrap_or_else(|e| e.into_inner());
-            let Some(meta) = guard
-                .identities()
-                .iter()
-                .find(|m| &m.id == identity_id)
-                .cloned()
-            else {
-                return Ok(None);
-            };
-            let bytes = guard.read_identity_bytes(identity_id)?;
-            (meta.format, bytes)
-        };
-
-        let cached_passphrase = self.passphrases.get(identity_id);
-        let loaded = load_identity_for_tls(&bytes, format.into(), cached_passphrase.as_deref())
-            .map_err(|err| EmumbleError::Protocol(err.to_string()))?;
-        Ok(Some(loaded))
-    }
-}
-
-/// Holds the live Phase 2 [`LiveMumbleClient`], optional [`ConfigStore`], and Phase 1
-/// audio/media/vdo stub services.
+/// Holds live Mumble, audio engine, PTT controller, optional [`ConfigStore`], and media/vdo stubs.
 #[derive(Clone)]
 pub struct LiveServices {
     pub mumble: Arc<LiveMumbleClient>,
     pub config_store: Option<Arc<Mutex<ConfigStore>>>,
     pub passphrases: IdentityPassphraseCache,
     pub audio: Arc<dyn AudioEngine>,
+    pub live_audio: Arc<LiveAudioEngine>,
+    pub audio_bridge: Arc<MumbleAudioBridge>,
+    pub ptt: Arc<PttController>,
     pub media: Arc<dyn MediaPipeline>,
     pub vdo: Arc<dyn VdoCoordinator>,
+    audio_settings: Arc<Mutex<AudioSettings>>,
+    preview_active: Arc<AtomicBool>,
+    stream_sync_lock: Arc<Mutex<()>>,
+    stream_open_error: Arc<Mutex<Option<String>>>,
+    lifecycle_gen: Arc<AtomicU64>,
+    pending_connect: Arc<AtomicBool>,
+    event_tx: mpsc::UnboundedSender<AppEvent>,
     event_rx: Arc<Mutex<Option<mpsc::UnboundedReceiver<AppEvent>>>>,
 }
 
 impl LiveServices {
-    /// Constructs live services wired to a persistent [`ConfigStore`] for TOFU pins,
-    /// managed client identities, bookmarks, and settings.
+    /// Constructs live services wired to a persistent [`ConfigStore`].
     pub fn from_config_store(
         config_store: Arc<Mutex<ConfigStore>>,
         waker: Arc<dyn UiWaker>,
         config: LiveMumbleConfig,
     ) -> Result<Self, EmumbleError> {
-        let (event_tx, event_rx) = mpsc::unbounded_channel();
+        Self::from_config_store_with_audio(
+            config_store,
+            waker,
+            config,
+            None,
+            Arc::new(NoopShortcutHost),
+        )
+    }
+
+    /// Constructs persistent live services with injectable audio HAL and shortcut host seams.
+    pub fn from_config_store_with_audio(
+        config_store: Arc<Mutex<ConfigStore>>,
+        waker: Arc<dyn UiWaker>,
+        mut config: LiveMumbleConfig,
+        hal: Option<Arc<dyn AudioHal>>,
+        shortcut_host: Arc<dyn ShortcutHost>,
+    ) -> Result<Self, EmumbleError> {
+        let settings = {
+            let guard = config_store.lock().unwrap_or_else(|e| e.into_inner());
+            guard.audio_settings().clone()
+        };
+        if config.audio_settings == AudioSettings::default() {
+            config.audio_settings = settings;
+        }
         let passphrases = IdentityPassphraseCache::default();
         let tofu_store: Arc<dyn TofuTrustStore> =
             Arc::new(ConfigTofuStore::new(Arc::clone(&config_store)));
@@ -148,51 +86,100 @@ impl LiveServices {
                 Arc::clone(&config_store),
                 passphrases.clone(),
             ));
-        let mumble = Arc::new(
-            LiveMumbleClient::new(
-                tofu_store,
-                identity_provider,
-                event_tx,
-                Arc::clone(&waker),
-                config,
-            )
-            .map_err(|err| EmumbleError::Protocol(err.to_string()))?,
-        );
-        Ok(Self {
-            mumble,
-            config_store: Some(config_store),
+        Self::build_inner(
+            Some(config_store),
             passphrases,
-            audio: Arc::new(StubAudioEngine::new()),
-            media: Arc::new(StubMediaPipeline::new()),
-            vdo: Arc::new(StubVdoCoordinator::with_waker(waker)),
-            event_rx: Arc::new(Mutex::new(Some(event_rx))),
-        })
+            tofu_store,
+            identity_provider,
+            waker,
+            config,
+            hal,
+            shortcut_host,
+        )
     }
 
-    /// Constructs headless/ephemeral live services using [`InMemoryTofuStore`] and
-    /// [`NoopClientIdentityProvider`] with no disk persistence.
+    /// Constructs headless/ephemeral live services with no disk persistence.
     pub fn in_memory(
         waker: Arc<dyn UiWaker>,
         config: LiveMumbleConfig,
     ) -> Result<Self, EmumbleError> {
+        Self::in_memory_with_audio(waker, config, None, Arc::new(NoopShortcutHost))
+    }
+
+    /// Constructs ephemeral live services with injectable audio HAL and shortcut host seams.
+    pub fn in_memory_with_audio(
+        waker: Arc<dyn UiWaker>,
+        config: LiveMumbleConfig,
+        hal: Option<Arc<dyn AudioHal>>,
+        shortcut_host: Arc<dyn ShortcutHost>,
+    ) -> Result<Self, EmumbleError> {
+        Self::build_inner(
+            None,
+            IdentityPassphraseCache::default(),
+            Arc::new(InMemoryTofuStore::new()),
+            Arc::new(NoopClientIdentityProvider),
+            waker,
+            config,
+            hal,
+            shortcut_host,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_inner(
+        config_store: Option<Arc<Mutex<ConfigStore>>>,
+        passphrases: IdentityPassphraseCache,
+        tofu_store: Arc<dyn TofuTrustStore>,
+        identity_provider: Arc<dyn ClientIdentityProvider>,
+        waker: Arc<dyn UiWaker>,
+        config: LiveMumbleConfig,
+        hal: Option<Arc<dyn AudioHal>>,
+        shortcut_host: Arc<dyn ShortcutHost>,
+    ) -> Result<Self, EmumbleError> {
         let (event_tx, event_rx) = mpsc::unbounded_channel();
+        let settings = config.audio_settings.clone();
         let mumble = Arc::new(
             LiveMumbleClient::new(
-                Arc::new(InMemoryTofuStore::new()),
-                Arc::new(NoopClientIdentityProvider),
-                event_tx,
+                tofu_store,
+                identity_provider,
+                event_tx.clone(),
                 Arc::clone(&waker),
                 config,
             )
             .map_err(|err| EmumbleError::Protocol(err.to_string()))?,
         );
+        let audio_bundle = build_live_audio(
+            Arc::clone(&mumble),
+            config_store.clone(),
+            event_tx.clone(),
+            Arc::clone(&waker),
+            &settings,
+            hal,
+            shortcut_host,
+        )?;
+        let live_audio = audio_bundle.engine;
+        let audio_bridge = audio_bundle.bridge;
+        let ptt = audio_bundle.ptt;
+        let stream_open_error = audio_bundle.stream_open_error;
+        let audio: Arc<dyn AudioEngine> = live_audio.clone();
+
         Ok(Self {
             mumble,
-            config_store: None,
-            passphrases: IdentityPassphraseCache::default(),
-            audio: Arc::new(StubAudioEngine::new()),
+            config_store,
+            passphrases,
+            audio,
+            live_audio,
+            audio_bridge,
+            ptt,
             media: Arc::new(StubMediaPipeline::new()),
             vdo: Arc::new(StubVdoCoordinator::with_waker(waker)),
+            audio_settings: Arc::new(Mutex::new(settings)),
+            preview_active: Arc::new(AtomicBool::new(false)),
+            stream_sync_lock: Arc::new(Mutex::new(())),
+            stream_open_error,
+            lifecycle_gen: Arc::new(AtomicU64::new(0)),
+            pending_connect: Arc::new(AtomicBool::new(false)),
+            event_tx,
             event_rx: Arc::new(Mutex::new(Some(event_rx))),
         })
     }
@@ -214,7 +201,7 @@ impl LiveServices {
             audio_state = ?self.audio.engine_state(),
             media_state = ?self.media.pipeline_state(),
             vdo_signaling_state = ?self.vdo.signaling_state(),
-            "initialized Phase 2 live Mumble services"
+            "initialized live Mumble + Audio services"
         );
     }
 }
@@ -226,6 +213,7 @@ impl fmt::Debug for LiveServices {
             .field("has_config_store", &self.config_store.is_some())
             .field("passphrases", &self.passphrases)
             .field("audio_state", &self.audio.engine_state())
+            .field("preview_active", &self.is_preview_active())
             .field("media_state", &self.media.pipeline_state())
             .field("vdo_signaling_state", &self.vdo.signaling_state())
             .finish()
