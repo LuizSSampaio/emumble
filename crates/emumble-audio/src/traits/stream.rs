@@ -1,8 +1,9 @@
 //! Audio device descriptors, stream configuration, DSP params, and stream status snapshots.
 
 use super::validation::{
-    AudioError, INTERNAL_FRAME_SAMPLES_MONO, INTERNAL_SAMPLE_RATE_HZ, validate_channels,
-    validate_device_id, validate_hold_ms, validate_sample_rate, validate_vad_threshold_db,
+    AudioError, DEFAULT_VAD_ATTACK_MS, INTERNAL_FRAME_SAMPLES_MONO, INTERNAL_SAMPLE_RATE_HZ,
+    MAX_VAD_ATTACK_MS, validate_channels, validate_device_id, validate_hold_ms,
+    validate_sample_rate, validate_vad_attack_ms, validate_vad_threshold_db,
 };
 
 /// Audio device direction.
@@ -142,6 +143,7 @@ pub struct AudioDspParams {
     pub agc_enabled: bool,
     pub transmission_mode: AudioTransmissionMode,
     pub vad_threshold_db: f32,
+    pub vad_attack_ms: u32,
     pub vad_hold_ms: u32,
     pub ptt_release_delay_ms: u32,
 }
@@ -154,6 +156,7 @@ impl Default for AudioDspParams {
             agc_enabled: true,
             transmission_mode: AudioTransmissionMode::PushToTalk,
             vad_threshold_db: -40.0,
+            vad_attack_ms: DEFAULT_VAD_ATTACK_MS,
             vad_hold_ms: 250,
             ptt_release_delay_ms: 150,
         }
@@ -161,9 +164,20 @@ impl Default for AudioDspParams {
 }
 
 impl AudioDspParams {
+    /// Default VAD attack/grace duration in milliseconds.
+    pub const DEFAULT_VAD_ATTACK_MS: u32 = DEFAULT_VAD_ATTACK_MS;
+    /// Maximum accepted VAD attack/grace duration in milliseconds.
+    pub const MAX_VAD_ATTACK_MS: u32 = MAX_VAD_ATTACK_MS;
+
+    /// Validates a VAD attack/grace duration in milliseconds (`<= 500` ms).
+    pub fn validate_vad_attack_ms(ms: u32) -> Result<u32, AudioError> {
+        validate_vad_attack_ms(ms)
+    }
+
     /// Validates threshold and hold/release timing parameters.
     pub fn validate(&self) -> Result<(), AudioError> {
         validate_vad_threshold_db(self.vad_threshold_db)?;
+        validate_vad_attack_ms(self.vad_attack_ms)?;
         validate_hold_ms(self.vad_hold_ms)?;
         validate_hold_ms(self.ptt_release_delay_ms)?;
         Ok(())

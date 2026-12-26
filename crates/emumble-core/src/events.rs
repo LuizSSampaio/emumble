@@ -1,3 +1,4 @@
+mod audio_dto;
 mod commands;
 mod commands_debug;
 #[allow(clippy::module_inception)]
@@ -8,10 +9,16 @@ mod mumble_actions;
 mod mumble_state;
 
 #[cfg(test)]
+mod tests_audio;
+#[cfg(test)]
 mod tests_core;
 #[cfg(test)]
 mod tests_mumble;
 
+pub use audio_dto::{
+    AudioDeviceDirectionDto, AudioDeviceDto, AudioEngineHealthDto, AudioMeterDto,
+    AudioMixerTelemetryDto, AudioSettingsUpdateDto, PttRegistrationStatusDto, SpeakerLevelDto,
+};
 pub use commands::BackendCommand;
 pub use events::AppEvent;
 pub use identity_dto::{ClientCertAlgorithmDto, ClientIdentitySummary, IdentityFormatDto};

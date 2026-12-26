@@ -26,6 +26,7 @@ pub(super) fn exercise_settings_and_reload(
         ptt_shortcut: Some("Mouse4".to_owned()),
         ptt_release_delay_ms: 200,
         vad_threshold_db: -35.5,
+        vad_attack_ms: 40,
         vad_hold_ms: 300,
         aec_enabled: false,
         noise_suppression_enabled: true,

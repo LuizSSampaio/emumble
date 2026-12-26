@@ -4,6 +4,8 @@ use emumble_core::{AppEvent, ConnectionPhase, NoticeLevel};
 
 use super::{AppState, MAX_CHAT_MESSAGES, PendingTofuChallenge};
 
+mod audio;
+
 pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
     match event {
         AppEvent::BackendReady => {
@@ -193,6 +195,11 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
             state.last_exported_identity = Some((id, format, bytes));
             true
         }
+        audio_event @ (AppEvent::AudioDevicesUpdated { .. }
+        | AppEvent::AudioMeterUpdated(_)
+        | AppEvent::AudioMixerUpdated(_)
+        | AppEvent::AudioHealthUpdated(_)
+        | AppEvent::PttStatusChanged(_)) => audio::apply_audio_event(state, audio_event),
     }
 }
 

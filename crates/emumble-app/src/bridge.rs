@@ -4,6 +4,7 @@ use std::error::Error;
 use std::fmt;
 use std::time::Duration;
 
+mod audio_ops;
 mod handle;
 mod handler;
 mod identity_access;

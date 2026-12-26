@@ -1,29 +1,36 @@
 use std::process::ExitCode;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use emumble_app::bridge::{BridgeConfig, LiveBackendHandler, RuneWaker, UiBridge};
 use emumble_app::logging::init_logging;
-use emumble_app::services::{LiveServices, init_tls_provider, load_startup_config};
+use emumble_app::services::{
+    LiveServices, RuneShortcutHost, ShortcutHost, init_tls_provider, load_startup_config,
+};
 use emumble_app::state::{self, AppState};
-use emumble_core::{AppPaths, ConfigStore, NoticeLevel, UiWaker};
+use emumble_core::{AppPaths, BackendCommand, ConfigStore, NoticeLevel, UiWaker};
 use emumble_mumble::LiveMumbleConfig;
-use rune::{AppSpec, Cx, El, Tx, Waker};
+use rune::{AppHandle, AppSpec, Cx, El, KeyEvent, Mods, Tx, Waker};
 
-#[derive(Default)]
 struct AppShell {
     ui: AppState,
     config_store: Option<Arc<Mutex<ConfigStore>>>,
     services: Option<LiveServices>,
     bridge: Option<UiBridge>,
+    app_handle_slot: Arc<OnceLock<AppHandle<AppShell>>>,
 }
 
 impl AppShell {
-    fn new(ui: AppState, config_store: Option<ConfigStore>) -> Self {
+    fn new(
+        ui: AppState,
+        config_store: Option<ConfigStore>,
+        app_handle_slot: Arc<OnceLock<AppHandle<AppShell>>>,
+    ) -> Self {
         Self {
             ui,
             config_store: config_store.map(|store| Arc::new(Mutex::new(store))),
             services: None,
             bridge: None,
+            app_handle_slot,
         }
     }
 }
@@ -31,6 +38,8 @@ impl AppShell {
 fn setup_shell(shell: &mut AppShell, waker: Waker) {
     let ui_waker: Arc<dyn UiWaker> = Arc::new(RuneWaker(waker));
     let mumble_cfg = LiveMumbleConfig::default();
+    let shortcut_host: Arc<dyn ShortcutHost> =
+        Arc::new(RuneShortcutHost::new(Arc::clone(&shell.app_handle_slot)));
 
     let services_res = match &shell.config_store {
         Some(store) => {
@@ -42,17 +51,29 @@ fn setup_shell(shell: &mut AppShell, waker: Waker) {
                 "AppShell attached to loaded ConfigStore"
             );
             drop(guard);
-            LiveServices::from_config_store(Arc::clone(store), Arc::clone(&ui_waker), mumble_cfg)
+            LiveServices::from_config_store_with_audio(
+                Arc::clone(store),
+                Arc::clone(&ui_waker),
+                mumble_cfg,
+                None,
+                shortcut_host,
+            )
         }
         None => {
             tracing::debug!("AppShell running with default in-memory settings");
-            LiveServices::in_memory(Arc::clone(&ui_waker), mumble_cfg)
+            LiveServices::in_memory_with_audio(
+                Arc::clone(&ui_waker),
+                mumble_cfg,
+                None,
+                shortcut_host,
+            )
         }
     };
 
     let bridge_res = match services_res {
         Ok(services) => {
             services.log_summary();
+            services.apply_startup_ptt();
             shell.services = Some(services.clone());
             UiBridge::start_with_handler(
                 ui_waker,
@@ -61,7 +82,7 @@ fn setup_shell(shell: &mut AppShell, waker: Waker) {
             )
         }
         Err(err) => {
-            tracing::error!(error = %err, "failed to initialize live Mumble services");
+            tracing::error!(error = %err, "failed to initialize live Mumble + Audio services");
             shell.ui.push_notification(
                 NoticeLevel::Error,
                 format!("Live services failed to initialize: {err}"),
@@ -71,7 +92,12 @@ fn setup_shell(shell: &mut AppShell, waker: Waker) {
     };
 
     match bridge_res {
-        Ok(bridge) => shell.bridge = Some(bridge),
+        Ok(bridge) => {
+            let _ = bridge
+                .handle()
+                .send_command(BackendCommand::RefreshAudioDevices);
+            shell.bridge = Some(bridge);
+        }
         Err(err) => {
             tracing::error!(error = %err, "failed to start async UI bridge");
             shell.services = None;
@@ -90,7 +116,46 @@ fn poll_shell(shell: &mut AppShell, _t: f64, _tx: &mut Tx) -> bool {
     bridge.handle().drain_events(&mut shell.ui)
 }
 
+fn on_key_capture_shell(shell: &mut AppShell, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if let Some(services) = &shell.services
+        && services.ptt.handle_key_down(ev, tx)
+    {
+        tx.live_only();
+        return true;
+    }
+    false
+}
+
+fn on_key_up_capture_shell(shell: &mut AppShell, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if let Some(services) = &shell.services
+        && services.ptt.handle_key_up(ev, tx)
+    {
+        tx.live_only();
+        return true;
+    }
+    false
+}
+
+fn on_modifiers_shell(shell: &mut AppShell, mods: Mods, tx: &mut Tx) {
+    if let Some(services) = &shell.services
+        && services.ptt.handle_modifiers(mods)
+    {
+        tx.live_only();
+    }
+}
+
+fn on_focus_shell(shell: &mut AppShell, focused: bool, tx: &mut Tx) {
+    if let Some(services) = &shell.services
+        && services.ptt.handle_focus_change(focused)
+    {
+        tx.live_only();
+    }
+}
+
 fn on_quit_shell(shell: &mut AppShell, _tx: &mut Tx) {
+    if let Some(services) = &shell.services {
+        services.ptt.shutdown();
+    }
     if let Some(mut bridge) = shell.bridge.take() {
         bridge.shutdown();
     }
@@ -114,6 +179,8 @@ fn main() -> ExitCode {
         initial_ui.push_notification(level, message);
     }
     let initial_store = startup.store;
+    let app_handle_slot = Arc::new(OnceLock::new());
+    let slot_for_init = Arc::clone(&app_handle_slot);
 
     let spec = AppSpec {
         setup: Some(setup_shell),
@@ -121,11 +188,18 @@ fn main() -> ExitCode {
         ..AppSpec::<AppShell>::without_init("emumble", (720.0, 520.0), view_shell)
     };
 
-    match spec
-        .with_init(move || AppShell::new(initial_ui, initial_store))
+    let app = spec
+        .with_init(move || AppShell::new(initial_ui, initial_store, slot_for_init))
         .on_quit(on_quit_shell)
-        .try_run()
-    {
+        .allow_unmodified_shortcuts()
+        .modifier_keys()
+        .on_key_capture(on_key_capture_shell)
+        .on_key_up_capture(on_key_up_capture_shell)
+        .on_modifiers(on_modifiers_shell)
+        .on_focus(on_focus_shell);
+    let _ = app_handle_slot.set(app.handle());
+
+    match app.try_run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             tracing::error!(error = %err, "application exited with error");

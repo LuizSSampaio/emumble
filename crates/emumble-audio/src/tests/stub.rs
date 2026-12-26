@@ -56,6 +56,15 @@ fn stub_is_honest_and_validates_before_unimplemented() {
         .expect_err("bad dsp must fail validation");
     assert!(matches!(err, EmumbleError::Audio(ref msg) if msg.contains("invalid")));
 
+    let bad_attack_dsp = AudioDspParams {
+        vad_attack_ms: AudioDspParams::MAX_VAD_ATTACK_MS + 1,
+        ..Default::default()
+    };
+    let err = engine
+        .configure_dsp(bad_attack_dsp)
+        .expect_err("bad vad_attack_ms must fail validation");
+    assert!(matches!(err, EmumbleError::Audio(ref msg) if msg.contains("invalid")));
+
     assert!(matches!(
         engine.set_self_deafened(true).unwrap_err(),
         EmumbleError::Audio(_)

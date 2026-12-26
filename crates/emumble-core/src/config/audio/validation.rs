@@ -1,7 +1,7 @@
 use super::{
     AudioSettings, MAX_MASTER_OUTPUT_GAIN, MAX_OPUS_BITRATE_BPS, MAX_PTT_RELEASE_DELAY_MS,
-    MAX_VAD_HOLD_MS, MAX_VAD_THRESHOLD_DB, MIN_MASTER_OUTPUT_GAIN, MIN_OPUS_BITRATE_BPS,
-    MIN_VAD_THRESHOLD_DB, SUPPORTED_OPUS_FRAME_MS,
+    MAX_VAD_ATTACK_MS, MAX_VAD_HOLD_MS, MAX_VAD_THRESHOLD_DB, MIN_MASTER_OUTPUT_GAIN,
+    MIN_OPUS_BITRATE_BPS, MIN_VAD_THRESHOLD_DB, SUPPORTED_OPUS_FRAME_MS,
 };
 use crate::error::{EmumbleError, Result};
 
@@ -56,6 +56,12 @@ impl AudioSettings {
             return Err(EmumbleError::validation(format!(
                 "vad_threshold_db must be in {MIN_VAD_THRESHOLD_DB}..={MAX_VAD_THRESHOLD_DB}, got {}",
                 self.vad_threshold_db
+            )));
+        }
+        if self.vad_attack_ms > MAX_VAD_ATTACK_MS {
+            return Err(EmumbleError::validation(format!(
+                "vad_attack_ms must be <= {MAX_VAD_ATTACK_MS}, got {}",
+                self.vad_attack_ms
             )));
         }
         if self.vad_hold_ms > MAX_VAD_HOLD_MS {
@@ -120,6 +126,7 @@ impl AudioSettings {
             vad_threshold_db: self
                 .vad_threshold_db
                 .clamp(MIN_VAD_THRESHOLD_DB, MAX_VAD_THRESHOLD_DB),
+            vad_attack_ms: self.vad_attack_ms.min(MAX_VAD_ATTACK_MS),
             vad_hold_ms: self.vad_hold_ms.min(MAX_VAD_HOLD_MS),
             aec_enabled: self.aec_enabled,
             noise_suppression_enabled: self.noise_suppression_enabled,

@@ -4,13 +4,15 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 use emumble_core::{
-    AppEvent, ClientIdentitySummary, ConnectionPhase, IdentityFormatDto, IdentityId,
-    MumbleBanEntry, MumbleChannel, MumbleRegisteredUser, MumbleServerSnapshot, MumbleUser,
-    MumbleUserStats, NoticeLevel, SanitizedTextMessage, ServerEndpointKey, ServerPingSummary,
-    TrustedServerCertSummary, VoiceLinkMetrics, VoiceTransportKind,
+    AppEvent, AudioDeviceDto, AudioEngineHealthDto, AudioMeterDto, AudioMixerTelemetryDto,
+    ClientIdentitySummary, ConnectionPhase, IdentityFormatDto, IdentityId, MumbleBanEntry,
+    MumbleChannel, MumbleRegisteredUser, MumbleServerSnapshot, MumbleUser, MumbleUserStats,
+    NoticeLevel, PttRegistrationStatusDto, SanitizedTextMessage, ServerEndpointKey,
+    ServerPingSummary, TrustedServerCertSummary, VoiceLinkMetrics, VoiceTransportKind,
 };
 
 mod apply;
+mod audio_views;
 mod mumble_views;
 mod render;
 
@@ -52,6 +54,12 @@ pub struct AppState {
     pub voice_metrics: Option<VoiceLinkMetrics>,
     pub client_identities: Vec<ClientIdentitySummary>,
     pub last_exported_identity: Option<(IdentityId, IdentityFormatDto, Vec<u8>)>,
+    pub audio_inputs: Vec<AudioDeviceDto>,
+    pub audio_outputs: Vec<AudioDeviceDto>,
+    pub audio_meter: AudioMeterDto,
+    pub audio_mixer: Option<AudioMixerTelemetryDto>,
+    pub audio_health: Option<AudioEngineHealthDto>,
+    pub ptt_status: PttRegistrationStatusDto,
 }
 
 struct RedactedExport<'a>(&'a Option<(IdentityId, IdentityFormatDto, Vec<u8>)>);
@@ -96,6 +104,12 @@ impl fmt::Debug for AppState {
                 "last_exported_identity",
                 &RedactedExport(&self.last_exported_identity),
             )
+            .field("audio_inputs", &self.audio_inputs)
+            .field("audio_outputs", &self.audio_outputs)
+            .field("audio_meter", &self.audio_meter)
+            .field("audio_mixer", &self.audio_mixer)
+            .field("audio_health", &self.audio_health)
+            .field("ptt_status", &self.ptt_status)
             .finish()
     }
 }

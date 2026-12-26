@@ -1,5 +1,7 @@
 //! Unit tests for `emumble-audio` DTOs, validation, and trait contracts.
 
+mod dsp_mixer;
+mod engine_recovery;
 mod stub;
 
 use std::sync::Arc;
@@ -154,9 +156,14 @@ fn dsp_params_defaults_and_validation() {
     assert!(params.agc_enabled);
     assert_eq!(params.transmission_mode, AudioTransmissionMode::PushToTalk);
     assert_eq!(params.vad_threshold_db, -40.0);
+    assert_eq!(params.vad_attack_ms, AudioDspParams::DEFAULT_VAD_ATTACK_MS);
     assert_eq!(params.vad_hold_ms, 250);
     assert_eq!(params.ptt_release_delay_ms, 150);
     params.validate().expect("default dsp valid");
+
+    let mut bad_attack = params;
+    bad_attack.vad_attack_ms = AudioDspParams::MAX_VAD_ATTACK_MS + 1;
+    assert!(bad_attack.validate().is_err());
 
     for bad_db in [f32::NAN, 1.0, -100.0, f32::NEG_INFINITY] {
         let mut bad = params;

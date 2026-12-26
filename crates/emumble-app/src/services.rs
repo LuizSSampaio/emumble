@@ -1,9 +1,14 @@
-//! Decoupled Phase 1 stub services and Phase 2 live Mumble services.
+//! Decoupled Phase 1 stub services and live Mumble + Audio services.
 
+pub mod audio_bridge;
+pub mod audio_init;
 mod live;
 mod passphrase_cache;
 mod phase1;
+pub mod ptt;
 
+pub use audio_bridge::MumbleAudioBridge;
 pub use live::{ConfigClientIdentityProvider, ConfigTofuStore, LiveServices};
 pub use passphrase_cache::IdentityPassphraseCache;
 pub use phase1::{Phase1Services, StartupConfig, init_tls_provider, load_startup_config};
+pub use ptt::{NoopShortcutHost, PttController, RuneShortcutHost, ShortcutHost};
