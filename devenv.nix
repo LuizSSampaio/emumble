@@ -106,8 +106,8 @@ in
     # Windows cross-compilation toolchain (MinGW-w64, MSVCRT ABI)
     # Note: pinned nixpkgs defaults MinGW GCC threads to `windows.mcfgthreads`, whereas
     # `aws-lc-sys 0.48.0` (`aws-lc/crypto/internal.h:37-42` + `builder/cc_builder.rs:298-304`)
-    # includes `<pthread.h>` and passes `-pthread` under MinGW GCC (`__MINGW32__ && !__clang__`).
-    # Nix users hitting missing `<pthread.h>` should overlay/use `windows.pthreads`.
+    # includes `<sched.h>`/`<pthread.h>` and passes `-pthread` under MinGW GCC (`__MINGW32__ && !__clang__`).
+    # winpthreads supplies those POSIX headers and `sched_yield`; cross-only flags below add it.
     mingwPkgs.stdenv.cc
   ];
 
@@ -131,6 +131,12 @@ in
     CC_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc}/bin/x86_64-w64-mingw32-gcc";
     CXX_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc}/bin/x86_64-w64-mingw32-g++";
     AR_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc.bintools.bintools_bin}/bin/x86_64-w64-mingw32-ar";
+
+    # MinGW GCC from nixpkgs uses mcfgthreads by default; provide winpthreads only to
+    # x86_64-pc-windows-gnu C/C++ builds and the Rust linker so aws-lc-sys finds sched.h.
+    CFLAGS_x86_64_pc_windows_gnu = "-I${mingwPkgs.windows.pthreads}/include";
+    CXXFLAGS_x86_64_pc_windows_gnu = "-I${mingwPkgs.windows.pthreads}/include";
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-Lnative=${mingwPkgs.windows.pthreads}/lib -lpthread";
   };
 
   scripts = {
