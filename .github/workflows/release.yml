@@ -44,7 +44,7 @@ jobs:
           name: devenv
 
       - name: Install devenv
-        run: nix profile add nixpkgs#devenv
+        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
 
       - name: Verify devenv environment
         run: devenv test
@@ -94,7 +94,7 @@ jobs:
           name: devenv
 
       - name: Install devenv
-        run: nix profile add nixpkgs#devenv
+        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
 
       - name: Verify devenv Windows cross-toolchain
         shell: devenv shell -- bash -e {0}
