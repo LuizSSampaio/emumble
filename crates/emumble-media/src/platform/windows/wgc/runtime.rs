@@ -109,9 +109,10 @@ impl WgcCaptureRuntime {
         })?;
         // SAFETY: creates GraphicsCaptureItem from a validated HWND or HMONITOR.
         let item: GraphicsCaptureItem = unsafe {
-            match target {
-                WgcTarget::Monitor(hmon) => interop.CreateForMonitor(hmon),
-                WgcTarget::Window(hwnd) => interop.CreateForWindow(hwnd),
+            match (target.as_hmonitor(), target.as_hwnd()) {
+                (Some(hmon), _) => interop.CreateForMonitor(hmon),
+                (_, Some(hwnd)) => interop.CreateForWindow(hwnd),
+                (None, None) => unreachable!("WgcTarget is either Monitor or Window"),
             }
         }
         .map_err(|e| MediaError::SourceNotFound(format!("WGC CreateForTarget failed: {e}")))?;
@@ -228,18 +229,18 @@ impl WgcCaptureRuntime {
 
         let staging = self.ensure_staging(&desc)?;
         // SAFETY: copies GPU surface into CPU staging texture.
-        unsafe { self.context.CopyResource(staging, &src_tex) };
+        unsafe { self.context.CopyResource(&staging, &src_tex) };
 
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
         // SAFETY: maps staging texture for CPU readback.
         unsafe {
             self.context
-                .Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+                .Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
         }
         .map_err(|e| MediaError::BackendUnavailable(format!("WGC D3D11 Map failed: {e}")))?;
         let bgra = copy_wgc_mapped_bgra(&mapped, w, h);
         // SAFETY: pairs with `Map` above.
-        unsafe { self.context.Unmap(staging, 0) };
+        unsafe { self.context.Unmap(&staging, 0) };
         let _ = frame.Close();
         bgra.map(|bytes| Some((w, h, bytes)))
     }
@@ -247,7 +248,7 @@ impl WgcCaptureRuntime {
     fn ensure_staging(
         &mut self,
         src_desc: &D3D11_TEXTURE2D_DESC,
-    ) -> Result<&ID3D11Texture2D, EmumbleError> {
+    ) -> Result<ID3D11Texture2D, EmumbleError> {
         let dims = (src_desc.Width, src_desc.Height);
         if self.staging.is_none() || self.staging_size != dims {
             let mut staging_desc = *src_desc;
@@ -269,7 +270,7 @@ impl WgcCaptureRuntime {
             self.staging = tex;
             self.staging_size = dims;
         }
-        self.staging.as_ref().ok_or_else(|| {
+        self.staging.clone().ok_or_else(|| {
             MediaError::BackendUnavailable("WGC staging texture missing".to_owned()).into()
         })
     }

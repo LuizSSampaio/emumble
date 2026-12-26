@@ -117,7 +117,6 @@ jobs:
       AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
       AWS_LC_SYS_PREBUILT_NASM: "1"
       LIBOPUS_NO_PKG: "1"
-      BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu: "--target=x86_64-w64-mingw32 -I/usr/x86_64-w64-mingw32/include"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -192,6 +191,14 @@ jobs:
           # Write target-scoped pkg-config path (NOT global PKG_CONFIG_PATH) so host .pc files do not interfere.
           echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
           echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
+          clang_args="--target=x86_64-w64-mingw32 -I/usr/x86_64-w64-mingw32/include"
+          if [[ ! -f /usr/x86_64-w64-mingw32/include/d3d12video.h ]]; then
+            shim_dir="${{ runner.temp }}/mingw-shims"
+            mkdir -p "${shim_dir}"
+            : > "${shim_dir}/d3d12video.h"
+            clang_args="${clang_args} -idirafter${shim_dir}"
+          fi
+          echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu=${clang_args}" >> "${GITHUB_ENV}"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable

@@ -6,7 +6,7 @@
 mod decode_ctx;
 mod vaapi_upload;
 
-use std::ffi::{CString, c_void};
+use std::ffi::{CString, c_int, c_void};
 use std::path::Path;
 use std::ptr;
 
@@ -16,7 +16,6 @@ use ffmpeg_next::ffi::{
     AVPixelFormat, AVRational, av_buffer_unref, av_hwdevice_ctx_create, av_log_set_level,
     av_opt_set, avcodec_get_hw_config,
 };
-use libc::c_int;
 
 pub(crate) use decode_ctx::{HwDecodeCtx, SendSwsContext, transfer_hw_frame_to_sw};
 pub(crate) use vaapi_upload::VaapiUploadCtx;

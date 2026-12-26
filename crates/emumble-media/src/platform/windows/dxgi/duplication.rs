@@ -31,10 +31,10 @@ pub enum DxgiAcquireOutcome {
 }
 
 #[cfg(target_os = "windows")]
-struct AcquiredFrameGuard<'a>(&'a IDXGIOutputDuplication);
+struct AcquiredFrameGuard(IDXGIOutputDuplication);
 
 #[cfg(target_os = "windows")]
-impl Drop for AcquiredFrameGuard<'_> {
+impl Drop for AcquiredFrameGuard {
     fn drop(&mut self) {
         // SAFETY: always pairs with a successful `AcquireNextFrame`.
         unsafe {
@@ -131,7 +131,7 @@ impl DxgiDuplicator {
         }
 
         // Strict RAII ReleaseFrame guard covering every path below.
-        let _release_guard = AcquiredFrameGuard(&self.dupl);
+        let _release_guard = AcquiredFrameGuard(self.dupl.clone());
 
         if include_cursor {
             self.pointer.update_from_frame(&self.dupl, &frame_info);
@@ -157,20 +157,22 @@ impl DxgiDuplicator {
             }
             let staging = self.ensure_staging(&desc)?;
             // SAFETY: staging texture matches dimensions and format of `src_tex`.
-            unsafe { self.context.CopyResource(staging, &src_tex) };
+            unsafe { self.context.CopyResource(&staging, &src_tex) };
 
             let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
             // SAFETY: maps CPU staging texture for reading.
             unsafe {
                 self.context
-                    .Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+                    .Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
             }
             .map_err(|e| MediaError::BackendUnavailable(format!("D3D11 Map failed: {e}")))?;
-            let _unmap_guard = MappedTextureGuard {
-                context: &self.context,
-                texture: staging,
+            let bgra = {
+                let _unmap_guard = MappedTextureGuard {
+                    context: &self.context,
+                    texture: &staging,
+                };
+                copy_mapped_bgra(&mapped, w, h)?
             };
-            let bgra = copy_mapped_bgra(&mapped, w, h)?;
             self.last_desktop_bgra = Some((w, h, bgra.clone()));
             (w, h, bgra)
         } else {
@@ -192,7 +194,7 @@ impl DxgiDuplicator {
     fn ensure_staging(
         &mut self,
         src_desc: &D3D11_TEXTURE2D_DESC,
-    ) -> Result<&ID3D11Texture2D, EmumbleError> {
+    ) -> Result<ID3D11Texture2D, EmumbleError> {
         let dims = (src_desc.Width, src_desc.Height);
         if self.staging.is_none() || self.staging_size != dims {
             let mut staging_desc = *src_desc;
@@ -212,7 +214,7 @@ impl DxgiDuplicator {
             self.staging = tex;
             self.staging_size = dims;
         }
-        self.staging.as_ref().ok_or_else(|| {
+        self.staging.clone().ok_or_else(|| {
             MediaError::BackendUnavailable("DXGI staging texture missing".to_owned()).into()
         })
     }

@@ -1,12 +1,13 @@
 //! VAAPI `AVHWDeviceContext` + `AVHWFramesContext` NV12 upload helper.
 
+use std::ffi::c_int;
+
 use emumble_core::error::EmumbleError;
 use ffmpeg_next::ffi::{
     AVBufferRef, AVHWFramesContext, AVPixelFormat, av_buffer_ref, av_buffer_unref,
     av_frame_copy_props, av_hwframe_ctx_alloc, av_hwframe_ctx_init, av_hwframe_get_buffer,
     av_hwframe_transfer_data,
 };
-use libc::c_int;
 
 use super::{HwDeviceKind, try_create_hw_device};
 use crate::traits::MediaError;

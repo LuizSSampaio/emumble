@@ -22,12 +22,31 @@ use crate::traits::{CaptureSourceInfo, CaptureSourceKind, MediaError};
 const WGC_MONITOR_PREFIX: &str = "wgc-monitor:";
 const WGC_WINDOW_PREFIX: &str = "wgc-window:";
 
-/// Resolved Win32 target handle for Windows Graphics Capture.
+/// Resolved Win32 target handle for Windows Graphics Capture stored as a `Send` integer handle.
 #[cfg(target_os = "windows")]
 #[derive(Debug, Clone, Copy)]
 pub enum WgcTarget {
-    Monitor(HMONITOR),
-    Window(HWND),
+    Monitor(isize),
+    Window(isize),
+}
+
+#[cfg(target_os = "windows")]
+impl WgcTarget {
+    /// Reconstructs the Win32 `HMONITOR` if this target is a monitor.
+    pub fn as_hmonitor(self) -> Option<HMONITOR> {
+        match self {
+            Self::Monitor(raw) => Some(HMONITOR(raw as *mut core::ffi::c_void)),
+            Self::Window(_) => None,
+        }
+    }
+
+    /// Reconstructs the Win32 `HWND` if this target is a window.
+    pub fn as_hwnd(self) -> Option<HWND> {
+        match self {
+            Self::Window(raw) => Some(HWND(raw as *mut core::ffi::c_void)),
+            Self::Monitor(_) => None,
+        }
+    }
 }
 
 /// Parses a `wgc-monitor:<ptr>` or `wgc-window:<ptr>` identifier into a [`WgcTarget`].
@@ -40,7 +59,7 @@ pub fn resolve_wgc_target(source_id: &str) -> Result<WgcTarget, EmumbleError> {
         if raw == 0 {
             return Err(MediaError::SourceNotFound(source_id.to_owned()).into());
         }
-        return Ok(WgcTarget::Monitor(HMONITOR(raw as *mut core::ffi::c_void)));
+        return Ok(WgcTarget::Monitor(raw as isize));
     }
     if let Some(rest) = source_id.strip_prefix(WGC_WINDOW_PREFIX) {
         let raw: usize = rest
@@ -49,7 +68,7 @@ pub fn resolve_wgc_target(source_id: &str) -> Result<WgcTarget, EmumbleError> {
         if raw == 0 {
             return Err(MediaError::SourceNotFound(source_id.to_owned()).into());
         }
-        return Ok(WgcTarget::Window(HWND(raw as *mut core::ffi::c_void)));
+        return Ok(WgcTarget::Window(raw as isize));
     }
     Err(MediaError::SourceNotFound(source_id.to_owned()).into())
 }
