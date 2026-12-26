@@ -188,6 +188,28 @@ impl fmt::Debug for BackendCommand {
             Self::SetPttActive(active) => f.debug_tuple("SetPttActive").field(active).finish(),
             Self::StartAudioPreview => f.write_str("StartAudioPreview"),
             Self::StopAudioPreview => f.write_str("StopAudioPreview"),
+            Self::StartScreenShare(dto) => f.debug_tuple("StartScreenShare").field(dto).finish(),
+            Self::StopScreenShare => f.write_str("StopScreenShare"),
+            Self::SubscribeVdoStream(args) => {
+                f.debug_tuple("SubscribeVdoStream").field(args).finish()
+            }
+            Self::UnsubscribeVdoStream { stream_id } => f
+                .debug_struct("UnsubscribeVdoStream")
+                .field("stream_id", stream_id)
+                .finish(),
+            Self::SetVdoStreamGainMillis {
+                stream_id,
+                gain_millis,
+            } => f
+                .debug_struct("SetVdoStreamGainMillis")
+                .field("stream_id", stream_id)
+                .field("gain_millis", gain_millis)
+                .finish(),
+            Self::SetVdoStreamMuted { stream_id, muted } => f
+                .debug_struct("SetVdoStreamMuted")
+                .field("stream_id", stream_id)
+                .field("muted", muted)
+                .finish(),
         }
     }
 }

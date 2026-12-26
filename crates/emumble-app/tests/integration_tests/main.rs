@@ -3,6 +3,7 @@ mod helpers;
 mod media_live;
 mod mumble_live;
 mod mumble_state_ping;
+mod vdo_live;
 
 use std::fs;
 use std::sync::Arc;

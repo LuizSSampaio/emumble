@@ -8,13 +8,15 @@ use emumble_core::{
     ClientIdentitySummary, ConnectionPhase, IdentityFormatDto, IdentityId, MumbleBanEntry,
     MumbleChannel, MumbleRegisteredUser, MumbleServerSnapshot, MumbleUser, MumbleUserStats,
     NoticeLevel, PttRegistrationStatusDto, SanitizedTextMessage, ServerEndpointKey,
-    ServerPingSummary, TrustedServerCertSummary, VoiceLinkMetrics, VoiceTransportKind,
+    ServerPingSummary, TrustedServerCertSummary, VdoChannelStreamDto, VdoMetricsDto,
+    VdoSignalingStateDto, VdoStreamInfoDto, VoiceLinkMetrics, VoiceTransportKind,
 };
 
 mod apply;
 mod audio_views;
 mod mumble_views;
 mod render;
+mod vdo_views;
 
 pub use render::{render, view};
 
@@ -30,6 +32,15 @@ pub struct PendingTofuChallenge {
     pub endpoint: ServerEndpointKey,
     pub cert: TrustedServerCertSummary,
     pub previous_sha256: Option<String>,
+}
+
+/// Latest decoded video frame metadata and monotonic sequence counter for a subscribed stream.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct VdoFrameInfo {
+    pub width: u32,
+    pub height: u32,
+    pub pts_us: u64,
+    pub seq: u64,
 }
 
 /// Pure UI-thread state rendered by [`render`] / [`view`].
@@ -60,6 +71,12 @@ pub struct AppState {
     pub audio_mixer: Option<AudioMixerTelemetryDto>,
     pub audio_health: Option<AudioEngineHealthDto>,
     pub ptt_status: PttRegistrationStatusDto,
+    pub vdo_signaling_state: VdoSignalingStateDto,
+    pub vdo_channel_streams: BTreeMap<u32, Vec<VdoChannelStreamDto>>,
+    pub vdo_streams: BTreeMap<String, VdoStreamInfoDto>,
+    pub vdo_metrics: BTreeMap<String, VdoMetricsDto>,
+    pub vdo_frames: BTreeMap<String, VdoFrameInfo>,
+    pub vdo_password_prompt_stream: Option<String>,
 }
 
 struct RedactedExport<'a>(&'a Option<(IdentityId, IdentityFormatDto, Vec<u8>)>);
@@ -110,6 +127,15 @@ impl fmt::Debug for AppState {
             .field("audio_mixer", &self.audio_mixer)
             .field("audio_health", &self.audio_health)
             .field("ptt_status", &self.ptt_status)
+            .field("vdo_signaling_state", &self.vdo_signaling_state)
+            .field("vdo_channel_streams", &self.vdo_channel_streams)
+            .field("vdo_streams", &self.vdo_streams)
+            .field("vdo_metrics", &self.vdo_metrics)
+            .field("vdo_frames", &self.vdo_frames)
+            .field(
+                "vdo_password_prompt_stream",
+                &self.vdo_password_prompt_stream,
+            )
             .finish()
     }
 }

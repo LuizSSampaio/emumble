@@ -1,0 +1,103 @@
+//! Read-only Phase 5 VDO.ninja screen share and stream summary card for `rune`.
+
+use emumble_core::{VdoSignalingStateDto, VdoStreamStateDto};
+use rune::tok::{self, type_};
+use rune::{El, col, text};
+
+use super::AppState;
+
+fn signaling_label(state: VdoSignalingStateDto) -> &'static str {
+    match state {
+        VdoSignalingStateDto::Disconnected => "Disconnected",
+        VdoSignalingStateDto::Connecting => "Connecting",
+        VdoSignalingStateDto::Connected => "Connected",
+        VdoSignalingStateDto::Reconnecting => "Reconnecting",
+        VdoSignalingStateDto::Disconnecting => "Disconnecting",
+    }
+}
+
+/// Renders a strictly read-only VDO.ninja stream summary card.
+///
+/// Returns `None` when VDO signaling is disconnected and no active, discovered, or
+/// password-pending streams exist so headless baseline renders remain unaffected.
+pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
+    let active_streams: Vec<_> = s
+        .vdo_streams
+        .values()
+        .filter(|st| !matches!(st.state, VdoStreamStateDto::Stopped))
+        .collect();
+    let discovered_count: usize = s.vdo_channel_streams.values().map(Vec::len).sum();
+
+    if s.vdo_signaling_state == VdoSignalingStateDto::Disconnected
+        && active_streams.is_empty()
+        && discovered_count == 0
+        && s.vdo_password_prompt_stream.is_none()
+    {
+        return None;
+    }
+
+    let t = tok::theme(true);
+    let mut card = col()
+        .key("vdo-summary-card")
+        .w_full()
+        .padding(tok::space::S3)
+        .gap(tok::space::S1)
+        .radius(tok::radius::MD)
+        .fill(t.card)
+        .border(1.0, t.card_border)
+        .child(
+            text("Screen Share & Streams")
+                .font(type_::SECTION)
+                .color(t.text_secondary),
+        )
+        .child(
+            text(format!(
+                "VDO Signaling: {} | Active: {} | Discovered: {}",
+                signaling_label(s.vdo_signaling_state),
+                active_streams.len(),
+                discovered_count
+            ))
+            .key("vdo-signaling-summary")
+            .font(type_::LABEL)
+            .color(t.text)
+            .wrap(),
+        );
+
+    for (idx, stream) in active_streams.iter().take(4).enumerate() {
+        let metrics_part = s
+            .vdo_metrics
+            .get(&stream.stream_id)
+            .map_or_else(String::new, |m| {
+                format!(
+                    " | {} kbps {}x{} RTT {} ms",
+                    m.bitrate_kbps, m.width, m.height, m.rtt_ms
+                )
+            });
+        let frames_part = s
+            .vdo_frames
+            .get(&stream.stream_id)
+            .map_or_else(String::new, |f| format!(" | frames {}", f.seq));
+        card = card.child(
+            text(format!(
+                "  {} [{:?}/{:?}]{}{}",
+                stream.label, stream.role, stream.state, metrics_part, frames_part
+            ))
+            .key(format!("vdo-active-stream-{idx}"))
+            .font(type_::MONO_CAPTION.mono())
+            .color(t.text_secondary)
+            .wrap(),
+        );
+    }
+
+    if let Some(sid) = &s.vdo_password_prompt_stream {
+        card = card.child(
+            text(format!("Password required for stream: {sid}"))
+                .key("vdo-password-prompt")
+                .font(type_::LABEL)
+                .color(tok::accent(3, true))
+                .wrap(),
+        );
+    }
+
+    Some(card)
+}

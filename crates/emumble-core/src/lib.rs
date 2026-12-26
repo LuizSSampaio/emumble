@@ -16,7 +16,9 @@ pub use events::{
     MumbleRegisteredUser, MumbleServerConfig, MumbleServerSnapshot, MumbleUser, MumbleUserStats,
     NoopUiWaker, NoticeLevel, PttRegistrationStatusDto, RichTextBlock, RichTextBlockKind,
     RichTextSpan, RichTextStyle, SanitizedTextMessage, ServerPingSummary, SpeakerLevelDto,
-    TrustedServerCertSummary, UiWaker, VoiceLinkMetrics, VoiceTargetChannelSpec,
+    TrustedServerCertSummary, UiWaker, VdoChannelStreamDto, VdoChannelSwitchPolicy, VdoMetricsDto,
+    VdoPublishStartDto, VdoRoleDto, VdoSignalingStateDto, VdoStreamInfoDto, VdoStreamStateDto,
+    VdoSubscribeArgsDto, VdoVideoCodecDto, VoiceLinkMetrics, VoiceTargetChannelSpec,
     VoiceTransportKind,
 };
 pub use ids::{IdentityId, ServerEndpointKey, ServerId, UserKey, UserOverrideKey};

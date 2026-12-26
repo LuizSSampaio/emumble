@@ -1,5 +1,6 @@
-//! Phase 2/3 live Mumble + Audio service wiring backed by [`ConfigStore`] or in-memory stores.
+//! Live Mumble, Audio, Media, and VDO.ninja service wiring backed by [`ConfigStore`] or memory.
 
+mod builder;
 mod lifecycle;
 mod stores;
 
@@ -15,17 +16,20 @@ use emumble_mumble::{
     ClientIdentityProvider, InMemoryTofuStore, LiveMumbleClient, LiveMumbleConfig, MumbleClient,
     NoopClientIdentityProvider, TofuTrustStore,
 };
-use emumble_vdo::{StubVdoCoordinator, VdoCoordinator};
+use emumble_vdo::{LiveVdoCoordinator, VdoCoordinator};
 use tokio::sync::mpsc;
 
 pub use stores::{ConfigClientIdentityProvider, ConfigTofuStore};
 
+use self::builder::{BuildInnerArgs, build_live_services};
 use super::audio_bridge::MumbleAudioBridge;
-use super::audio_init::build_live_audio;
 use super::passphrase_cache::IdentityPassphraseCache;
 use super::ptt::{NoopShortcutHost, PttController, ShortcutHost};
+use super::vdo_audio::VdoAudioBridge;
+use super::vdo_lifecycle::VdoChannelLifecycle;
+use super::vdo_media_bridge::{VdoDecodedFrameStore, VdoMediaBridge};
 
-/// Holds live Mumble, audio engine, PTT controller, optional [`ConfigStore`], and media/vdo stubs.
+/// Holds live Mumble, audio, media, VDO.ninja, PTT, and optional [`ConfigStore`] services.
 #[derive(Clone)]
 pub struct LiveServices {
     pub mumble: Arc<LiveMumbleClient>,
@@ -38,6 +42,11 @@ pub struct LiveServices {
     pub media: Arc<dyn MediaPipeline>,
     pub live_media: Arc<LiveMediaPipeline>,
     pub vdo: Arc<dyn VdoCoordinator>,
+    pub live_vdo: Arc<LiveVdoCoordinator>,
+    pub vdo_frames: Arc<VdoDecodedFrameStore>,
+    pub vdo_media: Arc<VdoMediaBridge>,
+    pub vdo_audio: Arc<VdoAudioBridge>,
+    pub vdo_lifecycle: Arc<VdoChannelLifecycle>,
     audio_settings: Arc<Mutex<AudioSettings>>,
     preview_active: Arc<AtomicBool>,
     stream_sync_lock: Arc<Mutex<()>>,
@@ -87,8 +96,8 @@ impl LiveServices {
                 Arc::clone(&config_store),
                 passphrases.clone(),
             ));
-        Self::build_inner(
-            Some(config_store),
+        build_live_services(BuildInnerArgs {
+            config_store: Some(config_store),
             passphrases,
             tofu_store,
             identity_provider,
@@ -96,7 +105,7 @@ impl LiveServices {
             config,
             hal,
             shortcut_host,
-        )
+        })
     }
 
     /// Constructs headless/ephemeral live services with no disk persistence.
@@ -114,80 +123,15 @@ impl LiveServices {
         hal: Option<Arc<dyn AudioHal>>,
         shortcut_host: Arc<dyn ShortcutHost>,
     ) -> Result<Self, EmumbleError> {
-        Self::build_inner(
-            None,
-            IdentityPassphraseCache::default(),
-            Arc::new(InMemoryTofuStore::new()),
-            Arc::new(NoopClientIdentityProvider),
+        build_live_services(BuildInnerArgs {
+            config_store: None,
+            passphrases: IdentityPassphraseCache::default(),
+            tofu_store: Arc::new(InMemoryTofuStore::new()),
+            identity_provider: Arc::new(NoopClientIdentityProvider),
             waker,
             config,
             hal,
             shortcut_host,
-        )
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn build_inner(
-        config_store: Option<Arc<Mutex<ConfigStore>>>,
-        passphrases: IdentityPassphraseCache,
-        tofu_store: Arc<dyn TofuTrustStore>,
-        identity_provider: Arc<dyn ClientIdentityProvider>,
-        waker: Arc<dyn UiWaker>,
-        config: LiveMumbleConfig,
-        hal: Option<Arc<dyn AudioHal>>,
-        shortcut_host: Arc<dyn ShortcutHost>,
-    ) -> Result<Self, EmumbleError> {
-        let (event_tx, event_rx) = mpsc::unbounded_channel();
-        let settings = config.audio_settings.clone();
-        let mumble = Arc::new(
-            LiveMumbleClient::new(
-                tofu_store,
-                identity_provider,
-                event_tx.clone(),
-                Arc::clone(&waker),
-                config,
-            )
-            .map_err(|err| EmumbleError::Protocol(err.to_string()))?,
-        );
-        let audio_bundle = build_live_audio(
-            Arc::clone(&mumble),
-            config_store.clone(),
-            event_tx.clone(),
-            Arc::clone(&waker),
-            &settings,
-            hal,
-            shortcut_host,
-        )?;
-        let live_audio = audio_bundle.engine;
-        let audio_bridge = audio_bundle.bridge;
-        let ptt = audio_bundle.ptt;
-        let stream_open_error = audio_bundle.stream_open_error;
-        let audio: Arc<dyn AudioEngine> = live_audio.clone();
-        // Lazy live media pipeline: never opens display/loopback devices on construction,
-        // and local loopback capture is never wired into `live_audio`'s speaker playback
-        // (`AuxiliaryAudioTrack`) so local echo/feedback loops cannot occur.
-        let live_media = Arc::new(LiveMediaPipeline::new());
-        let media: Arc<dyn MediaPipeline> = live_media.clone();
-
-        Ok(Self {
-            mumble,
-            config_store,
-            passphrases,
-            audio,
-            live_audio,
-            audio_bridge,
-            ptt,
-            media,
-            live_media,
-            vdo: Arc::new(StubVdoCoordinator::with_waker(waker)),
-            audio_settings: Arc::new(Mutex::new(settings)),
-            preview_active: Arc::new(AtomicBool::new(false)),
-            stream_sync_lock: Arc::new(Mutex::new(())),
-            stream_open_error,
-            lifecycle_gen: Arc::new(AtomicU64::new(0)),
-            pending_connect: Arc::new(AtomicBool::new(false)),
-            event_tx,
-            event_rx: Arc::new(Mutex::new(Some(event_rx))),
         })
     }
 
@@ -208,7 +152,7 @@ impl LiveServices {
             audio_state = ?self.audio.engine_state(),
             media_state = ?self.media.pipeline_state(),
             vdo_signaling_state = ?self.vdo.signaling_state(),
-            "initialized live Mumble + Audio services"
+            "initialized live Mumble + Audio + Media + VDO services"
         );
     }
 }

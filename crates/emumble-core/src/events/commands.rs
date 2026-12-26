@@ -6,6 +6,7 @@ use super::mumble_actions::{
     AdminUserAction, ChannelCreateSpec, ChannelEditSpec, ChatTarget, VoiceTargetChannelSpec,
 };
 use super::mumble_state::MumbleBanEntry;
+use super::vdo_dto::{VdoPublishStartDto, VdoSubscribeArgsDto};
 use crate::ids::{IdentityId, ServerEndpointKey, ServerId, UserKey};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,4 +124,18 @@ pub enum BackendCommand {
     SetPttActive(bool),
     StartAudioPreview,
     StopAudioPreview,
+    StartScreenShare(VdoPublishStartDto),
+    StopScreenShare,
+    SubscribeVdoStream(VdoSubscribeArgsDto),
+    UnsubscribeVdoStream {
+        stream_id: String,
+    },
+    SetVdoStreamGainMillis {
+        stream_id: String,
+        gain_millis: u16,
+    },
+    SetVdoStreamMuted {
+        stream_id: String,
+        muted: bool,
+    },
 }

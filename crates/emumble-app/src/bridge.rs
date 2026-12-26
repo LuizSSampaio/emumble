@@ -9,9 +9,11 @@ mod handle;
 mod handler;
 mod identity_access;
 mod identity_ops;
+mod live_forwarder;
 mod live_handler;
 mod live_ops;
 mod runtime;
+mod vdo_ops;
 mod waker;
 
 pub use handle::BridgeHandle;

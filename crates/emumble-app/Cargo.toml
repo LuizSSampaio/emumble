@@ -23,3 +23,5 @@ tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 rustls.workspace = true
+opus.workspace = true
+rtrb.workspace = true

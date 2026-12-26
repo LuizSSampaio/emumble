@@ -5,6 +5,8 @@ use emumble_core::{AppEvent, ConnectionPhase, NoticeLevel};
 use super::{AppState, MAX_CHAT_MESSAGES, PendingTofuChallenge};
 
 mod audio;
+mod session;
+mod vdo;
 
 pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
     match event {
@@ -16,7 +18,7 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
                 true
             }
         }
-        AppEvent::ConnectionStateChanged(phase) => apply_connection_phase(state, phase),
+        AppEvent::ConnectionStateChanged(phase) => session::apply_connection_phase(state, phase),
         AppEvent::TofuChallenge {
             endpoint,
             cert,
@@ -200,55 +202,11 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
         | AppEvent::AudioMixerUpdated(_)
         | AppEvent::AudioHealthUpdated(_)
         | AppEvent::PttStatusChanged(_)) => audio::apply_audio_event(state, audio_event),
+        vdo_event @ (AppEvent::VdoSignalingStateChanged(_)
+        | AppEvent::VdoDiscoveredStreamsUpdated { .. }
+        | AppEvent::VdoStreamUpdated(_)
+        | AppEvent::VdoStreamMetricsUpdated { .. }
+        | AppEvent::VdoStreamFrameAvailable { .. }
+        | AppEvent::VdoPasswordRequired { .. }) => vdo::apply_vdo_event(state, vdo_event),
     }
-}
-
-fn apply_connection_phase(state: &mut AppState, phase: ConnectionPhase) -> bool {
-    let phase_changed = state.connection_phase != phase;
-    state.connection_phase = phase;
-
-    let cleared_tofu = if phase != ConnectionPhase::TofuPromptRequired {
-        let had_tofu = state.pending_tofu.take().is_some();
-        let had_san = !state.pending_tofu_san.is_empty();
-        state.pending_tofu_san.clear();
-        had_tofu || had_san
-    } else {
-        false
-    };
-
-    let cleared_session = if phase == ConnectionPhase::Disconnected {
-        clear_live_session_fields(state)
-    } else {
-        false
-    };
-
-    phase_changed || cleared_tofu || cleared_session
-}
-
-fn clear_live_session_fields(state: &mut AppState) -> bool {
-    let had_any = state.server_snapshot.is_some()
-        || !state.channels.is_empty()
-        || !state.users.is_empty()
-        || !state.permissions.is_empty()
-        || !state.chat_messages.is_empty()
-        || !state.user_stats.is_empty()
-        || !state.registered_users.is_empty()
-        || !state.ban_list.is_empty()
-        || state.voice_transport.is_some()
-        || !state.speaking_sessions.is_empty()
-        || state.voice_metrics.is_some();
-
-    state.server_snapshot = None;
-    state.channels.clear();
-    state.users.clear();
-    state.permissions.clear();
-    state.chat_messages.clear();
-    state.user_stats.clear();
-    state.registered_users.clear();
-    state.ban_list.clear();
-    state.voice_transport = None;
-    state.speaking_sessions.clear();
-    state.voice_metrics = None;
-
-    had_any
 }
