@@ -122,6 +122,12 @@ in
     # Bindgen support
     LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
 
+    # Keep host Linux builds on the native compiler even though packages also includes
+    # the MinGW cross compiler (whose setup hook exports unprefixed CC/CXX/AR).
+    CC = "${pkgs.stdenv.cc}/bin/cc";
+    CXX = "${pkgs.stdenv.cc}/bin/c++";
+    AR = "${pkgs.stdenv.cc.bintools.bintools_bin}/bin/ar";
+
     # Windows (x86_64-pc-windows-gnu) cross-compilation toolchain for Cargo & cc-rs.
     # Do NOT set PKG_CONFIG_ALLOW_CROSS=1 globally (would leak Linux .pc files into MinGW).
     # Do NOT hardcode FFMPEG_DIR: pass your prebuilt BtbN/FFmpeg-Builds MinGW FFmpeg SDK
