@@ -62,6 +62,13 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
     state.vdo_metrics.clear();
     state.vdo_frames.clear();
     state.vdo_password_prompt_stream = None;
+    state.chat.unread.clear();
+    state.chat.watched_streams.clear();
+    state.chat.password_drafts.clear();
+    state.stage.controls.clear();
+    state.stage.focused_stream = None;
+    state.stage.layout = crate::state::StageLayout::Grid;
+    state.local_user_controls.clear();
 
     had_any
 }

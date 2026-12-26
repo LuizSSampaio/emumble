@@ -24,7 +24,11 @@ pub(super) fn apply_audio_event(state: &mut AppState, event: AppEvent) -> bool {
             }
         }
         AppEvent::AudioMixerUpdated(mixer) => {
-            if state.audio_mixer.as_ref() == Some(&mixer) {
+            let flags_changed =
+                state.self_muted != mixer.self_muted || state.self_deafened != mixer.self_deafened;
+            state.self_muted = mixer.self_muted;
+            state.self_deafened = mixer.self_deafened;
+            if state.audio_mixer.as_ref() == Some(&mixer) && !flags_changed {
                 false
             } else {
                 state.audio_mixer = Some(mixer);

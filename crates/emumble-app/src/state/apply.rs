@@ -5,6 +5,7 @@ use emumble_core::{AppEvent, ConnectionPhase, NoticeLevel};
 use super::{AppState, MAX_CHAT_MESSAGES, PendingTofuChallenge};
 
 mod audio;
+mod phase6;
 mod session;
 mod vdo;
 
@@ -73,6 +74,17 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
             true
         }
         AppEvent::ServerSynced(snapshot) => {
+            let own_channel = snapshot
+                .users
+                .iter()
+                .find(|user| user.session == snapshot.own_session)
+                .map(|user| user.channel_id);
+            let active_changed =
+                own_channel.is_some() && state.channel_tree.active_channel != own_channel;
+            state.channel_tree.active_channel = own_channel;
+            if let Some(ch) = own_channel {
+                state.channel_tree.selected_channel = Some(ch);
+            }
             state.channels = snapshot
                 .channels
                 .iter()
@@ -85,6 +97,8 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
                 .collect();
             state.permissions = snapshot.permissions.iter().copied().collect();
             state.server_snapshot = Some(snapshot);
+            state.apply_chat_route();
+            let _ = active_changed;
             true
         }
         AppEvent::ChannelUpdated(channel) => {
@@ -138,6 +152,10 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
             let excess = (state.chat_messages.len() + 1).saturating_sub(MAX_CHAT_MESSAGES);
             if excess > 0 {
                 state.chat_messages.drain(0..excess);
+            }
+            let tab = phase6::classify_chat_tab(&msg);
+            if tab != state.chat.active_tab {
+                state.chat.record_incoming(&tab);
             }
             state.chat_messages.push_back(msg);
             true
@@ -196,6 +214,12 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
         AppEvent::ClientIdentityExported { id, format, bytes } => {
             state.last_exported_identity = Some((id, format, bytes));
             true
+        }
+        phase6_event @ (AppEvent::BookmarksUpdated(_)
+        | AppEvent::SettingsUpdated(_)
+        | AppEvent::CaptureSourcesUpdated { .. }
+        | AppEvent::CaptureThumbnailUpdated { .. }) => {
+            phase6::apply_phase6_event(state, phase6_event)
         }
         audio_event @ (AppEvent::AudioDevicesUpdated { .. }
         | AppEvent::AudioMeterUpdated(_)
