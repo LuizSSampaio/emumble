@@ -176,6 +176,12 @@ in
   };
 
   enterShell = ''
+    # The MinGW cross compiler's Nix setup hook exports unprefixed CC/CXX/AR.
+    # Restore the native Linux toolchain for host builds; cross builds use the
+    # explicit *_x86_64_pc_windows_gnu variables set above.
+    export CC="${pkgs.stdenv.cc}/bin/cc"
+    export CXX="${pkgs.stdenv.cc}/bin/c++"
+    export AR="${pkgs.stdenv.cc.bintools.bintools_bin}/bin/ar"
     echo "emumble devenv ready (Rust $(rustc --version | cut -d' ' -f2), targets: linux + windows-gnu)"
     if [ -z "''${FFMPEG_DIR:-}" ]; then
       echo "Hint: set FFMPEG_DIR to a BtbN/FFmpeg-Builds MinGW FFmpeg SDK (win64-lgpl-shared / win64-gpl-shared) for future ffmpeg-sys-next Windows builds."
