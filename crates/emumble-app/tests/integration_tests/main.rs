@@ -1,5 +1,6 @@
 mod audio_live;
 mod helpers;
+mod media_live;
 mod mumble_live;
 mod mumble_state_ping;
 

@@ -1,10 +1,15 @@
-//! Desktop/system audio loopback DTOs and configuration validation.
+//! Desktop/system audio loopback DTOs, configuration validation, and capture traits.
+
+use std::sync::Arc;
+
+use emumble_core::error::EmumbleError;
 
 use super::error::{
     LOOPBACK_CHANNELS, LOOPBACK_FRAME_MS, LOOPBACK_SAMPLE_RATE_HZ, MAX_LOOPBACK_CHANNELS,
     MAX_LOOPBACK_FRAME_MS, MAX_LOOPBACK_SAMPLE_RATE_HZ, MIN_LOOPBACK_FRAME_MS,
     MIN_LOOPBACK_SAMPLE_RATE_HZ, MediaError, validate_loopback_gain, validate_non_empty_id,
 };
+use super::pipeline::LoopbackCaptureProvider;
 
 /// Sample format for captured desktop/system loopback audio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -112,4 +117,44 @@ impl Default for LoopbackCaptureStatus {
             gain: 1.0,
         }
     }
+}
+
+/// Resampled 48 kHz interleaved `f32` audio frame produced by the loopback engine.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoopbackAudioFrame {
+    pub samples_interleaved: Arc<[f32]>,
+    pub sample_rate_hz: u32,
+    pub channels: u16,
+    pub pts_us: u64,
+    pub is_silence: bool,
+}
+
+/// Callback sink receiving continuous 48 kHz stereo interleaved `f32` loopback frames.
+pub trait LoopbackPcmSink: Send + Sync {
+    /// Handles a 48 kHz stereo interleaved PCM frame (`is_silence` indicates padded silence).
+    fn on_loopback_pcm(&self, interleaved_48khz_stereo: &[f32], pts_us: u64, is_silence: bool);
+}
+
+/// Unified dyn-compatible system/desktop audio loopback control and 48 kHz stereo pull surface.
+pub trait SystemAudioCapture: LoopbackCaptureProvider + Send + Sync {
+    /// Applies updated loopback capture settings (takes effect immediately when running).
+    fn configure_loopback(&self, config: LoopbackAudioConfig) -> Result<(), EmumbleError>;
+
+    /// Enumerates available desktop/system audio loopback or monitor sources.
+    fn list_loopback_sources(&self) -> Result<Vec<LoopbackSourceInfo>, EmumbleError>;
+
+    /// Returns the latest system audio loopback capture status snapshot.
+    fn loopback_status(&self) -> LoopbackCaptureStatus;
+
+    /// Updates linear gain (`0.0..=2.0`) dynamically without restarting capture.
+    fn set_gain(&self, gain: f32) -> Result<(), EmumbleError>;
+
+    /// Updates mute state dynamically without stopping silence/PCM cadence.
+    fn set_muted(&self, muted: bool);
+
+    /// Pulls interleaved 48 kHz stereo `f32` samples into `out`, returning samples written.
+    fn pull_48khz_stereo(&self, out: &mut [f32]) -> usize;
+
+    /// Registers or clears the push PCM sink notified on each processed loopback frame.
+    fn set_pcm_sink(&self, sink: Option<Arc<dyn LoopbackPcmSink>>);
 }

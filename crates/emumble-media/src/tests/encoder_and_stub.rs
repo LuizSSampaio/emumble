@@ -210,4 +210,13 @@ fn stub_is_honest_and_validates_before_unimplemented() {
         pipeline.request_keyframe().unwrap_err(),
         EmumbleError::Media(_)
     ));
+    assert!(pipeline.subscribe_frames().is_none());
+    assert!(matches!(
+        pipeline.grab_thumbnail("  ").unwrap_err(),
+        EmumbleError::Media(ref msg) if msg.contains("invalid")
+    ));
+    assert!(matches!(
+        pipeline.grab_thumbnail("mon-0").unwrap_err(),
+        EmumbleError::Media(ref msg) if msg.contains("not yet implemented")
+    ));
 }

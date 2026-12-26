@@ -1,6 +1,7 @@
 //! Unit tests for `emumble-media` DTOs, validation, and trait contracts.
 
 mod encoder_and_stub;
+mod hal_and_mocks;
 #[cfg(target_os = "linux")]
 mod linux_platform;
 
@@ -9,11 +10,12 @@ use std::sync::Arc;
 use emumble_core::error::EmumbleError;
 
 use super::{
-    CaptureSource, CaptureSourceInfo, CaptureSourceKind, LoopbackAudioConfig,
-    LoopbackCaptureBackend, LoopbackCaptureProvider, LoopbackSampleFormat, MAX_FPS,
-    MAX_VIDEO_DIMENSION, MediaPipeline, PixelFormat, ScreenCaptureBackend, ScreenCaptureConfig,
-    ScreenCaptureProvider, StubMediaPipeline, VideoFrameDescriptor, VideoFrameMeta,
-    validate_loopback_gain,
+    CaptureSource, CaptureSourceInfo, CaptureSourceKind, CapturedVideoFrame, DecodedVideoFrame,
+    LoopbackAudioConfig, LoopbackCaptureBackend, LoopbackCaptureProvider, LoopbackHal,
+    LoopbackPcmSink, LoopbackSampleFormat, MAX_FPS, MAX_VIDEO_DIMENSION, MediaPipeline,
+    PixelFormat, ScreenCaptureBackend, ScreenCaptureConfig, ScreenCaptureHal,
+    ScreenCaptureProvider, StubMediaPipeline, SystemAudioCapture, ThumbnailPreview, VideoDecoder,
+    VideoEncoder, VideoFrameDescriptor, VideoFrameMeta, VideoFrameSink, validate_loopback_gain,
 };
 
 fn assert_send_sync_static<T: Send + Sync + 'static>() {}
@@ -72,6 +74,13 @@ fn traits_are_dyn_compatible_send_sync_and_upcastable() {
     assert_send_sync_static::<Arc<dyn MediaPipeline>>();
     assert_send_sync_static::<Box<dyn ScreenCaptureBackend>>();
     assert_send_sync_static::<Box<dyn LoopbackCaptureBackend>>();
+    assert_send_sync_static::<Arc<dyn SystemAudioCapture>>();
+    assert_send_sync_static::<Arc<dyn VideoFrameSink>>();
+    assert_send_sync_static::<Arc<dyn LoopbackPcmSink>>();
+    assert_send_sync_static::<Box<dyn VideoEncoder>>();
+    assert_send_sync_static::<Box<dyn VideoDecoder>>();
+    assert_send_sync_static::<Arc<dyn ScreenCaptureHal>>();
+    assert_send_sync_static::<Arc<dyn LoopbackHal>>();
 
     let pipeline: Arc<dyn MediaPipeline> = Arc::new(StubMediaPipeline::new());
     let mp_ref: &dyn MediaPipeline = pipeline.as_ref();
@@ -205,4 +214,24 @@ fn screen_and_loopback_config_validation() {
     let mut bad_ms = lb;
     bad_ms.frame_duration_ms = 101;
     assert!(bad_ms.validate().is_err());
+}
+
+#[test]
+fn captured_thumbnail_and_decoded_frame_validation() {
+    let meta = VideoFrameMeta::new(4, 4, 16, PixelFormat::Bgra8, 100).unwrap();
+    let short: Arc<[u8]> = Arc::from(vec![0u8; 63]);
+    assert!(CapturedVideoFrame::new(meta.clone(), short, true, "mon-0").is_err());
+    let valid_buf: Arc<[u8]> = Arc::from(vec![0u8; 64]);
+    let frame = CapturedVideoFrame::new(meta, valid_buf, true, "mon-0").unwrap();
+    assert_eq!(frame.source_id, "mon-0");
+
+    let thumb_bad: Arc<[u8]> = Arc::from(vec![0u8; 60]);
+    assert!(ThumbnailPreview::new(4, 4, thumb_bad).is_err());
+    let thumb_ok: Arc<[u8]> = Arc::from(vec![0xffu8; 64]);
+    assert!(ThumbnailPreview::new(4, 4, thumb_ok).is_ok());
+
+    let dec_bad: Arc<[u8]> = Arc::from(vec![0u8; 15]);
+    assert!(DecodedVideoFrame::new(2, 2, dec_bad, 10).is_err());
+    let dec_ok: Arc<[u8]> = Arc::from(vec![0u8; 16]);
+    assert_eq!(DecodedVideoFrame::new(2, 2, dec_ok, 42).unwrap().pts_us, 42);
 }

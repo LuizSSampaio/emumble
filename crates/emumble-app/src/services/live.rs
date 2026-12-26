@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use emumble_audio::{AudioEngine, AudioHal, LiveAudioEngine};
 use emumble_core::config::AudioSettings;
 use emumble_core::{AppEvent, ConfigStore, EmumbleError, UiWaker};
-use emumble_media::{MediaPipeline, StubMediaPipeline};
+use emumble_media::{LiveMediaPipeline, MediaPipeline};
 use emumble_mumble::{
     ClientIdentityProvider, InMemoryTofuStore, LiveMumbleClient, LiveMumbleConfig, MumbleClient,
     NoopClientIdentityProvider, TofuTrustStore,
@@ -36,6 +36,7 @@ pub struct LiveServices {
     pub audio_bridge: Arc<MumbleAudioBridge>,
     pub ptt: Arc<PttController>,
     pub media: Arc<dyn MediaPipeline>,
+    pub live_media: Arc<LiveMediaPipeline>,
     pub vdo: Arc<dyn VdoCoordinator>,
     audio_settings: Arc<Mutex<AudioSettings>>,
     preview_active: Arc<AtomicBool>,
@@ -162,6 +163,11 @@ impl LiveServices {
         let ptt = audio_bundle.ptt;
         let stream_open_error = audio_bundle.stream_open_error;
         let audio: Arc<dyn AudioEngine> = live_audio.clone();
+        // Lazy live media pipeline: never opens display/loopback devices on construction,
+        // and local loopback capture is never wired into `live_audio`'s speaker playback
+        // (`AuxiliaryAudioTrack`) so local echo/feedback loops cannot occur.
+        let live_media = Arc::new(LiveMediaPipeline::new());
+        let media: Arc<dyn MediaPipeline> = live_media.clone();
 
         Ok(Self {
             mumble,
@@ -171,7 +177,8 @@ impl LiveServices {
             live_audio,
             audio_bridge,
             ptt,
-            media: Arc::new(StubMediaPipeline::new()),
+            media,
+            live_media,
             vdo: Arc::new(StubVdoCoordinator::with_waker(waker)),
             audio_settings: Arc::new(Mutex::new(settings)),
             preview_active: Arc::new(AtomicBool::new(false)),
