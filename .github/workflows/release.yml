@@ -1,0 +1,207 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (leave empty to only build artifacts)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+
+jobs:
+  build-linux:
+    name: Build Linux binary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+
+      - name: Configure devenv binary cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile add nixpkgs#devenv
+
+      - name: Verify devenv environment
+        run: devenv test
+
+      - name: Build Linux release binary
+        shell: devenv shell -- bash -e {0}
+        run: cargo build --release -p emumble-app --bin emumble --locked
+
+      - name: Package Linux binary
+        run: |
+          set -euo pipefail
+          pkg="dist/emumble-linux-x86_64"
+          mkdir -p "${pkg}"
+          cp target/release/emumble "${pkg}/"
+          cp README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
+          tar -C dist -czf dist/emumble-linux-x86_64.tar.gz emumble-linux-x86_64
+          ls -lh dist/emumble-linux-x86_64.tar.gz
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: emumble-linux-x86_64
+          path: dist/emumble-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows binary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      PKG_CONFIG_ALLOW_CROSS: "1"
+      AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
+      LIBOPUS_NO_PKG: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+
+      - name: Configure devenv binary cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile add nixpkgs#devenv
+
+      - name: Verify devenv Windows cross-toolchain
+        shell: devenv shell -- bash -e {0}
+        run: |
+          rustc --print cfg --target x86_64-pc-windows-gnu > /dev/null
+          x86_64-w64-mingw32-gcc --version
+          nasm --version
+
+      - name: Cache FFmpeg Windows SDK
+        id: cache-ffmpeg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ffmpeg-win64
+          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-x86_64-pc-windows-gnu-v1
+
+      - name: Download and configure FFmpeg Windows SDK
+        # Uses FFmpeg-Builds/FFmpeg-Builds (win64-lgpl-shared dynamic DLLs).
+        shell: devenv shell -- bash -e {0}
+        env:
+          FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
+          FFMPEG_CACHE_DIR: ${{ runner.temp }}/ffmpeg-win64
+          FFMPEG_CACHE_HIT: ${{ steps.cache-ffmpeg.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [[ "${FFMPEG_CACHE_HIT}" != "true" ]]; then
+            archive="$(mktemp --suffix=.zip)"
+            trap 'rm -f "${archive}"' EXIT
+            curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused -o "${archive}" "${FFMPEG_URL}"
+            rm -rf "${FFMPEG_CACHE_DIR}"
+            mkdir -p "${FFMPEG_CACHE_DIR}"
+            unzip -q "${archive}" -d "${FFMPEG_CACHE_DIR}"
+          fi
+          ffmpeg_dir="$(find "${FFMPEG_CACHE_DIR}" -mindepth 1 -maxdepth 2 -type d -exec test -d '{}/include/libavutil' -a -d '{}/lib' ';' -print -quit)"
+          if [[ -z "${ffmpeg_dir}" ]]; then
+            echo "error: could not locate FFmpeg include/libavutil and lib/ under ${FFMPEG_CACHE_DIR}" >&2
+            exit 1
+          fi
+          echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
+          echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
+          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H"
+          while IFS= read -r inc_dir; do
+            inc_dir="${inc_dir% (framework directory)}"
+            [[ -d "${inc_dir}" ]] && clang_args="${clang_args} -idirafter${inc_dir}"
+          done < <(x86_64-w64-mingw32-gcc -E -Wp,-v -xc /dev/null 2>&1 | sed -n '/#include <...> search starts here:/,/End of search list./p' | sed '1d;$d' | sed 's/^ *//')
+          shim_dir="${RUNNER_TEMP}/mingw-shims"
+          mkdir -p "${shim_dir}"
+          : > "${shim_dir}/d3d12video.h"
+          clang_args="${clang_args} -idirafter${shim_dir}"
+          echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu=${clang_args}" >> "${GITHUB_ENV}"
+
+      - name: Build Windows release binary
+        shell: devenv shell -- bash -e {0}
+        run: |
+          unset PKG_CONFIG_PATH
+          cargo build --release -p emumble-app --bin emumble --target x86_64-pc-windows-gnu --locked
+
+      - name: Package Windows binary
+        shell: devenv shell -- bash -e {0}
+        run: |
+          set -euo pipefail
+          pkg="dist/emumble-windows-x86_64"
+          mkdir -p "${pkg}"
+          cp target/x86_64-pc-windows-gnu/release/emumble.exe "${pkg}/"
+          cp "${FFMPEG_DIR}/bin/"*.dll "${pkg}/"
+          for dll in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll; do
+            path="$(x86_64-w64-mingw32-gcc -print-file-name="${dll}")"
+            if [[ -f "${path}" ]]; then
+              cp "${path}" "${pkg}/"
+            fi
+          done
+          cp README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
+          (cd dist && zip -qr emumble-windows-x86_64.zip emumble-windows-x86_64)
+          ls -lh dist/emumble-windows-x86_64.zip
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: emumble-windows-x86_64
+          path: dist/emumble-windows-x86_64.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-linux, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh dist
+
+      - name: Publish release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: emumble ${{ inputs.tag || github.ref_name }}
+          files: |
+            dist/emumble-linux-x86_64.tar.gz
+            dist/emumble-windows-x86_64.zip
+          generate_release_notes: true
+          prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}

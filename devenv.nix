@@ -67,6 +67,7 @@ in
     # Core build tools (nasm satisfies aws-lc-sys natively; AWS_LC_SYS_PREBUILT_NASM=1
     # is only a fallback on hosts without nasm on PATH)
     git
+    python3
     pkg-config
     cmake
     nasm
