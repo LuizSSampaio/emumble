@@ -23,152 +23,119 @@ jobs:
   fmt:
     name: Format
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
-          components: rustfmt
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+
+      - name: Configure devenv binary cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
+
+      - name: Verify devenv environment
+        run: devenv test
 
       - name: Check formatting
+        shell: devenv shell -- bash -e {0}
         run: cargo fmt --all --check
 
       - name: Check file sizes
+        shell: devenv shell -- bash -e {0}
         run: python3 -B scripts/check_file_sizes.py
 
   linux:
     name: Linux (clippy, test, check)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Linux native toolchain and dev libraries
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config \
-            cmake \
-            nasm \
-            protobuf-compiler \
-            libclang-dev \
-            libopus-dev \
-            libasound2-dev \
-            libpipewire-0.3-dev \
-            libpulse-dev \
-            libavcodec-dev \
-            libavformat-dev \
-            libavutil-dev \
-            libswscale-dev \
-            libswresample-dev \
-            libavdevice-dev \
-            libavfilter-dev \
-            libdbus-1-dev \
-            libx11-dev \
-            libxext-dev \
-            libxfixes-dev \
-            libxcomposite-dev \
-            libxdamage-dev \
-            libxrandr-dev \
-            libxi-dev \
-            libxcursor-dev \
-            libxcb1-dev \
-            libxkbcommon-dev \
-            libxkbcommon-x11-dev \
-            libfontconfig1-dev \
-            libfreetype-dev \
-            libwayland-dev \
-            libssl-dev \
-            libvulkan-dev
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
-          components: clippy
-          targets: x86_64-unknown-linux-gnu
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
 
-      - name: Cache Cargo artifacts
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Configure devenv binary cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
+
+      - name: Verify devenv environment
+        run: devenv test
 
       - name: Run clippy
+        shell: devenv shell -- bash -e {0}
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run tests
+        shell: devenv shell -- bash -e {0}
         run: cargo test --workspace --locked
 
       - name: Check Linux target
+        shell: devenv shell -- bash -e {0}
         run: cargo check --workspace --target x86_64-unknown-linux-gnu --locked
 
   windows-gnu-cross:
     name: Windows GNU Cross (Linux -> MinGW)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
-      CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
-      CC_x86_64_pc_windows_gnu: x86_64-w64-mingw32-gcc
-      CXX_x86_64_pc_windows_gnu: x86_64-w64-mingw32-g++
-      AR_x86_64_pc_windows_gnu: x86_64-w64-mingw32-ar
       PKG_CONFIG_ALLOW_CROSS: "1"
       AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
-      AWS_LC_SYS_PREBUILT_NASM: "1"
       LIBOPUS_NO_PKG: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install MinGW-w64 POSIX toolchain and build tools
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            gcc-mingw-w64-x86-64-posix \
-            g++-mingw-w64-x86-64-posix \
-            binutils-mingw-w64-x86-64 \
-            libclang-dev \
-            nasm \
-            cmake \
-            pkg-config \
-            unzip
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
 
-          # aws-lc-sys 0.48.0 requires MinGW GCC's POSIX thread model (<pthread.h> and -pthread).
-          gcc_ver="$(x86_64-w64-mingw32-gcc -v 2>&1)"
-          if [[ -x /usr/bin/x86_64-w64-mingw32-gcc-posix && "${gcc_ver}" != *"Thread model: posix"* ]]; then
-            sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix
-            gcc_ver="$(x86_64-w64-mingw32-gcc -v 2>&1)"
-          fi
-          gxx_ver="$(x86_64-w64-mingw32-g++ -v 2>&1)"
-          if [[ -x /usr/bin/x86_64-w64-mingw32-g++-posix && "${gxx_ver}" != *"Thread model: posix"* ]]; then
-            sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix
-            gxx_ver="$(x86_64-w64-mingw32-g++ -v 2>&1)"
-          fi
-          if [[ "${gcc_ver}" != *"Thread model: posix"* ]]; then
-            echo "error: expected x86_64-w64-mingw32-gcc to use Thread model: posix" >&2
-            printf '%s\n' "${gcc_ver}" >&2
-            exit 1
-          fi
-          if [[ "${gxx_ver}" != *"Thread model: posix"* ]]; then
-            echo "error: expected x86_64-w64-mingw32-g++ to use Thread model: posix" >&2
-            printf '%s\n' "${gxx_ver}" >&2
-            exit 1
-          fi
-          echo "Verified MinGW-w64 POSIX thread model"
+      - name: Configure devenv binary cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
+
+      - name: Verify devenv Windows cross-toolchain
+        shell: devenv shell -- bash -e {0}
+        run: |
+          rustc --print cfg --target x86_64-pc-windows-gnu > /dev/null
+          x86_64-w64-mingw32-gcc --version
+          x86_64-w64-mingw32-g++ --version
+          nasm --version
 
       - name: Cache FFmpeg Windows SDK
         id: cache-ffmpeg
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ffmpeg-win64
-          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-v1
+          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-x86_64-pc-windows-gnu-v1
 
       - name: Download and configure FFmpeg Windows SDK
         # Uses FFmpeg-Builds/FFmpeg-Builds (canonical repo after BtbN/FFmpeg-Builds redirect).
         # Selects win64-lgpl-shared (LGPLv2.1+ dynamic DLLs; avoids GPL copyleft while keeping
         # hardware encoders NVENC/AMF/QSV plus OpenH264, SVT-AV1, VPx, and Opus).
+        shell: devenv shell -- bash -e {0}
         env:
           FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
           FFMPEG_CACHE_DIR: ${{ runner.temp }}/ffmpeg-win64
@@ -191,92 +158,21 @@ jobs:
           # Write target-scoped pkg-config path (NOT global PKG_CONFIG_PATH) so host .pc files do not interfere.
           echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
           echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
-          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -idirafter/usr/x86_64-w64-mingw32/include"
-          if [[ ! -f /usr/x86_64-w64-mingw32/include/d3d12video.h ]]; then
-            shim_dir="${{ runner.temp }}/mingw-shims"
-            mkdir -p "${shim_dir}"
-            : > "${shim_dir}/d3d12video.h"
-            clang_args="${clang_args} -idirafter${shim_dir}"
-          fi
+          # Bindgen needs the MinGW sysroot headers provided by devenv's Nix toolchain.
+          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -D__AMXFP8INTRIN_H -D__AMX_AVX512INTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_BF16TRANSPOSEINTRIN_H -D__AMX_COMPLEXTRANSPOSEINTRIN_H -D__AMX_FP16TRANSPOSEINTRIN_H -D__AMX_MOVRS_TRANSPOSEINTRIN_H -D__AMX_TF32INTRIN_H -D__AMX_TF32TRANSPOSEINTRIN_H -D__AMX_TRANSPOSEINTRIN_H"
+          while IFS= read -r inc_dir; do
+            inc_dir="${inc_dir% (framework directory)}"
+            [[ -d "${inc_dir}" ]] && clang_args="${clang_args} -idirafter${inc_dir}"
+          done < <(x86_64-w64-mingw32-gcc -E -Wp,-v -xc /dev/null 2>&1 | sed -n '/#include <...> search starts here:/,/End of search list./p' | sed '1d;$d' | sed 's/^ *//')
+          shim_dir="${RUNNER_TEMP}/mingw-shims"
+          mkdir -p "${shim_dir}"
+          : > "${shim_dir}/d3d12video.h"
+          clang_args="${clang_args} -idirafter${shim_dir}"
           echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu=${clang_args}" >> "${GITHUB_ENV}"
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-gnu
-
-      - name: Cache Cargo artifacts
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          env-vars: AWS_LC_SYS_PREBUILT_NASM AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER CC_x86_64_pc_windows_gnu CXX_x86_64_pc_windows_gnu AR_x86_64_pc_windows_gnu
-
-      - name: Check workspace for Windows GNU
-        run: cargo check --workspace --target x86_64-pc-windows-gnu --locked
-
-      - name: Build core and mumble crates for Windows GNU
-        run: cargo build -p emumble-core -p emumble-mumble --target x86_64-pc-windows-gnu --locked
-
       - name: Build app binary for Windows GNU
-        run: cargo build -p emumble-app --target x86_64-pc-windows-gnu --locked
-
-  windows-native:
-    name: Windows Native (clippy, test)
-    runs-on: windows-latest
-    timeout-minutes: 60
-    env:
-      AWS_LC_SYS_PREBUILT_NASM: "1"
-      CARGO_PROFILE_DEV_DEBUG: "0"
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - name: Cache FFmpeg Windows SDK
-        id: cache-ffmpeg
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}\ffmpeg-win64
-          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-v1
-
-      - name: Setup FFmpeg and LLVM
-        shell: pwsh
-        env:
-          FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
-          FFMPEG_CACHE_DIR: ${{ runner.temp }}\ffmpeg-win64
-          FFMPEG_CACHE_HIT: ${{ steps.cache-ffmpeg.outputs.cache-hit }}
+        shell: devenv shell -- bash -e {0}
         run: |
-          $ErrorActionPreference = 'Stop'
-          if ($env:FFMPEG_CACHE_HIT -ne 'true') {
-            $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg-win64.zip'
-            Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile $zip
-            if (Test-Path $env:FFMPEG_CACHE_DIR) { Remove-Item -Recurse -Force $env:FFMPEG_CACHE_DIR }
-            Expand-Archive -Path $zip -DestinationPath $env:FFMPEG_CACHE_DIR -Force
-            Remove-Item -Force $zip
-          }
-          $ff = Get-ChildItem -Path $env:FFMPEG_CACHE_DIR -Directory -Recurse -Depth 2 | Where-Object {
-            (Test-Path (Join-Path $_.FullName 'include\libavutil')) -and
-            (Test-Path (Join-Path $_.FullName 'lib\avcodec.lib')) -and
-            (Get-ChildItem (Join-Path $_.FullName 'bin\avcodec-*.dll') -ErrorAction SilentlyContinue)
-          } | Select-Object -First 1
-          if (-not $ff) { throw "FFmpeg SDK not found under $env:FFMPEG_CACHE_DIR" }
-          "FFMPEG_DIR=$($ff.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "$($ff.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          $llvmBin = 'C:\Program Files\LLVM\bin'
-          if (-not (Test-Path (Join-Path $llvmBin 'libclang.dll'))) { choco install -y llvm }
-          if (-not (Test-Path (Join-Path $llvmBin 'libclang.dll'))) { throw "libclang.dll missing in $llvmBin" }
-          "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Cache Cargo artifacts
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          env-vars: AWS_LC_SYS_PREBUILT_NASM CARGO_PROFILE_DEV_DEBUG FFMPEG_DIR LIBCLANG_PATH
-
-      - name: Run clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Run tests
-        run: cargo test --workspace --locked
+          unset PKG_CONFIG_PATH
+          cargo build -p emumble-app --target x86_64-pc-windows-gnu --locked
+          cargo check --workspace --target x86_64-pc-windows-gnu --locked

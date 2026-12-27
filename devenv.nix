@@ -67,6 +67,7 @@ in
     # Core build tools (nasm satisfies aws-lc-sys natively; AWS_LC_SYS_PREBUILT_NASM=1
     # is only a fallback on hosts without nasm on PATH)
     git
+    python3
     pkg-config
     cmake
     nasm
@@ -105,8 +106,8 @@ in
     # Windows cross-compilation toolchain (MinGW-w64, MSVCRT ABI)
     # Note: pinned nixpkgs defaults MinGW GCC threads to `windows.mcfgthreads`, whereas
     # `aws-lc-sys 0.48.0` (`aws-lc/crypto/internal.h:37-42` + `builder/cc_builder.rs:298-304`)
-    # includes `<pthread.h>` and passes `-pthread` under MinGW GCC (`__MINGW32__ && !__clang__`).
-    # Nix users hitting missing `<pthread.h>` should overlay/use `windows.pthreads`.
+    # includes `<sched.h>`/`<pthread.h>` and passes `-pthread` under MinGW GCC (`__MINGW32__ && !__clang__`).
+    # winpthreads supplies those POSIX headers and `sched_yield`; cross-only flags below add it.
     mingwPkgs.stdenv.cc
   ];
 
@@ -121,6 +122,12 @@ in
     # Bindgen support
     LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
 
+    # Keep host Linux builds on the native compiler even though packages also includes
+    # the MinGW cross compiler (whose setup hook exports unprefixed CC/CXX/AR).
+    CC = "${pkgs.stdenv.cc}/bin/cc";
+    CXX = "${pkgs.stdenv.cc}/bin/c++";
+    AR = "${pkgs.stdenv.cc.bintools.bintools_bin}/bin/ar";
+
     # Windows (x86_64-pc-windows-gnu) cross-compilation toolchain for Cargo & cc-rs.
     # Do NOT set PKG_CONFIG_ALLOW_CROSS=1 globally (would leak Linux .pc files into MinGW).
     # Do NOT hardcode FFMPEG_DIR: pass your prebuilt BtbN/FFmpeg-Builds MinGW FFmpeg SDK
@@ -130,6 +137,12 @@ in
     CC_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc}/bin/x86_64-w64-mingw32-gcc";
     CXX_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc}/bin/x86_64-w64-mingw32-g++";
     AR_x86_64_pc_windows_gnu = "${mingwPkgs.stdenv.cc.bintools.bintools_bin}/bin/x86_64-w64-mingw32-ar";
+
+    # MinGW GCC from nixpkgs uses mcfgthreads by default; provide winpthreads only to
+    # x86_64-pc-windows-gnu C/C++ builds and the Rust linker so aws-lc-sys finds sched.h.
+    CFLAGS_x86_64_pc_windows_gnu = "-I${mingwPkgs.windows.pthreads}/include";
+    CXXFLAGS_x86_64_pc_windows_gnu = "-I${mingwPkgs.windows.pthreads}/include";
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-Lnative=${mingwPkgs.windows.pthreads}/lib -lpthread";
   };
 
   scripts = {
@@ -163,6 +176,12 @@ in
   };
 
   enterShell = ''
+    # The MinGW cross compiler's Nix setup hook exports unprefixed CC/CXX/AR.
+    # Restore the native Linux toolchain for host builds; cross builds use the
+    # explicit *_x86_64_pc_windows_gnu variables set above.
+    export CC="${pkgs.stdenv.cc}/bin/cc"
+    export CXX="${pkgs.stdenv.cc}/bin/c++"
+    export AR="${pkgs.stdenv.cc.bintools.bintools_bin}/bin/ar"
     echo "emumble devenv ready (Rust $(rustc --version | cut -d' ' -f2), targets: linux + windows-gnu)"
     if [ -z "''${FFMPEG_DIR:-}" ]; then
       echo "Hint: set FFMPEG_DIR to a BtbN/FFmpeg-Builds MinGW FFmpeg SDK (win64-lgpl-shared / win64-gpl-shared) for future ffmpeg-sys-next Windows builds."

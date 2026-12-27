@@ -25,59 +25,54 @@ env:
 
 jobs:
   linux-release:
-    name: Linux x86_64 release archive
+    name: Linux x86_64 release binary
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Linux toolchain and runtime libraries
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config cmake nasm protobuf-compiler libclang-dev \
-            libopus-dev libasound2-dev libpipewire-0.3-dev libpulse-dev \
-            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
-            libswresample-dev libavdevice-dev libavfilter-dev libdbus-1-dev \
-            libx11-dev libxext-dev libxfixes-dev libxcomposite-dev \
-            libxdamage-dev libxrandr-dev libxi-dev libxcursor-dev libxcb1-dev \
-            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev \
-            libfreetype-dev libwayland-dev libssl-dev libvulkan-dev
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
-          targets: x86_64-unknown-linux-gnu
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
 
-      - name: Build release binary
+      - name: Configure devenv binary cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
+
+      - name: Verify devenv environment
+        run: devenv test
+
+      - name: Build Linux release binary
+        shell: devenv shell -- bash -e {0}
         run: cargo build --release -p emumble-app --bin emumble --locked --target x86_64-unknown-linux-gnu
 
-      - name: Package Linux archive
+      - name: Prepare Linux executable
         run: |
           set -euo pipefail
-          pkg="dist/emumble-linux-x86_64"
-          mkdir -p "${pkg}"
-          cp target/x86_64-unknown-linux-gnu/release/emumble "${pkg}/emumble"
-          strip "${pkg}/emumble" || true
-          cp packaging/linux/emumble.desktop "${pkg}/emumble.desktop"
-          cp packaging/linux/emumble.svg "${pkg}/emumble.svg"
-          cp packaging/README.md README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
-          tar -C dist -czf dist/emumble-linux-x86_64.tar.gz emumble-linux-x86_64
-          ls -lh dist/emumble-linux-x86_64.tar.gz
+          mkdir -p dist
+          cp target/x86_64-unknown-linux-gnu/release/emumble dist/emumble
+          strip dist/emumble || true
+          chmod +x dist/emumble
+          ls -lh dist/emumble
 
-      - name: Upload Linux artifact
+      - name: Upload Linux executable
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: emumble-linux-x86_64
-          path: dist/emumble-linux-x86_64.tar.gz
+          path: dist/emumble
           if-no-files-found: error
 
   windows-release:
-    name: Windows x86_64 GNU release archive
+    name: Windows x86_64 GNU release binary
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       PKG_CONFIG_ALLOW_CROSS: "1"
       AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
@@ -86,24 +81,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install MinGW-w64 POSIX toolchain
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+
+      - name: Configure devenv binary cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
+
+      - name: Verify devenv Windows cross-toolchain
+        shell: devenv shell -- bash -e {0}
         run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix \
-            binutils-mingw-w64-x86-64 libclang-dev nasm cmake pkg-config unzip
-          sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix || true
-          sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix || true
+          rustc --print cfg --target x86_64-pc-windows-gnu > /dev/null
+          x86_64-w64-mingw32-gcc --version
+          nasm --version
 
       - name: Cache FFmpeg Windows SDK
         id: cache-ffmpeg
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ffmpeg-win64
-          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-v1
+          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-x86_64-pc-windows-gnu-v1
 
       - name: Download and configure FFmpeg Windows SDK
+        # Uses FFmpeg-Builds/FFmpeg-Builds (win64-lgpl-shared dynamic DLLs).
+        shell: devenv shell -- bash -e {0}
         env:
           FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
           FFMPEG_CACHE_DIR: ${{ runner.temp }}/ffmpeg-win64
@@ -120,52 +128,41 @@ jobs:
           fi
           ffmpeg_dir="$(find "${FFMPEG_CACHE_DIR}" -mindepth 1 -maxdepth 2 -type d -exec test -d '{}/include/libavutil' -a -d '{}/lib' ';' -print -quit)"
           if [[ -z "${ffmpeg_dir}" ]]; then
-            echo "error: FFmpeg SDK not found" >&2
+            echo "error: could not locate FFmpeg include/libavutil and lib/ under ${FFMPEG_CACHE_DIR}" >&2
             exit 1
           fi
           echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
           echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
-          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -idirafter/usr/x86_64-w64-mingw32/include"
-          if [[ ! -f /usr/x86_64-w64-mingw32/include/d3d12video.h ]]; then
-            shim_dir="${{ runner.temp }}/mingw-shims"
-            mkdir -p "${shim_dir}"
-            : > "${shim_dir}/d3d12video.h"
-            clang_args="${clang_args} -idirafter${shim_dir}"
-          fi
+          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -D__AMXFP8INTRIN_H -D__AMX_AVX512INTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_BF16TRANSPOSEINTRIN_H -D__AMX_COMPLEXTRANSPOSEINTRIN_H -D__AMX_FP16TRANSPOSEINTRIN_H -D__AMX_MOVRS_TRANSPOSEINTRIN_H -D__AMX_TF32INTRIN_H -D__AMX_TF32TRANSPOSEINTRIN_H -D__AMX_TRANSPOSEINTRIN_H"
+          while IFS= read -r inc_dir; do
+            inc_dir="${inc_dir% (framework directory)}"
+            [[ -d "${inc_dir}" ]] && clang_args="${clang_args} -idirafter${inc_dir}"
+          done < <(x86_64-w64-mingw32-gcc -E -Wp,-v -xc /dev/null 2>&1 | sed -n '/#include <...> search starts here:/,/End of search list./p' | sed '1d;$d' | sed 's/^ *//')
+          shim_dir="${RUNNER_TEMP}/mingw-shims"
+          mkdir -p "${shim_dir}"
+          : > "${shim_dir}/d3d12video.h"
+          clang_args="${clang_args} -idirafter${shim_dir}"
           echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu=${clang_args}" >> "${GITHUB_ENV}"
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-gnu
+      - name: Build Windows release binary
+        shell: devenv shell -- bash -e {0}
+        run: |
+          unset PKG_CONFIG_PATH
+          cargo build --release -p emumble-app --bin emumble --target x86_64-pc-windows-gnu --locked
 
-      - name: Build Windows GNU release binary
-        env:
-          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
-          CC_x86_64_pc_windows_gnu: x86_64-w64-mingw32-gcc
-          CXX_x86_64_pc_windows_gnu: x86_64-w64-mingw32-g++
-          AR_x86_64_pc_windows_gnu: x86_64-w64-mingw32-ar
-          AWS_LC_SYS_PREBUILT_NASM: "1"
-        run: cargo build --release -p emumble-app --bin emumble --target x86_64-pc-windows-gnu --locked
-
-      - name: Package Windows archive with FFmpeg runtime DLLs
+      - name: Prepare Windows executable
+        shell: devenv shell -- bash -e {0}
         run: |
           set -euo pipefail
-          pkg="dist/emumble-windows-x86_64"
-          mkdir -p "${pkg}"
-          cp target/x86_64-pc-windows-gnu/release/emumble.exe "${pkg}/emumble.exe"
-          if [[ -n "${FFMPEG_DIR:-}" && -d "${FFMPEG_DIR}/bin" ]]; then
-            find "${FFMPEG_DIR}/bin" -maxdepth 1 -type f \( -iname 'av*.dll' -o -iname 'sw*.dll' \) -exec cp {} "${pkg}/" \;
-          fi
-          cp packaging/README.md README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
-          (cd dist && zip -r emumble-windows-x86_64.zip emumble-windows-x86_64)
-          ls -lh dist/emumble-windows-x86_64.zip
+          mkdir -p dist
+          cp target/x86_64-pc-windows-gnu/release/emumble.exe dist/emumble.exe
+          ls -lh dist/emumble.exe
 
-      - name: Upload Windows artifact
+      - name: Upload Windows executable
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: emumble-windows-x86_64
-          path: dist/emumble-windows-x86_64.zip
+          path: dist/emumble.exe
           if-no-files-found: error
 
   publish:
@@ -173,22 +170,27 @@ jobs:
     needs: [linux-release, windows-release]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
-      - name: Download Linux artifact
-        uses: actions/download-artifact@v4
+      - name: Download release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: emumble-linux-x86_64
           path: dist
-      - name: Download Windows artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: emumble-windows-x86_64
-          path: dist
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh dist
+
       - name: Create or update GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
-          generate_release_notes: true
+          target_commitish: ${{ github.sha }}
+          name: emumble ${{ inputs.tag || github.ref_name }}
           files: |
-            dist/emumble-linux-x86_64.tar.gz
-            dist/emumble-windows-x86_64.zip
+            dist/emumble
+            dist/emumble.exe
+          generate_release_notes: true
+          prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
