@@ -3,6 +3,7 @@ pub mod bookmarks;
 pub mod identity;
 pub mod migration;
 pub mod overrides;
+pub mod themes;
 pub mod tofu;
 pub mod ui;
 mod validation;
@@ -51,6 +52,10 @@ pub use migration::{
 pub use overrides::{
     DEFAULT_USER_VOLUME, MAX_USER_VOLUME, MIN_USER_VOLUME, UserLocalOverride, UserOverridesStore,
     clamp_user_volume, validate_user_volume,
+};
+pub use themes::{
+    ACCENT_COUNT, CURRENT_THEME_SCHEMA_VERSION, CustomTheme, ThemeAppearance, ThemeChoice,
+    ThemeColors, ThemeLibrary, theme_file_path, validate_hex_color, validate_theme_id,
 };
 pub use tofu::{
     TofuCertStore, TofuLookup, TrustedServerCert, normalize_sha1_hex, normalize_sha256_hex,

@@ -216,6 +216,7 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
         }
         phase6_event @ (AppEvent::BookmarksUpdated(_)
         | AppEvent::SettingsUpdated(_)
+        | AppEvent::CustomThemesUpdated(_)
         | AppEvent::UpdateStatusChanged(_)
         | AppEvent::CaptureSourcesUpdated { .. }
         | AppEvent::CaptureThumbnailUpdated { .. }) => {

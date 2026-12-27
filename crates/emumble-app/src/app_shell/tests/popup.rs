@@ -224,6 +224,7 @@ fn certificates_open_from_settings_instead_of_top_bar() {
     let keys = element_keys(&rt);
     assert!(keys.contains("settings-certificates-section"));
     assert!(keys.contains("settings-certificates-button"));
+    scroll_settings(&mut rt, -600.0);
     click_key(&mut rt, "settings-certificates-button");
     assert!(rt.state.identity_manager.open);
     assert!(element_keys(&rt).contains("identity-manager-modal"));

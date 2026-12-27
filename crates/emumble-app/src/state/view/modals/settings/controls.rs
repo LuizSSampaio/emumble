@@ -163,7 +163,12 @@ pub(super) fn update_choice(
     selected: bool,
     next: AppSettingsSnapshot,
 ) -> El {
-    choice_button(key, label, selected, UiAction::UpdateSettingsDraft(next))
+    choice_button(
+        key,
+        label,
+        selected,
+        UiAction::UpdateSettingsDraft(Box::new(next)),
+    )
 }
 
 pub(super) fn update_button(key: &str, label: &str, next: AppSettingsSnapshot) -> El {
@@ -230,7 +235,7 @@ pub(super) fn toggle_control(key: &str, label: &str, on: bool, next: AppSettings
         .hover(t.hover)
         .press(t.press)
         .on_press(move |s: &mut AppState| {
-            s.dispatch(UiAction::UpdateSettingsDraft(next.clone()));
+            s.dispatch(UiAction::UpdateSettingsDraft(Box::new(next.clone())));
         })
         .child(
             text(if on { "On" } else { "Off" })

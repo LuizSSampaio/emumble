@@ -62,7 +62,7 @@ fn saving_auto_update_enabled_queues_automatic_install_check_once() {
     let mut state = AppState::default();
     let mut snapshot = state.settings.clone();
     snapshot.ui.auto_update = true;
-    assert!(state.dispatch(UiAction::UpdateSettingsDraft(snapshot)));
+    assert!(state.dispatch(UiAction::UpdateSettingsDraft(Box::new(snapshot))));
     assert!(state.dispatch(UiAction::SaveSettings));
     let commands = state.take_pending_commands();
     assert!(commands.iter().any(|cmd| matches!(
@@ -87,7 +87,7 @@ fn saving_auto_update_enabled_queues_automatic_install_check_once() {
     }));
     let mut other = state.settings.clone();
     other.ui.theme = emumble_core::config::UiTheme::Light;
-    assert!(state.dispatch(UiAction::UpdateSettingsDraft(other)));
+    assert!(state.dispatch(UiAction::UpdateSettingsDraft(Box::new(other))));
     assert!(state.dispatch(UiAction::SaveSettings));
     let commands = state.take_pending_commands();
     assert!(
@@ -99,7 +99,7 @@ fn saving_auto_update_enabled_queues_automatic_install_check_once() {
     // Disabling auto update should not trigger a check either.
     let mut disabled = state.settings.clone();
     disabled.ui.auto_update = false;
-    assert!(state.dispatch(UiAction::UpdateSettingsDraft(disabled)));
+    assert!(state.dispatch(UiAction::UpdateSettingsDraft(Box::new(disabled))));
     assert!(state.dispatch(UiAction::SaveSettings));
     let commands = state.take_pending_commands();
     assert!(

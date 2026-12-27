@@ -10,5 +10,6 @@ mod helpers;
 mod icons;
 mod popup;
 mod shortcuts;
+mod themes;
 mod top_bar;
 mod updates;

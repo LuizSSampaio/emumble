@@ -147,6 +147,40 @@ On first connection to a server, `emumble` records the server certificate's SHA-
 
 `emumble` supports `.pem` and `.p12` (PKCS#12) client identities, including passphrase-protected keys. On Unix systems, managed identity certificates and sensitive config files are written with owner-only (`0600`) permissions.
 
+### How do custom themes work?
+
+Open **Settings → Interface → Theme** to create, edit, or delete custom themes. Hovering any built-in or custom theme in the picker previews it across the whole app without saving; click it and save settings to apply it. Each custom theme is stored as JSON in `<config_dir>/themes/<id>.json`:
+
+```json
+{
+  "schema_version": 1,
+  "id": "ocean",
+  "name": "Ocean",
+  "appearance": "dark",
+  "colors": {
+    "bg": "#0b1220",
+    "card": "#111a2b",
+    "card_border": "#ffffff0d",
+    "text": "#e6edf7",
+    "text_secondary": "#93a4bd",
+    "separator": "#ffffff0e",
+    "control_track": "#ffffff0d",
+    "control_off": "#ffffff16",
+    "indicator": "#334155",
+    "knob": "#f8fafc",
+    "hover": "#ffffff04",
+    "press": "#ffffff08",
+    "shadow": "#0000006b",
+    "shadow_soft": "#00000047",
+    "edge": "#0000004d",
+    "knob_shadow": "#0000004d"
+  },
+  "accents": ["#38bdf8", "#a78bfa", "#f472b6", "#fbbf24", "#34d399", "#94a3b8"]
+}
+```
+
+Colors accept `#rgb`, `#rrggbb`, or `#rrggbbaa`. The `id` must match the JSON filename stem, and `appearance` selects dark or light native chrome and fallback blending.
+
 ### Where are configuration files, certificates, and logs stored?
 
 - **Linux:** Follows XDG base directories — `~/.config/emumble` (config), `~/.local/share/emumble` (data & `certs/`), and `~/.local/state/emumble/logs` (logs).

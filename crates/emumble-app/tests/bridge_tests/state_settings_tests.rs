@@ -80,7 +80,7 @@ fn audio_device_selection_and_master_volume_actions_update_draft() {
     draft.audio.input_device_id = Some("mic-1".to_owned());
     draft.audio.output_device_id = Some("spk-1".to_owned());
     draft.audio.master_output_gain_millis = 1_200;
-    assert!(state.dispatch(UiAction::UpdateSettingsDraft(draft.clone())));
+    assert!(state.dispatch(UiAction::UpdateSettingsDraft(Box::new(draft.clone()))));
     assert!(state.settings_panel.dirty);
     assert!(state.dispatch(UiAction::ResetSettingsDraft));
     assert!(!state.settings_panel.dirty);
@@ -98,7 +98,7 @@ fn audio_device_selection_and_master_volume_actions_update_draft() {
     next.ui.mute_shortcut = Some("Ctrl+M".to_owned());
     next.ui.deafen_shortcut = Some("Ctrl+D".to_owned());
     next.ui.minimize_to_tray_on_close = true;
-    assert!(state.dispatch(UiAction::UpdateSettingsDraft(next.clone())));
+    assert!(state.dispatch(UiAction::UpdateSettingsDraft(Box::new(next.clone()))));
     assert!(state.dispatch(UiAction::SaveSettings));
     assert_eq!(state.settings, next);
     let commands = state.take_pending_commands();

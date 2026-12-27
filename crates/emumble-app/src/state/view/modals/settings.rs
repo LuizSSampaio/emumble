@@ -11,6 +11,8 @@ mod audio;
 mod chrome;
 mod controls;
 mod interface;
+mod theme_editor;
+mod themes;
 mod updates;
 mod video;
 mod voice;
