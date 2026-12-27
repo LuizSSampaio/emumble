@@ -58,19 +58,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Cache Cargo registry and target
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-release-linux-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', '.cargo/config.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-release-linux-
+
       - name: Install Linux build and packaging dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config cmake nasm protobuf-compiler clang libclang-dev \
-            libopus-dev libasound2-dev libpipewire-0.3-dev libpulse-dev \
-            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
-            libswresample-dev libavdevice-dev libavfilter-dev libdbus-1-dev \
-            libx11-dev libxext-dev libxfixes-dev libxcomposite-dev \
-            libxdamage-dev libxrandr-dev libxi-dev libxcursor-dev libxcb1-dev \
-            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev \
-            libfreetype-dev libwayland-dev libssl-dev libvulkan-dev \
+        uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
+        with:
+          packages: >-
+            pkg-config cmake nasm protobuf-compiler clang libclang-dev
+            libopus-dev libasound2-dev libpipewire-0.3-dev libpulse-dev
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+            libswresample-dev libavdevice-dev libavfilter-dev libdbus-1-dev
+            libx11-dev libxext-dev libxfixes-dev libxcomposite-dev
+            libxdamage-dev libxrandr-dev libxi-dev libxcursor-dev libxcb1-dev
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev
+            libfreetype-dev libwayland-dev libssl-dev libvulkan-dev
             libgl-dev squashfs-tools zip
+          version: 1.0
+
+      - name: Locate libclang
+        run: |
+          set -euo pipefail
           libclang="$(find /usr/lib -path '*/llvm-*/lib/libclang.so*' -print -quit || true)"
           if [[ -n "${libclang}" ]]; then
             echo "LIBCLANG_PATH=$(dirname "${libclang}")" >> "${GITHUB_ENV}"
@@ -104,6 +120,14 @@ jobs:
           cp dist/emumble dist/artifacts/emumble-linux-x64
           ls -lh dist/emumble dist/artifacts/emumble-linux-x64
 
+      - name: Cache Linux packaging tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/tools
+          key: ${{ runner.os }}-packaging-tools-${{ hashFiles('packaging/linux/install-packaging-tools.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-packaging-tools-
+
       - name: Install packaging tools
         run: bash packaging/linux/install-packaging-tools.sh
 
@@ -135,11 +159,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Cache Cargo registry and target
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-release-windows-gnu-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'devenv.lock', 'devenv.nix') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-release-windows-gnu-
+
       - name: Install Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
+
+      - name: Cache Nix store
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('devenv.yaml', 'devenv.lock', 'devenv.nix') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          gc-max-store-size-linux: 5G
 
       - name: Configure devenv binary cache
         uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
@@ -150,9 +192,10 @@ jobs:
         run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
 
       - name: Install NSIS and archive tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends nsis zip
+        uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
+        with:
+          packages: nsis zip
+          version: 1.0
 
       - name: Verify devenv Windows cross-toolchain
         shell: devenv shell -- bash -e {0}
