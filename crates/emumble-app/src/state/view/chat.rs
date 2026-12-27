@@ -10,6 +10,8 @@ pub(super) fn init_images(waker: rune::Waker) {
     images::init(waker);
 }
 
+pub(super) use composer::handle_image_paste;
+
 use emumble_core::SanitizedTextMessage;
 use rune::tok::{self, type_};
 use rune::{El, col, icon, row, text};

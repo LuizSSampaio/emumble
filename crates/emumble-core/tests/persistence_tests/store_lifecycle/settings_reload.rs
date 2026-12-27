@@ -109,6 +109,8 @@ pub(super) fn exercise_settings_and_reload(
         auto_update: true,
         notifications_enabled: true,
         toast_notifications: true,
+        show_mumble_session_summary: true,
+        show_audio_voice_panel: true,
     };
     store.set_ui_settings(ui).expect("set ui");
 

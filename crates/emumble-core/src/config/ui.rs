@@ -45,6 +45,12 @@ pub struct UiSettings {
     /// Show newly arriving notifications as toast popups (enabled by default).
     #[serde(default)]
     pub toast_notifications: bool,
+    /// Debug/advanced: show the read-only Mumble session summary card (hidden by default).
+    #[serde(default)]
+    pub show_mumble_session_summary: bool,
+    /// Debug/advanced: show the live Audio & Voice diagnostics panel (hidden by default).
+    #[serde(default)]
+    pub show_audio_voice_panel: bool,
 }
 
 impl Default for UiSettings {
@@ -58,6 +64,8 @@ impl Default for UiSettings {
             auto_update: false,
             notifications_enabled: true,
             toast_notifications: true,
+            show_mumble_session_summary: false,
+            show_audio_voice_panel: false,
         }
     }
 }
@@ -73,6 +81,8 @@ struct RawUiSettings {
     auto_update: bool,
     notifications_enabled: bool,
     toast_notifications: bool,
+    show_mumble_session_summary: bool,
+    show_audio_voice_panel: bool,
 }
 
 impl Default for RawUiSettings {
@@ -86,6 +96,8 @@ impl Default for RawUiSettings {
             auto_update: false,
             notifications_enabled: true,
             toast_notifications: true,
+            show_mumble_session_summary: false,
+            show_audio_voice_panel: false,
         }
     }
 }
@@ -103,6 +115,8 @@ impl TryFrom<RawUiSettings> for UiSettings {
             auto_update: raw.auto_update,
             notifications_enabled: raw.notifications_enabled,
             toast_notifications: raw.toast_notifications,
+            show_mumble_session_summary: raw.show_mumble_session_summary,
+            show_audio_voice_panel: raw.show_audio_voice_panel,
         };
         settings.validate()?;
         Ok(settings)
@@ -132,6 +146,8 @@ mod tests {
         assert!(!def.auto_update);
         assert!(def.notifications_enabled);
         assert!(def.toast_notifications);
+        assert!(!def.show_mumble_session_summary);
+        assert!(!def.show_audio_voice_panel);
         def.validate().expect("default ui valid");
 
         let full = UiSettings {
@@ -143,6 +159,8 @@ mod tests {
             auto_update: true,
             notifications_enabled: false,
             toast_notifications: false,
+            show_mumble_session_summary: true,
+            show_audio_voice_panel: true,
         };
         let toml_text = toml::to_string_pretty(&full).expect("toml ser");
         assert_eq!(
@@ -164,6 +182,8 @@ mod tests {
         assert!(!partial.auto_update);
         assert!(partial.notifications_enabled);
         assert!(partial.toast_notifications);
+        assert!(!partial.show_mumble_session_summary);
+        assert!(!partial.show_audio_voice_panel);
 
         let legacy: UiSettings =
             toml::from_str("minimize_to_tray_on_close = true\n").expect("legacy ui");
@@ -177,6 +197,11 @@ mod tests {
                 .expect("notification prefs");
         assert!(!muted.notifications_enabled);
         assert!(!muted.toast_notifications);
+        let debug: UiSettings =
+            toml::from_str("show_mumble_session_summary = true\nshow_audio_voice_panel = true\n")
+                .expect("debug ui");
+        assert!(debug.show_mumble_session_summary);
+        assert!(debug.show_audio_voice_panel);
 
         for bad in ["", "   ", "Ctrl\nM", "Ctrl\0D"] {
             let s1 = UiSettings {

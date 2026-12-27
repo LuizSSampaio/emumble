@@ -31,6 +31,8 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             true
         }
         UiAction::ShowChannelInfo(channel_id) => {
+            state.context_menu = None;
+            state.channel_tree.context_menu = None;
             let changed = state.channel_tree.info_channel != Some(channel_id);
             state.channel_tree.info_channel = Some(channel_id);
             changed

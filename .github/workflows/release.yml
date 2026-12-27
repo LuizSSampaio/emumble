@@ -106,6 +106,8 @@ jobs:
           rustup target add x86_64-unknown-linux-gnu
 
       - name: Build Linux release binary
+        env:
+          EMUMBLE_RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
         run: |
           cargo build --release -p emumble-app --bin emumble --locked \
             --target x86_64-unknown-linux-gnu
@@ -223,6 +225,8 @@ jobs:
 
       - name: Build Windows release binary
         shell: pwsh
+        env:
+          EMUMBLE_RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
         run: cargo build --release -p emumble-app --bin emumble --locked
 
       - name: Package Windows executable, portable archive, and installer

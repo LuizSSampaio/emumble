@@ -61,6 +61,8 @@ fn full_settings() -> AppSettingsSnapshot {
         auto_update: true,
         notifications_enabled: true,
         toast_notifications: true,
+        show_mumble_session_summary: true,
+        show_audio_voice_panel: true,
     };
     AppSettingsSnapshot { audio, vdo, ui }
 }
