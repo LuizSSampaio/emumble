@@ -32,6 +32,7 @@ fn settings_popup_has_centered_dialog_sidebar_search_and_working_filter() {
         "settings-tab-voice-transmission",
         "settings-tab-screen-share",
         "settings-tab-interface",
+        "settings-tab-updates",
     ] {
         assert!(
             keys.contains(expected),

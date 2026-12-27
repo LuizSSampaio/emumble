@@ -177,6 +177,8 @@ pub enum UiAction {
     UpdateSettingsDraft(AppSettingsSnapshot),
     SaveSettings,
     ResetSettingsDraft,
+    CheckForUpdates,
+    InstallUpdate,
     TogglePttCapture,
     CompletePttCapture(String),
     StartAudioPreview,

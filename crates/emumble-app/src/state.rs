@@ -9,8 +9,8 @@ use emumble_core::{
     ConnectionPhase, IdentityFormatDto, IdentityId, MumbleBanEntry, MumbleChannel,
     MumbleRegisteredUser, MumbleServerSnapshot, MumbleUser, MumbleUserStats, NoticeLevel,
     PttRegistrationStatusDto, SanitizedTextMessage, ServerBookmark, ServerEndpointKey,
-    ServerPingSummary, TrustedServerCertSummary, VdoChannelStreamDto, VdoMetricsDto,
-    VdoSignalingStateDto, VdoStreamInfoDto, VoiceLinkMetrics, VoiceTransportKind,
+    ServerPingSummary, TrustedServerCertSummary, UpdateStatusDto, VdoChannelStreamDto,
+    VdoMetricsDto, VdoSignalingStateDto, VdoStreamInfoDto, VoiceLinkMetrics, VoiceTransportKind,
 };
 
 mod actions;
@@ -102,6 +102,7 @@ pub struct AppState {
     pub quick_connect: QuickConnectForm,
     pub settings: AppSettingsSnapshot,
     pub settings_panel: SettingsPanelState,
+    pub update_status: UpdateStatusDto,
     pub identity_manager: IdentityManagerState,
     pub channel_tree: ChannelTreeState,
     pub local_user_controls: BTreeMap<u32, LocalUserControl>,
@@ -182,6 +183,7 @@ impl fmt::Debug for AppState {
             .field("quick_connect", &self.quick_connect)
             .field("settings", &self.settings)
             .field("settings_panel", &self.settings_panel)
+            .field("update_status", &self.update_status)
             .field("identity_manager", &self.identity_manager)
             .field("channel_tree", &self.channel_tree)
             .field("local_user_controls", &self.local_user_controls)

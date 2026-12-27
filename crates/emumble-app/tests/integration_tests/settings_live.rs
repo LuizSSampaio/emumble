@@ -58,6 +58,7 @@ fn full_settings() -> AppSettingsSnapshot {
         mute_shortcut: Some("Ctrl+M".to_owned()),
         deafen_shortcut: Some("Ctrl+D".to_owned()),
         minimize_to_tray_on_close: true,
+        auto_update: true,
     };
     AppSettingsSnapshot { audio, vdo, ui }
 }
@@ -154,6 +155,7 @@ fn settings_apply_persist_and_reach_live_services_and_individual_commands_work()
     next_ui.mute_shortcut = None;
     next_ui.deafen_shortcut = None;
     next_ui.minimize_to_tray_on_close = false;
+    next_ui.auto_update = false;
     handle
         .send_command(BackendCommand::ApplyUiSettings(next_ui.clone()))
         .expect("apply ui");

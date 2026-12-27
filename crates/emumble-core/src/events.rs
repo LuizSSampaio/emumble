@@ -19,6 +19,7 @@ mod tests_core;
 mod tests_mumble;
 #[cfg(test)]
 mod tests_vdo;
+pub mod update_dto;
 
 pub use audio_dto::{
     AudioDeviceDirectionDto, AudioDeviceDto, AudioEngineHealthDto, AudioMeterDto,
@@ -41,6 +42,7 @@ pub use mumble_state::{
 pub use settings_dto::{
     AppSettingsSnapshot, CaptureSourceDto, CaptureSourceKindDto, CaptureThumbnailDto,
 };
+pub use update_dto::{APP_VERSION, UpdatePhaseDto, UpdateStatusDto};
 pub use vdo_dto::{
     VdoChannelStreamDto, VdoChannelSwitchPolicy, VdoMetricsDto, VdoPublishStartDto, VdoRoleDto,
     VdoSignalingStateDto, VdoStreamInfoDto, VdoStreamStateDto, VdoSubscribeArgsDto,

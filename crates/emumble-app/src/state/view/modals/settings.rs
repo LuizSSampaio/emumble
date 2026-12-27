@@ -11,6 +11,7 @@ mod audio;
 mod chrome;
 mod controls;
 mod interface;
+mod updates;
 mod video;
 mod voice;
 
@@ -150,6 +151,7 @@ fn tab_sections(s: &AppState, tab: SettingsTab, filter: &Filter) -> Vec<El> {
         SettingsTab::VoiceTransmission => voice::sections(s, filter),
         SettingsTab::ScreenShare => video::sections(s, filter),
         SettingsTab::Interface => interface::sections(s, filter),
+        SettingsTab::Updates => updates::sections(s, filter),
     }
 }
 
@@ -159,5 +161,6 @@ pub(super) fn tab_key(tab: SettingsTab) -> &'static str {
         SettingsTab::VoiceTransmission => "voice-transmission",
         SettingsTab::ScreenShare => "screen-share",
         SettingsTab::Interface => "interface",
+        SettingsTab::Updates => "updates",
     }
 }

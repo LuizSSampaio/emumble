@@ -104,6 +104,8 @@ impl AppState {
             | UiAction::UpdateSettingsDraft(_)
             | UiAction::SaveSettings
             | UiAction::ResetSettingsDraft
+            | UiAction::CheckForUpdates
+            | UiAction::InstallUpdate
             | UiAction::TogglePttCapture
             | UiAction::CompletePttCapture(_)
             | UiAction::StartAudioPreview

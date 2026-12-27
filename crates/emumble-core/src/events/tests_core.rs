@@ -69,6 +69,8 @@ fn events_and_commands_round_trip_serde() {
             accept: false,
         },
         BackendCommand::Shutdown,
+        BackendCommand::CheckForUpdates { auto_install: true },
+        BackendCommand::InstallUpdate,
     ];
 
     for cmd in commands {
@@ -102,6 +104,16 @@ fn events_and_commands_round_trip_serde() {
             level: NoticeLevel::Warning,
             message: "cert changed".to_owned(),
         },
+        AppEvent::UpdateStatusChanged(UpdateStatusDto {
+            phase: UpdatePhaseDto::Available,
+            current_version: "0.1.0".to_owned(),
+            latest_version: Some("0.2.0".to_owned()),
+            release_url: Some(
+                "https://github.com/LuizSSampaio/emumble/releases/tag/v0.2.0".to_owned(),
+            ),
+            asset_name: Some("emumble-linux-x64".to_owned()),
+            message: Some("Update available".to_owned()),
+        }),
     ];
 
     for event in events {

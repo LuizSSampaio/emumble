@@ -81,13 +81,14 @@ fn e2e_t1_f17_02_custom_vdo_settings_round_trip() {
 
 #[test]
 fn e2e_t1_f17_03_ui_settings_round_trip() {
-    for (theme, density, tray, mute_key, deafen_key) in [
+    for (theme, density, tray, mute_key, deafen_key, auto_update) in [
         (
             UiThemeKind::Dark,
             UiDensityKind::Compact,
             true,
             Some("Ctrl+M"),
             Some("Ctrl+D"),
+            true,
         ),
         (
             UiThemeKind::Light,
@@ -95,6 +96,7 @@ fn e2e_t1_f17_03_ui_settings_round_trip() {
             false,
             None,
             None,
+            false,
         ),
         (
             UiThemeKind::System,
@@ -102,6 +104,7 @@ fn e2e_t1_f17_03_ui_settings_round_trip() {
             true,
             Some("F9"),
             Some("F10"),
+            true,
         ),
     ] {
         let (_dir, paths) = temp_paths();
@@ -113,6 +116,7 @@ fn e2e_t1_f17_03_ui_settings_round_trip() {
             ui.minimize_to_tray_on_close = tray;
             ui.mute_shortcut = mute_key.map(str::to_owned);
             ui.deafen_shortcut = deafen_key.map(str::to_owned);
+            ui.auto_update = auto_update;
             set_ui_settings(&mut store, ui).expect("set ui");
             save_config(&store).expect("save");
         }
@@ -124,6 +128,7 @@ fn e2e_t1_f17_03_ui_settings_round_trip() {
         assert_eq!(loaded.minimize_to_tray_on_close, tray);
         assert_eq!(loaded.mute_shortcut.as_deref(), mute_key);
         assert_eq!(loaded.deafen_shortcut.as_deref(), deafen_key);
+        assert_eq!(loaded.auto_update, auto_update);
     }
 }
 
@@ -137,6 +142,7 @@ fn e2e_t1_f17_04_config_store_open_empty_dir_succeeds() {
         ConfigStore::open(paths).expect("opening ConfigStore on brand-new dir must succeed");
     assert_eq!(vdo_settings(&store).signaling_url, "wss://wss.vdo.ninja");
     assert!((audio_settings(&store).master_output_gain - 1.0).abs() < 1e-6);
+    assert!(!ui_settings(&store).auto_update);
 }
 
 #[test]

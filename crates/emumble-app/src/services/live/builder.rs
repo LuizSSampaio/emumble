@@ -20,6 +20,7 @@ use crate::services::ptt::ShortcutHost;
 use crate::services::vdo_audio::VdoAudioBridge;
 use crate::services::vdo_lifecycle::{VdoChannelLifecycle, VdoChannelLifecycleArgs};
 use crate::services::vdo_media_bridge::{VdoDecodedFrameStore, VdoMediaBridge};
+use crate::updater::UpdateService;
 
 pub(super) struct BuildInnerArgs {
     pub(super) config_store: Option<Arc<Mutex<ConfigStore>>>,
@@ -124,6 +125,7 @@ pub(super) fn build_live_services(args: BuildInnerArgs) -> Result<LiveServices, 
         vdo_media,
         vdo_audio,
         vdo_lifecycle,
+        updater: Arc::new(UpdateService::live()),
         audio_settings: Arc::new(Mutex::new(settings)),
         preview_active: Arc::new(AtomicBool::new(false)),
         stream_sync_lock: Arc::new(Mutex::new(())),

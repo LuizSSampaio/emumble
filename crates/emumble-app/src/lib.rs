@@ -5,6 +5,7 @@ pub mod logging;
 pub mod services;
 pub mod state;
 pub mod tray;
+pub mod updater;
 
 pub use bridge::{
     AppHandleWaker, BridgeConfig, BridgeError, BridgeHandle, LiveBackendHandler, RuneWaker,

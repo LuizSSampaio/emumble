@@ -8,3 +8,4 @@ mod redaction_tests;
 mod state_actions_edge_tests;
 mod state_settings_tests;
 mod state_tests;
+mod update_state_tests;

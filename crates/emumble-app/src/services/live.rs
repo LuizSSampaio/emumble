@@ -28,6 +28,7 @@ use super::ptt::{NoopShortcutHost, PttController, ShortcutHost};
 use super::vdo_audio::VdoAudioBridge;
 use super::vdo_lifecycle::VdoChannelLifecycle;
 use super::vdo_media_bridge::{VdoDecodedFrameStore, VdoMediaBridge};
+use crate::updater::UpdateService;
 
 /// Holds live Mumble, audio, media, VDO.ninja, PTT, and optional [`ConfigStore`] services.
 #[derive(Clone)]
@@ -47,6 +48,7 @@ pub struct LiveServices {
     pub vdo_media: Arc<VdoMediaBridge>,
     pub vdo_audio: Arc<VdoAudioBridge>,
     pub vdo_lifecycle: Arc<VdoChannelLifecycle>,
+    pub updater: Arc<UpdateService>,
     audio_settings: Arc<Mutex<AudioSettings>>,
     preview_active: Arc<AtomicBool>,
     stream_sync_lock: Arc<Mutex<()>>,
@@ -135,6 +137,12 @@ impl LiveServices {
         })
     }
 
+    /// Replaces the default updater service (used by integration tests with mock transports).
+    pub fn with_updater(mut self, updater: Arc<UpdateService>) -> Self {
+        self.updater = updater;
+        self
+    }
+
     /// Takes the unbounded [`AppEvent`] receiver once so [`crate::bridge::LiveBackendHandler`]
     /// can forward client events to the bounded UI [`crate::bridge::EventEmitter`].
     pub fn take_event_rx(&self) -> Option<mpsc::UnboundedReceiver<AppEvent>> {
@@ -167,6 +175,7 @@ impl fmt::Debug for LiveServices {
             .field("preview_active", &self.is_preview_active())
             .field("media_state", &self.media.pipeline_state())
             .field("vdo_signaling_state", &self.vdo.signaling_state())
+            .field("current_version", &self.updater.current_version())
             .finish()
     }
 }

@@ -18,6 +18,7 @@ mod live_handler;
 mod live_ops;
 mod runtime;
 mod settings_ops;
+mod update_ops;
 mod vdo_ops;
 mod waker;
 

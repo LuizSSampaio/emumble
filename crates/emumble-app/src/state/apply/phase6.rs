@@ -27,6 +27,14 @@ pub(super) fn apply_phase6_event(state: &mut AppState, event: AppEvent) -> bool 
             }
             changed
         }
+        AppEvent::UpdateStatusChanged(status) => {
+            if state.update_status == status {
+                false
+            } else {
+                state.update_status = status;
+                true
+            }
+        }
         AppEvent::CaptureSourcesUpdated { sources } => state.apply_capture_sources(sources),
         AppEvent::CaptureThumbnailUpdated {
             source_id,

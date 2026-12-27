@@ -13,14 +13,16 @@ pub enum SettingsTab {
     VoiceTransmission,
     ScreenShare,
     Interface,
+    Updates,
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::AudioDevices,
         Self::VoiceTransmission,
         Self::ScreenShare,
         Self::Interface,
+        Self::Updates,
     ];
 
     pub const fn label(self) -> &'static str {
@@ -29,6 +31,7 @@ impl SettingsTab {
             Self::VoiceTransmission => "Voice & DSP",
             Self::ScreenShare => "Screen Share & VDO.ninja",
             Self::Interface => "Interface",
+            Self::Updates => "Updates",
         }
     }
 }

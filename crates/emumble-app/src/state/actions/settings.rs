@@ -1,6 +1,6 @@
 //! Settings panel, audio transmission controls, and window/tray UI actions.
 
-use emumble_core::{BackendCommand, NoticeLevel};
+use emumble_core::{BackendCommand, NoticeLevel, UpdatePhaseDto, UpdateStatusDto};
 
 use super::super::models::UiEffect;
 use super::{AppState, UiAction};
@@ -64,6 +64,29 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.settings_panel.dirty = false;
             state.settings_panel.save_error = None;
             had
+        }
+        UiAction::CheckForUpdates => {
+            state.update_status = UpdateStatusDto::checking();
+            state.queue_command(BackendCommand::CheckForUpdates {
+                auto_install: false,
+            });
+            true
+        }
+        UiAction::InstallUpdate => {
+            if state.update_status.phase != UpdatePhaseDto::Available {
+                return false;
+            }
+            state.update_status.phase = UpdatePhaseDto::Downloading;
+            state.update_status.message = Some(format!(
+                "Downloading emumble {}...",
+                state
+                    .update_status
+                    .latest_version
+                    .as_deref()
+                    .unwrap_or("update")
+            ));
+            state.queue_command(BackendCommand::InstallUpdate);
+            true
         }
         UiAction::TogglePttCapture => {
             let active = !state.settings_panel.ptt_capture_active;
@@ -149,10 +172,15 @@ fn save_settings(state: &mut AppState) -> bool {
         state.settings_panel.save_error = Some(err.to_string());
         return false;
     }
+    let auto_update_enabled = snapshot.ui.auto_update && !state.settings.ui.auto_update;
     state.settings = snapshot.clone();
     state.settings_panel.dirty = false;
     state.settings_panel.save_error = None;
     state.queue_command(BackendCommand::ApplySettings(snapshot));
+    if auto_update_enabled {
+        state.update_status = UpdateStatusDto::checking();
+        state.queue_command(BackendCommand::CheckForUpdates { auto_install: true });
+    }
     state.push_notification(NoticeLevel::Info, "Settings saved.".to_owned());
     true
 }

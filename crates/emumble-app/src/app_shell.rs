@@ -8,7 +8,7 @@ use emumble_app::services::{LiveServices, RuneShortcutHost, ShortcutHost};
 use emumble_app::state::{self, AppState, VideoFramePresenter};
 use emumble_app::tray::TrayController;
 use emumble_core::config::UiTheme;
-use emumble_core::{BackendCommand, ConfigStore, NoticeLevel, UiWaker};
+use emumble_core::{ConfigStore, NoticeLevel, UiWaker};
 use emumble_mumble::LiveMumbleConfig;
 use rune::{AppHandle, Tx, Waker};
 
@@ -170,9 +170,9 @@ fn initialize_shell(runtime: &mut ShellRuntime, ui: &mut AppState, waker: Waker)
 
     match bridge_res {
         Ok(bridge) => {
-            let _ = bridge
-                .handle()
-                .send_command(BackendCommand::RefreshAudioDevices);
+            for cmd in crate::shell_init::startup_commands(ui.settings.ui.auto_update) {
+                let _ = bridge.handle().send_command(cmd);
+            }
             runtime.bridge = Some(bridge);
         }
         Err(err) => {
