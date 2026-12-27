@@ -18,8 +18,6 @@ pub(super) fn render(s: &AppState) -> El {
     let mut panel = col()
         .key("chat-panel")
         .w_full()
-        .grow(1.0)
-        .min_h(0.0)
         .gap(theme::current_space(tok::space::S2))
         .padding(theme::current_space(tok::space::S3))
         .radius(tok::radius::MD)

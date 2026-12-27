@@ -9,7 +9,7 @@ use emumble_core::{
 use super::super::models::{ChatTab, ContextTarget, SettingsTab, StageLayout};
 
 /// Every user- or test-triggered UI action handled without blocking.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum UiAction {
     OpenBookmarks,
     CloseBookmarks,
@@ -184,4 +184,13 @@ pub enum UiAction {
     HideWindow,
     Quit,
     CaptureSourcesLoaded(Vec<CaptureSourceDto>),
+    ResizePanel {
+        panel_id: String,
+        size: f32,
+    },
+    ResizePanelBy {
+        panel_id: String,
+        delta: f32,
+    },
+    ResetPanelSize(String),
 }

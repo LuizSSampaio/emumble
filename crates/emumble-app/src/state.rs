@@ -30,9 +30,11 @@ pub use actions::UiAction;
 pub use frames::VideoFramePresenter;
 pub use models::{
     BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState, ChatTab, ContextMenuState,
-    ContextTarget, IdentityManagerState, KickBanDialog, LocalUserControl, ModerationState,
-    QuickConnectForm, SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState,
-    StageLayout, StreamControl, UiEffect, VideoStageState,
+    ContextTarget, DEFAULT_PANEL_SIZE, IdentityManagerState, KickBanDialog, LocalUserControl,
+    MAX_PANEL_SIZE, MIN_PANEL_SIZE, ModerationState, PANEL_RESIZE_HANDLE_SUFFIX,
+    PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, QuickConnectForm,
+    SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState, StageLayout, StreamControl,
+    UiEffect, VideoStageState, panel_resize_handle_key, sanitize_panel_size,
 };
 pub use render::{render, render_with_frames, view};
 
@@ -113,6 +115,7 @@ pub struct AppState {
     pub self_muted: bool,
     pub self_deafened: bool,
     pub pending_identity_export_path: Option<std::path::PathBuf>,
+    pub panels: PanelLayoutState,
 }
 
 struct RedactedExport<'a>(&'a Option<(IdentityId, IdentityFormatDto, Vec<u8>)>);
@@ -195,6 +198,7 @@ impl fmt::Debug for AppState {
                 "pending_identity_export_path",
                 &self.pending_identity_export_path,
             )
+            .field("panels", &self.panels)
             .finish()
     }
 }

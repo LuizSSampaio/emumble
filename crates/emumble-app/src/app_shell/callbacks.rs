@@ -106,7 +106,7 @@ pub(crate) fn on_close_request_shell(ui: &mut AppState, _tx: &mut Tx) -> CloseRe
     }
 }
 
-pub(crate) fn on_quit_shell(_ui: &mut AppState, _tx: &mut Tx) {
+pub(crate) fn shutdown_shell() {
     let Some(mut runtime) = take_runtime() else {
         return;
     };
@@ -120,6 +120,10 @@ pub(crate) fn on_quit_shell(_ui: &mut AppState, _tx: &mut Tx) {
         bridge.shutdown();
     }
     runtime.services = None;
+}
+
+pub(crate) fn on_quit_shell(_ui: &mut AppState, _tx: &mut Tx) {
+    shutdown_shell();
 }
 
 pub(crate) fn view_shell(ui: &AppState, cx: &mut Cx<AppState>) -> El {

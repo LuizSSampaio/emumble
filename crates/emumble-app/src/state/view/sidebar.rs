@@ -15,9 +15,6 @@ pub(super) fn render(s: &AppState) -> El {
     let t = theme::current_theme();
     let mut tree = col()
         .key("channel-tree-sidebar")
-        .min_w(240.0)
-        .max_w(360.0)
-        .grow(1.0)
         .gap(theme::current_space(tok::space::S1))
         .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::MD)

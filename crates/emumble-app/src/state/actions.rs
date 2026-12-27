@@ -4,6 +4,7 @@ mod action;
 mod bookmarks;
 mod chat;
 mod helpers;
+mod panels;
 mod settings;
 mod stage;
 mod tree;
@@ -115,6 +116,9 @@ impl AppState {
             | UiAction::ShowWindow
             | UiAction::HideWindow
             | UiAction::Quit) => settings::dispatch(self, action),
+            action @ (UiAction::ResizePanel { .. }
+            | UiAction::ResizePanelBy { .. }
+            | UiAction::ResetPanelSize(_)) => panels::dispatch(self, action),
         }
     }
 }
