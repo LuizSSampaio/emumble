@@ -27,10 +27,10 @@ mod view;
 pub use actions::UiAction;
 pub use frames::VideoFramePresenter;
 pub use models::{
-    BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState, ChatTab, ContextMenuState,
-    ContextTarget, IdentityManagerState, KickBanDialog, LocalUserControl, ModerationState,
-    QuickConnectForm, SettingsPanelState, SettingsTab, SharePickerState, StageLayout,
-    StreamControl, UiEffect, VideoStageState,
+    BookmarkCredentialDraft, BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState,
+    ChatTab, ContextMenuState, ContextTarget, IdentityManagerState, KickBanDialog,
+    LocalUserControl, ModerationState, QuickConnectForm, SettingsPanelState, SettingsTab,
+    SharePickerState, StageLayout, StreamControl, UiEffect, VideoStageState,
 };
 pub use render::{render, render_with_frames, view};
 

@@ -1,3 +1,4 @@
+mod bookmark_credentials_tests;
 mod bridge_concurrency_tests;
 mod bridge_lifecycle_tests;
 mod bridge_waker_tests;

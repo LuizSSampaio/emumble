@@ -30,6 +30,56 @@ impl fmt::Debug for RedactedTokens {
     }
 }
 
+/// Saved username/password pair associated with a server bookmark.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerCredential {
+    pub username: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+}
+
+impl ServerCredential {
+    /// Creates a credential entry from a username and optional password.
+    pub fn new(username: impl Into<String>, password: Option<String>) -> Self {
+        Self {
+            username: username.into(),
+            password,
+        }
+    }
+
+    /// Validates that the saved username contains no control characters.
+    pub fn validate(&self) -> Result<()> {
+        if self.username.chars().any(char::is_control) {
+            return Err(EmumbleError::validation(
+                "bookmark saved username cannot contain control characters",
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Debug for ServerCredential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let redacted_password = self.password.as_ref().map(|_| "[REDACTED]");
+        f.debug_struct("ServerCredential")
+            .field("username", &self.username)
+            .field("password", &redacted_password)
+            .finish()
+    }
+}
+
+struct RedactedCredentials<'a>(&'a [ServerCredential]);
+
+impl fmt::Debug for RedactedCredentials<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.0.is_empty() {
+            f.write_str("[]")
+        } else {
+            write!(f, "[REDACTED; count={}]", self.0.len())
+        }
+    }
+}
+
 /// Persisted server bookmark entry.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServerBookmark {
@@ -43,6 +93,8 @@ pub struct ServerBookmark {
     pub username: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty", alias = "credentials")]
+    pub saved_credentials: Vec<ServerCredential>,
     #[serde(default)]
     pub access_tokens: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -67,6 +119,7 @@ impl ServerBookmark {
             port: DEFAULT_MUMBLE_PORT,
             username: username.into(),
             password: None,
+            saved_credentials: Vec::new(),
             access_tokens: Vec::new(),
             identity_id: None,
             auto_connect: false,
@@ -94,6 +147,9 @@ impl ServerBookmark {
                 "bookmark username cannot contain control characters",
             ));
         }
+        for credential in &self.saved_credentials {
+            credential.validate()?;
+        }
         Ok(())
     }
 }
@@ -108,6 +164,10 @@ impl fmt::Debug for ServerBookmark {
             .field("port", &self.port)
             .field("username", &self.username)
             .field("password", &redacted_password)
+            .field(
+                "saved_credentials",
+                &RedactedCredentials(&self.saved_credentials),
+            )
             .field("access_tokens", &RedactedTokens(self.access_tokens.len()))
             .field("identity_id", &self.identity_id)
             .field("auto_connect", &self.auto_connect)

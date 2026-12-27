@@ -1,7 +1,7 @@
 //! Shared small builders for the Rune shell views.
 
 use rune::tok::{self, type_};
-use rune::{Color, El, col, el, row, text};
+use rune::{Color, El, TextEdit, Tx, col, el, row, text, text_input};
 
 use crate::state::{AppState, UiAction};
 
@@ -67,11 +67,10 @@ pub(super) fn line(key: &str, label: impl Into<String>, secondary: bool) -> El {
         .wrap()
 }
 
-pub(super) fn modal_shell(key: &str, title: &str, body: Vec<El>, close_action: UiAction) -> El {
+fn modal_content(key: &str, title: &str, body: Vec<El>, close_action: UiAction) -> El {
     let t = tok::theme(true);
     let mut content = col()
         .key(key.to_owned())
-        .w_full()
         .padding(tok::space::S6)
         .gap(tok::space::S2)
         .radius(tok::radius::LG)
@@ -94,4 +93,91 @@ pub(super) fn modal_shell(key: &str, title: &str, body: Vec<El>, close_action: U
         content = content.child(item);
     }
     content
+}
+
+pub(super) fn modal_shell(key: &str, title: &str, body: Vec<El>, close_action: UiAction) -> El {
+    modal_content(key, title, body, close_action).w_full()
+}
+
+pub(super) fn popup_shell(
+    key: &str,
+    title: &str,
+    body: Vec<El>,
+    close_action: UiAction,
+    focus_return: &str,
+) -> El {
+    let t = tok::theme(true);
+    let close_for_modal = close_action.clone();
+    let close_for_escape = close_action.clone();
+    let dialog = modal_content(key, title, body, close_action)
+        .role("dialog")
+        .w(640.0)
+        .max_h(670.0)
+        .shadow(16.0, 32.0, t.shadow)
+        .modal_tx(true, move |s: &mut AppState, _tx: &mut Tx| {
+            s.dispatch(close_for_modal.clone());
+        })
+        .on_escape(move |s: &mut AppState, _tx: &mut Tx| {
+            s.dispatch(close_for_escape.clone());
+        })
+        .focus_return(focus_return.to_owned());
+    el().key(format!("{key}-backdrop"))
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .center()
+        .fill(Color {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: 0.48,
+        })
+        .child(dialog)
+}
+
+pub(super) fn text_field(
+    key: &str,
+    edit: &TextEdit,
+    label: &str,
+    placeholder: &str,
+    invalid: bool,
+) -> El {
+    let t = tok::theme(true);
+    let invalid_color = tok::accent(2, true);
+    text_input(edit, type_::BODY)
+        .key(key.to_owned())
+        .label(label.to_owned())
+        .placeholder(placeholder.to_owned(), t.text_secondary)
+        .color(t.text)
+        .single_line()
+        .w_full()
+        .h(32.0)
+        .px(tok::space::S2)
+        .radius(tok::radius::SM)
+        .fill(t.bg)
+        .border(
+            1.0,
+            if invalid {
+                invalid_color
+            } else {
+                t.card_border
+            },
+        )
+        .focus_border(if invalid {
+            invalid_color
+        } else {
+            tok::accent(4, true)
+        })
+}
+
+pub(super) fn input_row(key: &str, label: &str, field: El) -> El {
+    let t = tok::theme(true);
+    col()
+        .key(format!("{key}-row"))
+        .w_full()
+        .gap(2.0)
+        .child(
+            text(label.to_owned())
+                .font(type_::LABEL)
+                .color(t.text_secondary),
+        )
+        .child(field)
 }

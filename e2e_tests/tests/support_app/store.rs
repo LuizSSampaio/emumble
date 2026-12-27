@@ -49,6 +49,7 @@ pub fn new_bookmark(
         port,
         username: username.to_string(),
         password: password.map(ToOwned::to_owned),
+        saved_credentials: Vec::new(),
         access_tokens,
         identity_id,
         auto_connect: false,

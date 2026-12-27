@@ -64,6 +64,8 @@ pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> E
     );
 
     root = root.child(status::render(s));
-    root = root.child(modals::render(s));
+    for modal in modals::render(s) {
+        root = root.child(modal);
+    }
     root
 }

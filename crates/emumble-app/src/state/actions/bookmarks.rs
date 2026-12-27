@@ -1,8 +1,10 @@
 //! Bookmark, connection, TOFU, and client-identity UI actions.
 
-use emumble_core::{BackendCommand, ServerBookmark, ServerEndpointKey, ServerId};
+mod connect;
+mod editor;
 
-use super::super::models::{BookmarkEditor, UiEffect};
+use emumble_core::{BackendCommand, ServerEndpointKey};
+
 use super::{AppState, UiAction};
 
 pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
@@ -11,6 +13,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             if state.bookmarks_open {
                 return false;
             }
+            state.quick_connect.sync_from_fields();
             state.bookmarks_open = true;
             true
         }
@@ -20,30 +23,12 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.bookmark_editor = None;
             had
         }
-        UiAction::OpenBookmarkEditor(id) => {
-            let editor = match id
-                .as_ref()
-                .and_then(|id| state.bookmarks.iter().find(|b| &b.id == id))
-            {
-                Some(bookmark) => BookmarkEditor {
-                    editing: Some(bookmark.id.clone()),
-                    label: bookmark.label.clone(),
-                    host: bookmark.host.clone(),
-                    port: bookmark.port,
-                    username: bookmark.username.clone(),
-                    password: bookmark.password.clone().unwrap_or_default(),
-                    identity_id: bookmark.identity_id.clone(),
-                    auto_connect: bookmark.auto_connect,
-                    error: None,
-                },
-                None => BookmarkEditor::default(),
-            };
-            state.bookmarks_open = true;
-            state.bookmark_editor = Some(editor);
-            true
-        }
+        UiAction::OpenBookmarkEditor(id) => editor::open(state, id),
         UiAction::CloseBookmarkEditor => state.bookmark_editor.take().is_some(),
-        UiAction::SaveBookmarkEditor => save_bookmark_editor(state),
+        UiAction::SaveBookmarkEditor => editor::save(state),
+        UiAction::AddBookmarkCredential => editor::add_credential(state),
+        UiAction::RemoveBookmarkCredential(index) => editor::remove_credential(state, index),
+        UiAction::ToggleBookmarkAutoConnect => editor::toggle_auto_connect(state),
         UiAction::DeleteBookmark(id) => {
             let before = state.bookmarks.len();
             state.bookmarks.retain(|b| b.id != id);
@@ -64,8 +49,11 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.queue_command(BackendCommand::ReorderBookmarks { ordered_ids });
             true
         }
-        UiAction::ConnectBookmark(id) => connect_bookmark(state, id),
-        UiAction::ConnectQuick => connect_quick(state),
+        UiAction::ConnectBookmark(id) => connect::connect_bookmark(state, id),
+        UiAction::ConnectBookmarkCredential { id, index } => {
+            connect::connect_bookmark_credential(state, id, index)
+        }
+        UiAction::ConnectQuick => connect::connect_quick(state),
         UiAction::PingBookmark(id) => {
             let Some(endpoint) = state.bookmark_endpoint(&id) else {
                 return false;
@@ -154,98 +142,6 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         }
         _ => unreachable!("non-bookmark action routed to actions::bookmarks"),
     }
-}
-
-fn save_bookmark_editor(state: &mut AppState) -> bool {
-    let Some(editor) = state.bookmark_editor.clone() else {
-        return false;
-    };
-    let endpoint = match ServerEndpointKey::new(&editor.host, editor.port) {
-        Ok(endpoint) => endpoint,
-        Err(err) => {
-            set_editor_error(state, err.to_string());
-            return false;
-        }
-    };
-    if editor.username.trim().is_empty() {
-        set_editor_error(state, "username cannot be empty".to_owned());
-        return false;
-    }
-    let id = editor.editing.clone().unwrap_or_else(ServerId::new_v4);
-    let bookmark = ServerBookmark {
-        id: id.clone(),
-        label: editor.label.trim().to_owned(),
-        host: endpoint.host().to_owned(),
-        port: endpoint.port(),
-        username: editor.username.trim().to_owned(),
-        password: (!editor.password.is_empty()).then_some(editor.password.clone()),
-        access_tokens: Vec::new(),
-        identity_id: editor.identity_id.clone(),
-        auto_connect: editor.auto_connect,
-        last_channel: None,
-    };
-    if let Err(err) = bookmark.validate() {
-        set_editor_error(state, err.to_string());
-        return false;
-    }
-    if let Some(existing) = state.bookmarks.iter_mut().find(|b| b.id == id) {
-        *existing = bookmark.clone();
-        state.queue_command(BackendCommand::UpdateBookmark(bookmark));
-    } else {
-        state.bookmarks.push(bookmark.clone());
-        state.queue_command(BackendCommand::AddBookmark(bookmark));
-    }
-    state.bookmark_editor = None;
-    true
-}
-
-fn set_editor_error(state: &mut AppState, message: String) {
-    if let Some(editor) = &mut state.bookmark_editor {
-        editor.error = Some(message);
-    }
-}
-
-fn connect_bookmark(state: &mut AppState, id: ServerId) -> bool {
-    let Some(bookmark) = state.bookmarks.iter().find(|b| b.id == id).cloned() else {
-        return false;
-    };
-    let Ok(endpoint) = ServerEndpointKey::new(&bookmark.host, bookmark.port) else {
-        return false;
-    };
-    state.queue_command(BackendCommand::Connect {
-        bookmark_id: Some(id),
-        endpoint,
-        username: bookmark.username,
-        password: bookmark.password,
-        identity_id: bookmark.identity_id,
-    });
-    state.bookmarks_open = false;
-    true
-}
-
-fn connect_quick(state: &mut AppState) -> bool {
-    let form = state.quick_connect.clone();
-    let endpoint = match ServerEndpointKey::new(&form.host, form.port) {
-        Ok(endpoint) => endpoint,
-        Err(err) => {
-            state.quick_connect.error = Some(err.to_string());
-            return false;
-        }
-    };
-    if form.username.trim().is_empty() {
-        state.quick_connect.error = Some("username cannot be empty".to_owned());
-        return false;
-    }
-    state.quick_connect.error = None;
-    state.queue_effect(UiEffect::ShowWindow);
-    state.queue_command(BackendCommand::Connect {
-        bookmark_id: None,
-        endpoint,
-        username: form.username.trim().to_owned(),
-        password: (!form.password.is_empty()).then_some(form.password),
-        identity_id: form.identity_id,
-    });
-    true
 }
 
 fn tofu_decision(state: &mut AppState, accept: bool, remember: bool) -> bool {
