@@ -60,6 +60,20 @@ pub(super) fn icon_action(
         .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
 }
 
+pub(super) fn icon_hover_button(
+    key: &str,
+    icon_key: &str,
+    label: impl Into<String>,
+    glyph: &'static Icon,
+    icon_color: Color,
+    action: UiAction,
+) -> El {
+    let label = label.into();
+    icon_action(key, icon_key, glyph, icon_color, action)
+        .label(label.clone())
+        .help(label)
+}
+
 fn badge_shell(key: &str, color: Color, fill: Color) -> El {
     row()
         .key(key.to_owned())

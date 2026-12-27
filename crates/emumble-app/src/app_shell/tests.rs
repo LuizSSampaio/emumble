@@ -7,3 +7,4 @@ mod helpers;
 mod icons;
 mod popup;
 mod shortcuts;
+mod top_bar;
