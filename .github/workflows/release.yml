@@ -24,53 +24,107 @@ env:
   CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
 jobs:
+  metadata:
+    name: Compute release metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.vars.outputs.tag }}
+      version: ${{ steps.vars.outputs.version }}
+    steps:
+      - name: Resolve release tag and package version
+        id: vars
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${REQUESTED_TAG}"
+          if [[ -z "${tag}" && "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            tag="${GITHUB_REF_NAME}"
+          fi
+          version="${tag#v}"
+          if [[ -z "${version}" || "${version}" == */* ]]; then
+            version="0.0.0.dev${GITHUB_SHA::7}"
+          fi
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
   linux-release:
-    name: Linux x86_64 release binary
+    name: Linux x64 release packages
+    needs: metadata
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-        with:
-          extra_nix_config: |
-            access-tokens = github.com=${{ github.token }}
+      - name: Install Linux build and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config cmake nasm protobuf-compiler clang libclang-dev \
+            libopus-dev libasound2-dev libpipewire-0.3-dev libpulse-dev \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+            libswresample-dev libavdevice-dev libavfilter-dev libdbus-1-dev \
+            libx11-dev libxext-dev libxfixes-dev libxcomposite-dev \
+            libxdamage-dev libxrandr-dev libxi-dev libxcursor-dev libxcb1-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev \
+            libfreetype-dev libwayland-dev libssl-dev libvulkan-dev \
+            libgl-dev squashfs-tools zip
+          libclang="$(find /usr/lib -path '*/llvm-*/lib/libclang.so*' -print -quit || true)"
+          if [[ -n "${libclang}" ]]; then
+            echo "LIBCLANG_PATH=$(dirname "${libclang}")" >> "${GITHUB_ENV}"
+          fi
 
-      - name: Configure devenv binary cache
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
-        with:
-          name: devenv
-
-      - name: Install devenv
-        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
-
-      - name: Verify devenv environment
-        run: devenv test
+      - name: Install Rust toolchain
+        run: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal --default-toolchain stable
+            export PATH="${HOME}/.cargo/bin:${PATH}"
+            echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
+          fi
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add x86_64-unknown-linux-gnu
 
       - name: Build Linux release binary
-        shell: devenv shell -- bash -e {0}
-        run: cargo build --release -p emumble-app --bin emumble --locked --target x86_64-unknown-linux-gnu
+        run: |
+          cargo build --release -p emumble-app --bin emumble --locked \
+            --target x86_64-unknown-linux-gnu
 
       - name: Prepare Linux executable
         run: |
           set -euo pipefail
-          mkdir -p dist
+          mkdir -p dist/artifacts
           cp target/x86_64-unknown-linux-gnu/release/emumble dist/emumble
           strip dist/emumble || true
           chmod +x dist/emumble
-          ls -lh dist/emumble
+          cp dist/emumble dist/artifacts/emumble-linux-x64
+          ls -lh dist/emumble dist/artifacts/emumble-linux-x64
 
-      - name: Upload Linux executable
+      - name: Install packaging tools
+        run: bash packaging/linux/install-packaging-tools.sh
+
+      - name: Build AppImage, DEB, and RPM packages
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash packaging/linux/package-appimage.sh "${VERSION}"
+          bash packaging/linux/package-deb-rpm.sh "${VERSION}"
+
+      - name: Upload Linux artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: emumble-linux-x86_64
-          path: dist/emumble
+          name: emumble-linux-x64
+          path: dist/artifacts/*
           if-no-files-found: error
 
   windows-release:
-    name: Windows x86_64 GNU release binary
+    name: Windows x64 release packages
+    needs: metadata
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -95,6 +149,11 @@ jobs:
       - name: Install devenv
         run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
 
+      - name: Install NSIS and archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nsis zip
+
       - name: Verify devenv Windows cross-toolchain
         shell: devenv shell -- bash -e {0}
         run: |
@@ -110,39 +169,12 @@ jobs:
           key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-x86_64-pc-windows-gnu-v1
 
       - name: Download and configure FFmpeg Windows SDK
-        # Uses FFmpeg-Builds/FFmpeg-Builds (win64-lgpl-shared dynamic DLLs).
         shell: devenv shell -- bash -e {0}
         env:
           FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
           FFMPEG_CACHE_DIR: ${{ runner.temp }}/ffmpeg-win64
           FFMPEG_CACHE_HIT: ${{ steps.cache-ffmpeg.outputs.cache-hit }}
-        run: |
-          set -euo pipefail
-          if [[ "${FFMPEG_CACHE_HIT}" != "true" ]]; then
-            archive="$(mktemp --suffix=.zip)"
-            trap 'rm -f "${archive}"' EXIT
-            curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused -o "${archive}" "${FFMPEG_URL}"
-            rm -rf "${FFMPEG_CACHE_DIR}"
-            mkdir -p "${FFMPEG_CACHE_DIR}"
-            unzip -q "${archive}" -d "${FFMPEG_CACHE_DIR}"
-          fi
-          ffmpeg_dir="$(find "${FFMPEG_CACHE_DIR}" -mindepth 1 -maxdepth 2 -type d -exec test -d '{}/include/libavutil' -a -d '{}/lib' ';' -print -quit)"
-          if [[ -z "${ffmpeg_dir}" ]]; then
-            echo "error: could not locate FFmpeg include/libavutil and lib/ under ${FFMPEG_CACHE_DIR}" >&2
-            exit 1
-          fi
-          echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
-          echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
-          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -D__AMXFP8INTRIN_H -D__AMX_AVX512INTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_BF16TRANSPOSEINTRIN_H -D__AMX_COMPLEXTRANSPOSEINTRIN_H -D__AMX_FP16TRANSPOSEINTRIN_H -D__AMX_MOVRS_TRANSPOSEINTRIN_H -D__AMX_TF32INTRIN_H -D__AMX_TF32TRANSPOSEINTRIN_H -D__AMX_TRANSPOSEINTRIN_H"
-          while IFS= read -r inc_dir; do
-            inc_dir="${inc_dir% (framework directory)}"
-            [[ -d "${inc_dir}" ]] && clang_args="${clang_args} -idirafter${inc_dir}"
-          done < <(x86_64-w64-mingw32-gcc -E -Wp,-v -xc /dev/null 2>&1 | sed -n '/#include <...> search starts here:/,/End of search list./p' | sed '1d;$d' | sed 's/^ *//')
-          shim_dir="${RUNNER_TEMP}/mingw-shims"
-          mkdir -p "${shim_dir}"
-          : > "${shim_dir}/d3d12video.h"
-          clang_args="${clang_args} -idirafter${shim_dir}"
-          echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu=${clang_args}" >> "${GITHUB_ENV}"
+        run: bash packaging/windows/setup-ffmpeg-sdk.sh
 
       - name: Build Windows release binary
         shell: devenv shell -- bash -e {0}
@@ -150,25 +182,23 @@ jobs:
           unset PKG_CONFIG_PATH
           cargo build --release -p emumble-app --bin emumble --target x86_64-pc-windows-gnu --locked
 
-      - name: Prepare Windows executable
+      - name: Package Windows executable, portable archive, and installer
         shell: devenv shell -- bash -e {0}
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          cp target/x86_64-pc-windows-gnu/release/emumble.exe dist/emumble.exe
-          ls -lh dist/emumble.exe
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: bash packaging/windows/package.sh "${VERSION}"
 
-      - name: Upload Windows executable
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: emumble-windows-x86_64
-          path: dist/emumble.exe
+          name: emumble-windows-x64
+          path: dist/artifacts/*
           if-no-files-found: error
 
   publish:
     name: Publish GitHub release
-    needs: [linux-release, windows-release]
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+    needs: [metadata, linux-release, windows-release]
+    if: needs.metadata.outputs.tag != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -186,11 +216,9 @@ jobs:
       - name: Create or update GitHub release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
+          tag_name: ${{ needs.metadata.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: emumble ${{ inputs.tag || github.ref_name }}
-          files: |
-            dist/emumble
-            dist/emumble.exe
+          name: emumble ${{ needs.metadata.outputs.tag }}
+          files: dist/*
           generate_release_notes: true
-          prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
+          prerelease: ${{ contains(needs.metadata.outputs.tag, '-') }}
