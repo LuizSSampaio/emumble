@@ -161,26 +161,13 @@ impl BookmarksStore {
 
     /// Parses and validates a versioned TOML bookmarks document.
     pub fn from_toml_str(raw: &str, path: &Path) -> Result<LoadedVersioned<Self>> {
-        let loaded = parse_toml_versioned::<BookmarksFile, _>(raw, path, noop_toml_migration)?;
-        let store = Self::from_file(loaded.value)?;
-        Ok(LoadedVersioned {
-            value: store,
-            source_version: loaded.source_version,
-            migrated: loaded.migrated,
-            existed: loaded.existed,
-        })
+        parse_toml_versioned::<BookmarksFile, _>(raw, path, noop_toml_migration)?
+            .try_map(Self::from_file)
     }
 
     /// Loads and validates a versioned TOML bookmarks file read-only.
     pub fn load_from_path(path: &Path) -> Result<LoadedVersioned<Self>> {
-        let loaded = load_toml_versioned::<BookmarksFile, _>(path, noop_toml_migration)?;
-        let store = Self::from_file(loaded.value)?;
-        Ok(LoadedVersioned {
-            value: store,
-            source_version: loaded.source_version,
-            migrated: loaded.migrated,
-            existed: loaded.existed,
-        })
+        load_toml_versioned::<BookmarksFile, _>(path, noop_toml_migration)?.try_map(Self::from_file)
     }
 
     /// Validates and serializes the bookmarks store as pretty-printed TOML.

@@ -82,6 +82,11 @@ async fn run_worker(
     let mut next_rebind_at: Option<tokio::time::Instant> = None;
     let mut event_closed = false;
     let mut raw_closed = false;
+    let mark_rebind = |next_rebind_at: &mut Option<tokio::time::Instant>| {
+        next_rebind_at.get_or_insert_with(|| {
+            tokio::time::Instant::now() + Duration::from_millis(REBIND_BACKOFF_MS)
+        });
+    };
 
     while !stop_flag.load(Ordering::Acquire) {
         tokio::select! {
@@ -100,9 +105,7 @@ async fn run_worker(
                             next_rebind_at = None;
                         } else {
                             rebind_pending = true;
-                            next_rebind_at.get_or_insert_with(|| {
-                                tokio::time::Instant::now() + Duration::from_millis(REBIND_BACKOFF_MS)
-                            });
+                            mark_rebind(&mut next_rebind_at);
                         }
                     }
                 }
@@ -110,9 +113,7 @@ async fn run_worker(
                     event_closed = true;
                     ctx.session = None;
                     rebind_pending = true;
-                    next_rebind_at.get_or_insert_with(|| {
-                        tokio::time::Instant::now() + Duration::from_millis(REBIND_BACKOFF_MS)
-                    });
+                    mark_rebind(&mut next_rebind_at);
                 }
             },
             maybe_chunk = ctx.raw_rx.recv(), if !raw_closed => match maybe_chunk {
@@ -125,9 +126,7 @@ async fn run_worker(
                     raw_closed = true;
                     ctx.session = None;
                     rebind_pending = true;
-                    next_rebind_at.get_or_insert_with(|| {
-                        tokio::time::Instant::now() + Duration::from_millis(REBIND_BACKOFF_MS)
-                    });
+                    mark_rebind(&mut next_rebind_at);
                 }
             },
             _ = tokio::time::sleep_until(next_deadline) => {

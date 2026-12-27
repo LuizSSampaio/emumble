@@ -23,11 +23,14 @@ use webrtc::peer_connection::PeerConnection;
 use webrtc::rtp_transceiver::RtpSender;
 
 use super::config::ice_state_to_string;
-use super::peer_common::{PeerCallbacks, send_ice_candidate, wait_ready_or_cancel};
+use super::peer_common::{
+    PeerCallbacks, is_terminal_ice_state, is_terminal_peer_state, send_local_ice_candidate,
+    wait_ready_or_cancel,
+};
 use super::publisher::PublisherObserver;
 use crate::live::VdoKeyframeRequestSink;
 use crate::protocol::sanitize::PasswordMode;
-use crate::protocol::wire::{PeerRoute, WireIceCandidate};
+use crate::protocol::wire::WireIceCandidate;
 use crate::signaling::SignalingClient;
 use crate::traits::VdoError;
 
@@ -43,25 +46,18 @@ pub(crate) struct PubPeerCallbacks {
 
 impl PeerCallbacks for PubPeerCallbacks {
     fn on_ice_candidate(&self, candidate: WireIceCandidate) {
-        let _ = send_ice_candidate(
+        send_local_ice_candidate(
             &self.signaling,
-            PeerRoute {
-                peer_uuid: self.peer_uuid.clone(),
-                stream_id: Some(self.hashed_stream_id.clone()),
-                session: None,
-            },
-            &candidate,
+            &self.peer_uuid,
+            &self.hashed_stream_id,
             &self.password_mode,
-            "local",
+            &candidate,
         );
     }
 
     fn on_ice_state(&self, state: RTCIceConnectionState) {
         let _ = self.ice_tx.send(state);
-        if matches!(
-            state,
-            RTCIceConnectionState::Failed | RTCIceConnectionState::Closed
-        ) {
+        if is_terminal_ice_state(state) {
             (self.observer.on_peer_closed)(
                 &self.raw_stream_id,
                 &self.peer_uuid,
@@ -71,10 +67,7 @@ impl PeerCallbacks for PubPeerCallbacks {
     }
 
     fn on_connection_state(&self, state: RTCPeerConnectionState) {
-        if matches!(
-            state,
-            RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
-        ) {
+        if is_terminal_peer_state(state) {
             (self.observer.on_peer_closed)(
                 &self.raw_stream_id,
                 &self.peer_uuid,

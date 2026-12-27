@@ -5,8 +5,9 @@ use std::collections::BTreeSet;
 use emumble_core::events::VdoChannelSwitchPolicy;
 
 use super::ChannelStreamLifecycle;
+use super::push_channel_updates;
 use crate::discovery::markup::{format_announcement, format_stop_announcement};
-use crate::discovery::{AnnouncementInput, LifecycleAction, LocalShareConfig};
+use crate::discovery::{LifecycleAction, LocalShareConfig};
 use crate::traits::VdoRoomId;
 
 impl ChannelStreamLifecycle {
@@ -42,11 +43,7 @@ impl ChannelStreamLifecycle {
             self.apply_switch_policy(share, new_ch, &mut actions, &mut changed_channels);
         }
 
-        if !changed_channels.is_empty() {
-            actions.push(LifecycleAction::EmitDiscoveredChannels(
-                changed_channels.into_iter().collect(),
-            ));
-        }
+        push_channel_updates(&mut actions, changed_channels);
         actions
     }
 
@@ -65,16 +62,9 @@ impl ChannelStreamLifecycle {
             return;
         }
         share.channel_id = new_ch;
-        let input = AnnouncementInput {
-            stream_id: &share.stream_id,
-            room_id: share.room_id.as_ref().map(VdoRoomId::as_str),
-            label: &share.label,
-            quality_summary: &share.quality_summary,
-            has_audio: share.has_audio,
-            password_mode: &share.password_mode,
-            include_password_in_invite: share.include_password_in_invite,
-        };
-        if let Ok(start_body) = format_announcement(&input, &self.server_config) {
+        if let Ok(start_body) =
+            format_announcement(&share.announcement_input(), &self.server_config)
+        {
             if let Some(entry) = self.streams.get_mut(&share.stream_id) {
                 entry.channel_id = new_ch;
             }
@@ -103,11 +93,7 @@ impl ChannelStreamLifecycle {
                 }
             }
         }
-        if !changed_channels.is_empty() {
-            actions.push(LifecycleAction::EmitDiscoveredChannels(
-                changed_channels.into_iter().collect(),
-            ));
-        }
+        push_channel_updates(&mut actions, changed_channels);
         actions
     }
 }

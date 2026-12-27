@@ -1,7 +1,7 @@
 //! Video stage layout, stream controls, and screen share picker UI actions.
 
+use emumble_core::BackendCommand;
 use emumble_core::events::{VdoChannelSwitchPolicy, VdoPublishStartDto};
-use emumble_core::{BackendCommand, CaptureSourceDto};
 
 use super::super::models::UiEffect;
 use super::{AppState, UiAction};
@@ -89,7 +89,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.queue_command(BackendCommand::RefreshCaptureSources);
             true
         }
-        UiAction::CaptureSourcesLoaded(sources) => apply_sources(state, sources),
+        UiAction::CaptureSourcesLoaded(sources) => state.apply_capture_sources(sources),
         UiAction::SelectShareSource(source_id) => {
             if state.share_picker.selected_source.as_deref() == Some(source_id.as_str()) {
                 return false;
@@ -145,23 +145,6 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         }
         _ => unreachable!("non-stage action routed to actions::stage"),
     }
-}
-
-fn apply_sources(state: &mut AppState, sources: Vec<CaptureSourceDto>) -> bool {
-    let changed = state.capture_sources != sources || state.share_picker.sources != sources;
-    state.capture_sources = sources.clone();
-    state.share_picker.sources = sources;
-    state.share_picker.loading = false;
-    if let Some(selected) = state.share_picker.selected_source.as_deref()
-        && !state
-            .share_picker
-            .sources
-            .iter()
-            .any(|source| source.id == selected)
-    {
-        state.share_picker.selected_source = None;
-    }
-    changed
 }
 
 fn start_sharing(state: &mut AppState) -> bool {

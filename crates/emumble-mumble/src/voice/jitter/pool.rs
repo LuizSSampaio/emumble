@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::time::Instant;
 
 use mumble_client_protocol::voice::VoicePacket;
@@ -50,12 +51,15 @@ impl JitterBufferPool {
     /// Pushes an inbound [`VoicePacket`] into its speaker's jitter buffer.
     pub fn push(&mut self, packet: VoicePacket, now: Instant) -> Result<(), VoiceError> {
         let session = packet.session;
-        if !self.speakers.contains_key(&session) {
-            let buf = SpeakerJitterBuffer::new(session, self.channels, self.config.clone())?;
-            self.speakers.insert(session, buf);
-        }
-        if let Some(buf) = self.speakers.get_mut(&session) {
-            buf.push(packet, now);
+        let channels = self.channels;
+        let config = self.config.clone();
+        match self.speakers.entry(session) {
+            Entry::Occupied(mut slot) => slot.get_mut().push(packet, now),
+            Entry::Vacant(slot) => {
+                let mut buf = SpeakerJitterBuffer::new(session, channels, config)?;
+                buf.push(packet, now);
+                slot.insert(buf);
+            }
         }
         Ok(())
     }

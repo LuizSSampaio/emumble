@@ -108,6 +108,27 @@ pub fn send_ice_candidate(
     })
 }
 
+/// Sends a local ICE candidate for the peer's hashed stream route, ignoring transport failures.
+pub fn send_local_ice_candidate(
+    signaling: &SignalingClient,
+    peer_uuid: &str,
+    hashed_stream_id: &str,
+    mode: &PasswordMode,
+    candidate: &WireIceCandidate,
+) {
+    let _ = send_ice_candidate(
+        signaling,
+        PeerRoute {
+            peer_uuid: peer_uuid.to_owned(),
+            stream_id: Some(hashed_stream_id.to_owned()),
+            session: None,
+        },
+        candidate,
+        mode,
+        "local",
+    );
+}
+
 /// Drives a `"sendChannel"` data channel: sends VDO.ninja `"info"` on open and reports `"bye"`.
 pub fn spawn_data_channel_loop(
     dc: Arc<dyn DataChannel>,

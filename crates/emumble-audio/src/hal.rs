@@ -8,7 +8,7 @@ use emumble_core::error::EmumbleError;
 
 use crate::platform::{AudioPlatformInfo, current_platform_audio_info};
 use crate::ring::{AudioSpscConsumer, AudioSpscProducer};
-use crate::traits::{AudioDeviceInfo, AudioDirection, AudioError, AudioStreamConfig};
+use crate::traits::{AudioDeviceInfo, AudioDirection, AudioStreamConfig};
 
 /// Opaque handle representing a live, started OS or mock audio stream.
 ///
@@ -20,7 +20,7 @@ pub struct OpenedAudioStream {
     pub negotiated_config: AudioStreamConfig,
     pub device_id: String,
     pub device_name: String,
-    handle: Box<dyn ActiveAudioStream>,
+    _handle: Box<dyn ActiveAudioStream>,
 }
 
 impl OpenedAudioStream {
@@ -35,13 +35,12 @@ impl OpenedAudioStream {
             negotiated_config,
             device_id,
             device_name,
-            handle,
+            _handle: handle,
         }
     }
 
-    /// Consumes the internal stream handle reference check (used to keep clippy clean).
+    /// Returns the human-readable device name associated with this stream.
     pub fn device_label(&self) -> &str {
-        let _ = &self.handle;
         &self.device_name
     }
 }
@@ -109,12 +108,9 @@ pub fn default_platform_hal() -> Result<Arc<dyn AudioHal>, EmumbleError> {
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     {
-        Err(AudioError::BackendUnavailable("unsupported audio HAL platform".to_owned()).into())
+        Err(crate::traits::AudioError::BackendUnavailable(
+            "unsupported audio HAL platform".to_owned(),
+        )
+        .into())
     }
-}
-
-/// Shared helper to ensure `AudioError` import stays used across all targets.
-#[allow(dead_code)]
-pub(crate) fn hal_unavailable_err(msg: impl Into<String>) -> EmumbleError {
-    AudioError::BackendUnavailable(msg.into()).into()
 }

@@ -89,6 +89,14 @@ impl VdoChannelLifecycle {
         self.share_generation.load(Ordering::Acquire) == gen_id
     }
 
+    async fn abort_outbound(&self, stream_id: Option<&str>) {
+        self.vdo_media.stop_outbound();
+        self.vdo_audio.stop_outbound(&self.live_media);
+        if let Some(stream_id) = stream_id {
+            let _ = self.live_vdo.stop_publish(stream_id.to_owned()).await;
+        }
+    }
+
     pub(super) async fn ensure_joined_room(&self, room_id: &VdoRoomId) -> Result<(), EmumbleError> {
         let _guard = self.room_lock.lock().await;
         let same_room = self
@@ -176,13 +184,11 @@ impl VdoChannelLifecycle {
         };
 
         if let Err(err) = self.ensure_joined_room(&room_id).await {
-            self.vdo_media.stop_outbound();
-            self.vdo_audio.stop_outbound(&self.live_media);
+            self.abort_outbound(None).await;
             return Err(err);
         }
         if !self.is_share_gen_current(gen_id) {
-            self.vdo_media.stop_outbound();
-            self.vdo_audio.stop_outbound(&self.live_media);
+            self.abort_outbound(None).await;
             return Ok(());
         }
 
@@ -200,14 +206,11 @@ impl VdoChannelLifecycle {
             .start_publish_with_options(publish_req, password_mode.clone())
             .await
         {
-            self.vdo_media.stop_outbound();
-            self.vdo_audio.stop_outbound(&self.live_media);
+            self.abort_outbound(None).await;
             return Err(err);
         }
         if !self.is_share_gen_current(gen_id) {
-            self.vdo_media.stop_outbound();
-            self.vdo_audio.stop_outbound(&self.live_media);
-            let _ = self.live_vdo.stop_publish(stream_id).await;
+            self.abort_outbound(Some(&stream_id)).await;
             return Ok(());
         }
 
@@ -230,9 +233,7 @@ impl VdoChannelLifecycle {
         let actions = match start_res {
             Ok(actions) => actions,
             Err(err) => {
-                self.vdo_media.stop_outbound();
-                self.vdo_audio.stop_outbound(&self.live_media);
-                let _ = self.live_vdo.stop_publish(stream_id).await;
+                self.abort_outbound(Some(&stream_id)).await;
                 return Err(err);
             }
         };

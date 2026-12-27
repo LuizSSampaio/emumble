@@ -10,8 +10,7 @@ const MAX_LOCAL_GAIN_MILLIS: u16 = 2_000;
 pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
     match action {
         UiAction::ToggleChannelExpanded(channel_id) => {
-            let expanded = state.channel_tree.toggle_expanded(channel_id);
-            let _ = expanded;
+            state.channel_tree.toggle_expanded(channel_id);
             true
         }
         UiAction::SetChannelExpanded {

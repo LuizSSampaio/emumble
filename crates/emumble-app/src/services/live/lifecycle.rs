@@ -6,7 +6,7 @@ use emumble_core::config::{AudioSettings, TransmissionMode};
 use emumble_core::{AppEvent, AudioEngineHealthDto, ConnectionPhase};
 use emumble_mumble::MumbleClient;
 
-use super::super::audio_init::{start_streams_for_settings, stop_streams};
+use super::super::audio_init::{normalize_audio_health, start_streams_for_settings, stop_streams};
 use super::LiveServices;
 
 impl LiveServices {
@@ -57,14 +57,7 @@ impl LiveServices {
             .stream_open_error
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        if health.capture_active && health.playback_active {
-            *open_err = None;
-        } else if let Some(err_msg) = open_err.as_ref() {
-            health.degraded = true;
-            if health.last_error.is_none() {
-                health.last_error = Some(err_msg.clone());
-            }
-        }
+        normalize_audio_health(health, &mut open_err);
     }
 
     /// Applies the initial configured PTT shortcut if transmission mode is `PushToTalk`.

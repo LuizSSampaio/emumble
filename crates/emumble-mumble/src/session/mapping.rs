@@ -17,14 +17,22 @@ use sha1::{Digest, Sha1};
 use super::SessionError;
 use crate::html::sanitize_and_parse;
 
-pub(crate) fn map_channel(ch: &Channel, allow_html: bool) -> MumbleChannel {
-    let (description_html, description_spans) = match ch.description.as_deref() {
+fn sanitize_optional(
+    raw: Option<&str>,
+    allow_html: bool,
+) -> (Option<String>, Vec<emumble_core::events::RichTextBlock>) {
+    match raw {
         Some(raw) => {
             let (html, spans) = sanitize_and_parse(raw, allow_html);
             (Some(html), spans)
         }
         None => (None, Vec::new()),
-    };
+    }
+}
+
+pub(crate) fn map_channel(ch: &Channel, allow_html: bool) -> MumbleChannel {
+    let (description_html, description_spans) =
+        sanitize_optional(ch.description.as_deref(), allow_html);
 
     MumbleChannel {
         id: ch.id,
@@ -42,13 +50,7 @@ pub(crate) fn map_channel(ch: &Channel, allow_html: bool) -> MumbleChannel {
 }
 
 pub(crate) fn map_user(user: &User, allow_html: bool) -> MumbleUser {
-    let (comment_html, comment_spans) = match user.comment.as_deref() {
-        Some(raw) => {
-            let (html, spans) = sanitize_and_parse(raw, allow_html);
-            (Some(html), spans)
-        }
-        None => (None, Vec::new()),
-    };
+    let (comment_html, comment_spans) = sanitize_optional(user.comment.as_deref(), allow_html);
 
     MumbleUser {
         session: user.session,
@@ -197,13 +199,7 @@ pub(crate) fn map_server_config(
     suggest_push_to_talk: Option<bool>,
 ) -> MumbleServerConfig {
     let allow_html = info.allow_html.unwrap_or(false);
-    let (welcome_text_html, welcome_spans) = match welcome_raw {
-        Some(raw) => {
-            let (html, spans) = sanitize_and_parse(raw, allow_html);
-            (Some(html), spans)
-        }
-        None => (None, Vec::new()),
-    };
+    let (welcome_text_html, welcome_spans) = sanitize_optional(welcome_raw, allow_html);
 
     MumbleServerConfig {
         max_bandwidth: info.max_bandwidth,

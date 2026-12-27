@@ -43,7 +43,7 @@ impl DefaultBackendHandler {
     }
 }
 
-fn is_valid_even_hex(raw: &str) -> bool {
+pub(super) fn is_valid_even_hex(raw: &str) -> bool {
     !raw.is_empty() && raw.len().is_multiple_of(2) && raw.bytes().all(|b| b.is_ascii_hexdigit())
 }
 

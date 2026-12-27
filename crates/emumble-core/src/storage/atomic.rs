@@ -53,9 +53,9 @@ pub(super) fn normalize_parent_dir(path: &Path) -> &Path {
     }
 }
 
-fn ensure_parent_dir(parent: &Path, sensitivity: FileSensitivity) -> Result<()> {
+fn ensure_parent_dir(parent: &Path, _sensitivity: FileSensitivity) -> Result<()> {
     #[cfg(unix)]
-    if sensitivity == FileSensitivity::Secret {
+    if _sensitivity == FileSensitivity::Secret {
         use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 
         let existed = std::fs::symlink_metadata(parent).is_ok();
@@ -71,6 +71,5 @@ fn ensure_parent_dir(parent: &Path, sensitivity: FileSensitivity) -> Result<()> 
         return Ok(());
     }
 
-    let _ = sensitivity;
     std::fs::create_dir_all(parent).map_err(|err| EmumbleError::storage_io(parent, err))
 }

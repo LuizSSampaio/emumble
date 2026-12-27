@@ -3,7 +3,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::CURRENT_SCHEMA_VERSION;
+use crate::config::{CURRENT_SCHEMA_VERSION, ensure_supported_schema_version};
 use crate::error::{EmumbleError, Result};
 use crate::ids::{IdentityId, ServerEndpointKey, ServerId};
 
@@ -138,12 +138,7 @@ impl Default for BookmarksFile {
 impl BookmarksFile {
     /// Validates the file schema version, each bookmark, and unique bookmark IDs.
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version > CURRENT_SCHEMA_VERSION {
-            return Err(EmumbleError::UnsupportedSchemaVersion {
-                found: self.schema_version,
-                max_supported: CURRENT_SCHEMA_VERSION,
-            });
-        }
+        ensure_supported_schema_version(self.schema_version)?;
 
         let mut seen_ids = BTreeSet::new();
         for bookmark in &self.bookmarks {

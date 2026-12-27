@@ -60,6 +60,36 @@ impl AudioTelemetryBridge {
         let _ = self.event_tx.send(event);
         self.waker.wake();
     }
+
+    fn emit_if_changed<T: Clone + PartialEq>(
+        &self,
+        last: &Mutex<Option<T>>,
+        next: T,
+        event: impl FnOnce(T) -> AppEvent,
+    ) {
+        let mut guard = last.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.as_ref() == Some(&next) {
+            return;
+        }
+        *guard = Some(next.clone());
+        drop(guard);
+        self.emit(event(next));
+    }
+}
+
+/// Applies sticky stream-open errors to `health` unless both streams are active.
+pub(super) fn normalize_audio_health(
+    health: &mut AudioEngineHealthDto,
+    open_error: &mut Option<String>,
+) {
+    if health.capture_active && health.playback_active {
+        *open_error = None;
+    } else if let Some(err_msg) = open_error.as_ref() {
+        health.degraded = true;
+        if health.last_error.is_none() {
+            health.last_error = Some(err_msg.clone());
+        }
+    }
 }
 
 impl AudioTelemetryListener for AudioTelemetryBridge {
@@ -84,22 +114,15 @@ impl AudioTelemetryListener for AudioTelemetryBridge {
             ptt_active,
             limiter_engaged,
         );
-        let mut last = self.last_meter.lock().unwrap_or_else(|e| e.into_inner());
-        if last.as_ref() != Some(&dto) {
-            *last = Some(dto);
-            drop(last);
-            self.emit(AppEvent::AudioMeterUpdated(dto));
-        }
+        self.emit_if_changed(&self.last_meter, dto, AppEvent::AudioMeterUpdated);
     }
 
     fn on_mixer(&self, mixer: AudioMixerSnapshot) {
-        let dto = mixer_to_dto(mixer);
-        let mut last = self.last_mixer.lock().unwrap_or_else(|e| e.into_inner());
-        if last.as_ref() != Some(&dto) {
-            *last = Some(dto.clone());
-            drop(last);
-            self.emit(AppEvent::AudioMixerUpdated(dto));
-        }
+        self.emit_if_changed(
+            &self.last_mixer,
+            mixer_to_dto(mixer),
+            AppEvent::AudioMixerUpdated,
+        );
     }
 
     fn on_health(&self, status: AudioEngineHealth) {
@@ -109,21 +132,9 @@ impl AudioTelemetryListener for AudioTelemetryBridge {
                 .stream_open_error
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            if dto.capture_active && dto.playback_active {
-                *open_err = None;
-            } else if let Some(err_msg) = open_err.as_ref() {
-                dto.degraded = true;
-                if dto.last_error.is_none() {
-                    dto.last_error = Some(err_msg.clone());
-                }
-            }
+            normalize_audio_health(&mut dto, &mut open_err);
         }
-        let mut last = self.last_health.lock().unwrap_or_else(|e| e.into_inner());
-        if last.as_ref() != Some(&dto) {
-            *last = Some(dto.clone());
-            drop(last);
-            self.emit(AppEvent::AudioHealthUpdated(dto));
-        }
+        self.emit_if_changed(&self.last_health, dto, AppEvent::AudioHealthUpdated);
     }
 }
 
@@ -235,25 +246,24 @@ pub fn start_streams_for_settings(
 
     let mut errors = Vec::new();
     if let Err(err) = engine.start_capture(cap_cfg) {
-        let msg = format!("input: {err}");
-        errors.push(msg.clone());
-        *stream_open_error.lock().unwrap_or_else(|e| e.into_inner()) = Some(msg);
+        errors.push(format!("input: {err}"));
     }
     if let Err(err) = engine.start_playback(pb_cfg) {
         errors.push(format!("output: {err}"));
     }
 
+    let joined = (!errors.is_empty()).then(|| errors.join("; "));
+    *stream_open_error.lock().unwrap_or_else(|e| e.into_inner()) = joined.clone();
     let mut health = health_to_dto(engine.health_snapshot());
-    if errors.is_empty() {
-        *stream_open_error.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        (health, None)
-    } else {
-        let joined = errors.join("; ");
-        *stream_open_error.lock().unwrap_or_else(|e| e.into_inner()) = Some(joined.clone());
-        health.degraded = true;
-        health.last_error = Some(joined.clone());
-        let warning = format!("Audio hardware unavailable ({joined}); voice will stay degraded.");
-        (health, Some(warning))
+    match joined {
+        None => (health, None),
+        Some(joined) => {
+            health.degraded = true;
+            health.last_error = Some(joined.clone());
+            let warning =
+                format!("Audio hardware unavailable ({joined}); voice will stay degraded.");
+            (health, Some(warning))
+        }
     }
 }
 

@@ -13,6 +13,7 @@ pub mod platform;
 pub mod ports;
 pub mod resample;
 pub mod ring;
+mod sanitize;
 mod stub;
 #[cfg(test)]
 mod tests;
