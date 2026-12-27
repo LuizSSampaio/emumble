@@ -11,14 +11,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
     match action {
         UiAction::SwitchChatTab(tab) => state.chat.switch_tab(tab),
         UiAction::SendChat => send_chat(state),
-        UiAction::SetComposer(text) => {
-            if state.chat.composer == text {
-                false
-            } else {
-                state.chat.composer = text;
-                true
-            }
-        }
+        UiAction::SetComposer(text) => state.chat.set_composer(text),
         UiAction::RecallOlder => state.chat.recall_previous().is_some(),
         UiAction::RecallNewer => state.chat.recall_next().is_some(),
         UiAction::WatchStream {
@@ -117,7 +110,7 @@ fn send_chat(state: &mut AppState) -> bool {
     }
     state.chat.history.push(text);
     state.chat.history_index = None;
-    state.chat.composer.clear();
+    state.chat.set_composer("");
     true
 }
 

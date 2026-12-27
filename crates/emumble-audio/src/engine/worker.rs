@@ -1,6 +1,7 @@
 //! Real-time 10 ms DSP/mixing worker thread (`"emumble-audio-dsp"`).
 
 mod dsp_loop;
+mod speaker_buffers;
 mod telemetry;
 
 use std::sync::Arc;

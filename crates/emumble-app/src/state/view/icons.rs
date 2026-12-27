@@ -48,9 +48,14 @@ stroke_icon!(
     r#"<path d="M8 1.75l4.75 1.75v4.25c0 3.1-2.15 5.15-4.75 6.5-2.6-1.35-4.75-3.4-4.75-6.5V3.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.75 8l1.75 1.75L10.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
 );
 stroke_icon!(
-    SETTINGS,
-    "shell-settings",
-    r#"<circle cx="8" cy="8" r="2.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.75M8 12.75v1.75M1.5 8h1.75M12.75 8h1.75M3.4 3.4l1.25 1.25M11.35 11.35l1.25 1.25M12.6 3.4l-1.25 1.25M4.65 11.35L3.4 12.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>"#
+    COG,
+    "shell-cog",
+    r#"<path d="M6.65 3.29L6.87 1.6h2.26l.22 1.69 1.03.42 1.35-1.03 1.59 1.59-1.03 1.35.42 1.03 1.69.22v2.26l-1.69.22-.42 1.03 1.03 1.35-1.59 1.59-1.35-1.03-1.03.42-.22 1.69H6.87l-.22-1.69-1.03-.42-1.35 1.03-1.59-1.59 1.03-1.35-.42-1.03-1.69-.22V6.87l1.69-.22.42-1.03-1.03-1.35 1.59-1.59 1.35 1.03 1.03-.42z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.4"/>"#
+);
+stroke_icon!(
+    DISCONNECT,
+    "shell-disconnect",
+    r#"<path d="M8 1.75v5.5M4.75 4.1a5.25 5.25 0 1 0 6.5 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>"#
 );
 stroke_icon!(
     PLUS,

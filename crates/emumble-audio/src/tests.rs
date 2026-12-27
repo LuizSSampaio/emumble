@@ -2,6 +2,7 @@
 
 mod dsp_mixer;
 mod engine_recovery;
+mod playback_20ms;
 mod stub;
 
 use std::sync::Arc;
