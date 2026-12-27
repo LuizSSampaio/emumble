@@ -50,7 +50,7 @@ struct PackageFixture {
     bin: PathBuf,
     ffmpeg: PathBuf,
     compiler_lib: PathBuf,
-    pthreads_lib: PathBuf,
+    pthreads_bin: PathBuf,
 }
 
 impl PackageFixture {
@@ -78,8 +78,8 @@ impl PackageFixture {
         write_file(&compiler_lib.join("libgcc_s_seh-1.dll"), "fake-libgcc");
         write_file(&compiler_lib.join("libstdc++-6.dll"), "fake-libstdcxx");
 
-        let pthreads_lib = root.join("pthreads-lib");
-        write_file(&pthreads_lib.join("libwinpthread-1.dll"), "fake-winpthread");
+        let pthreads_bin = root.join("pthreads-bin");
+        write_file(&pthreads_bin.join("libwinpthread-1.dll"), "fake-winpthread");
 
         let bin = root.join("bin");
         write_executable(
@@ -127,7 +127,7 @@ printf 'fake-installer' > "${out}"
             bin,
             ffmpeg,
             compiler_lib,
-            pthreads_lib,
+            pthreads_bin,
         }
     }
 
@@ -166,7 +166,7 @@ impl Drop for PackageFixture {
 fn windows_packaging_bundles_winpthread_from_mingw_pthreads_dir() {
     let fixture = PackageFixture::new("win-pack-bundles");
     let version = "1.2.3-test";
-    let output = fixture.run_package(version, Some(&fixture.pthreads_lib));
+    let output = fixture.run_package(version, Some(&fixture.pthreads_bin));
     assert!(
         output.status.success(),
         "package.sh failed:\nstdout: {}\nstderr: {}",
@@ -223,7 +223,8 @@ fn windows_packaging_fails_when_required_mingw_runtime_dll_is_missing() {
 fn devenv_exposes_mingw_pthreads_dir_for_windows_packaging() {
     let devenv = fs::read_to_string(workspace_root().join("devenv.nix")).expect("read devenv.nix");
     assert!(
-        devenv.contains("MINGW_WINPTHREAD_DLL_DIR") && devenv.contains("windows.pthreads"),
-        "devenv.nix must export MINGW_WINPTHREAD_DLL_DIR from windows.pthreads"
+        devenv.contains("MINGW_WINPTHREAD_DLL_DIR = \"${mingwPkgs.windows.pthreads}/bin\""),
+        "devenv.nix must export MINGW_WINPTHREAD_DLL_DIR from windows.pthreads/bin \
+         (libtool installs the Winpthreads DLL there)"
     );
 }
