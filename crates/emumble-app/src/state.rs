@@ -31,11 +31,11 @@ pub use frames::VideoFramePresenter;
 pub use models::{
     BookmarkCredentialDraft, BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState,
     ChatTab, ContextMenuState, ContextTarget, DEFAULT_PANEL_SIZE, IdentityManagerState,
-    KickBanDialog, LocalUserControl, MAX_PANEL_SIZE, MIN_PANEL_SIZE, ModerationState,
-    PANEL_RESIZE_HANDLE_SUFFIX, PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState,
-    QuickConnectForm, SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState,
-    StageLayout, StreamControl, UiEffect, VideoStageState, panel_resize_handle_key,
-    sanitize_panel_size,
+    KickBanDialog, LocalUserControl, MAX_NOTIFICATION_TOASTS, MAX_PANEL_SIZE, MIN_PANEL_SIZE,
+    ModerationState, NotificationCenterState, NotificationToast, PANEL_RESIZE_HANDLE_SUFFIX,
+    PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, QuickConnectForm,
+    SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState, StageLayout, StreamControl,
+    UiEffect, VideoStageState, panel_resize_handle_key, sanitize_panel_size,
 };
 pub use render::{render, render_with_frames, view};
 
@@ -73,6 +73,7 @@ pub struct AppState {
     pub connection_phase: ConnectionPhase,
     pub pending_tofu: Option<PendingTofuChallenge>,
     pub notifications: Vec<(NoticeLevel, String)>,
+    pub notification_center: NotificationCenterState,
     pub backend_ready: bool,
     pub pending_tofu_san: Vec<String>,
     pub ping_results: BTreeMap<ServerEndpointKey, ServerPingSummary>,
@@ -148,6 +149,7 @@ impl fmt::Debug for AppState {
             .field("connection_phase", &self.connection_phase)
             .field("pending_tofu", &self.pending_tofu)
             .field("notifications", &self.notifications)
+            .field("notification_center", &self.notification_center)
             .field("backend_ready", &self.backend_ready)
             .field("pending_tofu_san", &self.pending_tofu_san)
             .field("ping_results", &self.ping_results)
@@ -230,12 +232,21 @@ impl AppState {
     }
 
     /// Appends a notification while enforcing [`MAX_NOTIFICATIONS`] with FIFO eviction.
+    ///
+    /// Honors `settings.ui.notifications_enabled` for collecting the entry and
+    /// `settings.ui.toast_notifications` for mirroring it into a toast popup.
     pub fn push_notification(&mut self, level: NoticeLevel, message: String) {
+        if !self.settings.ui.notifications_enabled {
+            return;
+        }
         let excess = (self.notifications.len() + 1).saturating_sub(MAX_NOTIFICATIONS);
         if excess > 0 {
             self.notifications.drain(0..excess);
         }
-        self.notifications.push((level, message));
+        self.notifications.push((level, message.clone()));
+        if self.settings.ui.toast_notifications {
+            self.notification_center.push_toast(level, message);
+        }
     }
 
     /// Applies a single [`AppEvent`] and returns `true` when the UI should redraw.

@@ -4,6 +4,7 @@ mod bridge_lifecycle_tests;
 mod bridge_waker_tests;
 mod helpers;
 mod logging_tests;
+mod notification_tests;
 mod redaction_tests;
 mod state_actions_edge_tests;
 mod state_settings_tests;

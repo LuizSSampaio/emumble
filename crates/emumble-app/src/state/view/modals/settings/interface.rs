@@ -49,6 +49,9 @@ pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     ) {
         out.push(advanced);
     }
+    if let Some(notifications) = super::notifications::render_section(s, filter) {
+        out.push(notifications);
+    }
     out
 }
 
