@@ -2,6 +2,7 @@
 
 mod appearance;
 mod bookmarks;
+mod chat;
 mod helpers;
 mod icons;
 mod popup;
