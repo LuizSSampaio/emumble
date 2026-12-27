@@ -47,6 +47,13 @@ class Tier1SelfChecksTestSuite(FixtureTestCase):
             (r / "Cargo.lock").write_text(lk, encoding="utf-8")
             self._assert_check_fails(r, "T1-F1-04")
 
+        # T1-F1-04: rune native-file-dialog feature disabled
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self._copy_repo_without_target(Path(tmp) / "repo")
+            ct = (r / "Cargo.toml").read_text(encoding="utf-8").replace(', features = ["native-file-dialog"]', "")
+            (r / "Cargo.toml").write_text(ct, encoding="utf-8")
+            self._assert_check_fails(r, "T1-F1-04")
+
         # T1-F1-05: unformatted file
         with tempfile.TemporaryDirectory() as tmp:
             r = self._copy_repo_without_target(Path(tmp) / "repo")
