@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use emumble_core::events::VoiceTransportKind;
 use emumble_mumble::voice::jitter::SpeakerPcmFrame;
-use emumble_mumble::voice::opus_codec::{OpusVoiceEncoder, SAMPLES_PER_20MS};
+use emumble_mumble::voice::opus_codec::{OpusVoiceEncoder, SAMPLES_PER_10MS};
 use mumble_client_protocol::version::MumbleVersion;
 use mumble_client_protocol::voice::VoiceEvent;
 
@@ -82,7 +82,7 @@ async fn ocb2_roundtrip_xexstar_tamper_replay_for_proto_and_legacy() {
         let tr = pipeline.pull_playback_pcm(&mut pcm_out, Instant::now());
         assert_eq!(tr, vec![(9, true)]);
         assert_eq!(pcm_out.len(), 1);
-        assert_eq!(pcm_out[0].pcm.len(), SAMPLES_PER_20MS);
+        assert_eq!(pcm_out[0].pcm.len(), SAMPLES_PER_10MS);
 
         server
             .actions_tx

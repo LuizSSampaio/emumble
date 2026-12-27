@@ -8,7 +8,7 @@ use crate::voice::jitter::{
     SpeakerJitterBuffer, SpeakerPcmFrame,
 };
 use crate::voice::opus_codec::{
-    OPUS_SAMPLE_RATE_HZ, OpusVoiceChannels, OpusVoiceEncoder, SAMPLES_PER_10MS, SAMPLES_PER_20MS,
+    OPUS_SAMPLE_RATE_HZ, OpusVoiceChannels, OpusVoiceEncoder, SAMPLES_PER_10MS,
 };
 
 fn encode_tone(enc: &mut OpusVoiceEncoder, freq: f32) -> Bytes {
@@ -56,16 +56,16 @@ fn sequence_wraparound_and_strides_10ms_and_20ms() {
     jb.push(pkt(7, seqs[1], encode_tone(&mut enc20, 440.0), false), t0);
 
     let mut frames = 0;
-    for step in 0..4 {
+    for step in 0..8 {
         let out = jb
-            .pull(t0 + Duration::from_millis(step * 20))
-            .expect("frame");
+            .pull(t0 + Duration::from_millis(step * 10))
+            .expect("10 ms frame");
         let f = out.frame.expect("pcm");
         assert!(!f.is_plc && !f.is_silence);
-        assert_eq!(f.pcm.len(), SAMPLES_PER_20MS);
+        assert_eq!(f.pcm.len(), SAMPLES_PER_10MS);
         frames += 1;
     }
-    assert_eq!(frames, 4);
+    assert_eq!(frames, 8);
     assert!(!jb.is_speaking());
 
     // 10 ms stride across wraparound
@@ -116,10 +116,15 @@ fn duplicate_and_late_packets_are_discarded() {
     jb.push(pkt(3, 2, p2.clone(), false), t0 + Duration::from_millis(20));
     jb.push(pkt(3, 4, p4, false), t0 + Duration::from_millis(40));
 
-    let f0 = jb.pull(t0).expect("seq 0");
+    let f0 = jb.pull(t0).expect("seq 0 first half");
     assert_eq!(f0.speaking_transition, Some(true));
-    let f2 = jb.pull(t0 + Duration::from_millis(20)).expect("seq 2");
+    let f0_tail = jb.pull(t0 + Duration::from_millis(10)).expect("seq 0 tail");
+    assert_eq!(f0_tail.speaking_transition, None);
+    let f2 = jb
+        .pull(t0 + Duration::from_millis(20))
+        .expect("seq 2 first half");
     assert_eq!(f2.speaking_transition, None);
+    let _f2_tail = jb.pull(t0 + Duration::from_millis(30)).expect("seq 2 tail");
 
     // Late arrival for seq 2 after seq 2 was already played
     jb.push(pkt(3, 2, p2, false), t0 + Duration::from_millis(30));
@@ -193,15 +198,28 @@ fn plc_on_gap_then_terminator_and_timeout_stop_speaking() {
     let tr0 = pool.pull(&mut out, t0);
     assert_eq!(tr0, vec![(10, true)]);
     assert!(!out[0].is_plc);
+    out.clear();
+    let tr0_tail = pool.pull(&mut out, t0 + Duration::from_millis(10));
+    assert!(tr0_tail.is_empty());
+    assert!(!out[0].is_plc);
 
     out.clear();
     let tr_plc = pool.pull(&mut out, t0 + Duration::from_millis(20));
     assert!(tr_plc.is_empty());
     assert!(out[0].is_plc);
     assert_eq!(pool.speaker(10).unwrap().plc_frames_generated(), 1);
+    out.clear();
+    assert!(
+        pool.pull(&mut out, t0 + Duration::from_millis(30))
+            .is_empty()
+    );
+    assert!(out[0].is_plc);
 
     out.clear();
     pool.pull(&mut out, t0 + Duration::from_millis(40));
+    assert!(!out[0].is_plc);
+    out.clear();
+    pool.pull(&mut out, t0 + Duration::from_millis(50));
     assert!(!out[0].is_plc);
 
     // Empty terminator ends talkspurt with silence + speaking: false
@@ -226,6 +244,11 @@ fn plc_on_gap_then_terminator_and_timeout_stop_speaking() {
     assert_eq!(
         pool.pull(&mut out, t0 + Duration::from_millis(200)),
         vec![(10, true)]
+    );
+    out.clear();
+    assert!(
+        pool.pull(&mut out, t0 + Duration::from_millis(210))
+            .is_empty()
     );
     out.clear();
     let tr_timeout = pool.pull(&mut out, t0 + Duration::from_millis(400));

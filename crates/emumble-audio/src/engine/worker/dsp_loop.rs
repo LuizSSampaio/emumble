@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use super::super::recovery::{CaptureStreamSlot, PlaybackStreamSlot, RecoveryState};
 use super::super::state::SharedEngineState;
+use super::speaker_buffers::SpeakerBuffers;
 use crate::dsp::{TransmissionGate, TransmissionGateStatus, VoiceDspPipeline};
 use crate::mixer::meters::compute_rms_peak;
 use crate::mixer::{MultiSpeakerMixer, STEREO_10MS_SAMPLES};
@@ -70,7 +71,9 @@ pub(super) struct DspContext {
     pub cached_capture_sink: Option<Arc<dyn VoiceCaptureSink>>,
     pub cached_telemetry: Option<Arc<dyn AudioTelemetryListener>>,
     pub cached_aux: Vec<Arc<dyn AuxiliaryAudioTrack>>,
+    pub speaker_buffers: SpeakerBuffers,
     pub speaker_frames: Vec<SpeakerAudioFrame>,
+    pub mix_frames: Vec<SpeakerAudioFrame>,
     pub mix_48k_stereo: [f32; STEREO_10MS_SAMPLES],
     pub post_dsp_mono: [f32; INTERNAL_FRAME_SAMPLES_MONO],
     pub last_gate: TransmissionGateStatus,
@@ -97,7 +100,9 @@ impl DspContext {
             cached_capture_sink: shared.capture_sink.lock().expect("cap sink").clone(),
             cached_telemetry: shared.telemetry_listener.lock().expect("tel").clone(),
             cached_aux: shared.aux_tracks.lock().expect("aux").clone(),
+            speaker_buffers: SpeakerBuffers::new(),
             speaker_frames: Vec::with_capacity(16),
+            mix_frames: Vec::with_capacity(16),
             mix_48k_stereo: [0.0; STEREO_10MS_SAMPLES],
             post_dsp_mono: [0.0; INTERNAL_FRAME_SAMPLES_MONO],
             last_gate: TransmissionGateStatus::default(),
@@ -210,9 +215,6 @@ impl DspContext {
                 .resampler
                 .push_interleaved(&cap.scratch_hw[..aligned_read], |frame_48k| {
                     if let Some(pb) = playback.as_mut() {
-                        if playback_queued_ms(pb) < 10 {
-                            self.step_render_10ms(Some(pb));
-                        }
                         self.step_render_10ms(Some(pb));
                     }
                     let pb_ms = playback.as_ref().map_or(0, playback_queued_ms);
@@ -239,17 +241,19 @@ impl DspContext {
         if let Some(source) = &self.cached_playback_source {
             source.pull_frames(&mut self.speaker_frames, Instant::now());
         }
+        self.speaker_buffers.stage(&mut self.speaker_frames);
+        self.speaker_buffers.take_10ms(&mut self.mix_frames);
 
         if self.cached_aux.is_empty() {
             let _ = self
                 .mixer
-                .mix_10ms(&self.speaker_frames, &[], &mut self.mix_48k_stereo);
+                .mix_10ms(&self.mix_frames, &[], &mut self.mix_48k_stereo);
         } else {
             let refs: Vec<&dyn AuxiliaryAudioTrack> =
                 self.cached_aux.iter().map(|t| t.as_ref()).collect();
             let _ = self
                 .mixer
-                .mix_10ms(&self.speaker_frames, &refs, &mut self.mix_48k_stereo);
+                .mix_10ms(&self.mix_frames, &refs, &mut self.mix_48k_stereo);
         }
 
         let _ = self.dsp.process_render_10ms(&self.mix_48k_stereo);

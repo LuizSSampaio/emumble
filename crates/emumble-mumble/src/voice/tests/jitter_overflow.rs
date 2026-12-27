@@ -51,9 +51,9 @@ fn overflow_out_of_order_insert_at_front_middle_and_tail_preserves_order() {
     assert_eq!(jb.queued_packets(), 64);
     assert_eq!(jb.late_discarded(), 0);
 
-    for step in 0..64u64 {
+    for step in 0..128u64 {
         let out = jb
-            .pull(t0 + Duration::from_millis(step * 20))
+            .pull(t0 + Duration::from_millis(step * 10))
             .expect("frame");
         let f = out.frame.expect("pcm");
         assert!(!f.is_plc, "step {step} should not trigger PLC");
@@ -81,9 +81,9 @@ fn overflow_out_of_order_insert_at_front_middle_and_tail_preserves_order() {
         );
         assert_eq!(jb_mid.queued_packets(), 64);
 
-        for step in 0..64u64 {
+        for step in 0..128u64 {
             let out = jb_mid
-                .pull(t0 + Duration::from_millis(step * 20))
+                .pull(t0 + Duration::from_millis(step * 10))
                 .expect("frame");
             let f = out.frame.expect("pcm");
             assert!(
@@ -130,9 +130,9 @@ fn overflow_older_than_front_discarded_and_wraparound_preserves_order() {
         t0,
     );
     assert_eq!(jb_wrap.queued_packets(), 64);
-    for step in 0..64u64 {
+    for step in 0..128u64 {
         let out = jb_wrap
-            .pull(t0 + Duration::from_millis(step * 20))
+            .pull(t0 + Duration::from_millis(step * 10))
             .expect("wrap frame");
         assert!(!out.frame.expect("pcm").is_plc);
     }
