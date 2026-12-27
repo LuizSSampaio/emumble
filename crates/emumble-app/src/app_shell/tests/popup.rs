@@ -215,6 +215,24 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
 }
 
 #[test]
+fn certificates_open_from_settings_instead_of_top_bar() {
+    let mut rt = shell_runtime(AppState::default());
+    open_settings(&mut rt);
+    assert!(!element_keys(&rt).contains("client-certificates-button"));
+    click_key(&mut rt, "settings-tab-interface");
+    let keys = element_keys(&rt);
+    assert!(keys.contains("settings-certificates-section"));
+    assert!(keys.contains("settings-certificates-button"));
+    click_key(&mut rt, "settings-certificates-button");
+    assert!(rt.state.identity_manager.open);
+    assert!(element_keys(&rt).contains("identity-manager-modal"));
+    click_key(&mut rt, "identity-manager-modal-close");
+    assert!(!rt.state.identity_manager.open);
+    assert!(rt.state.settings_panel.open);
+    assert!(element_keys(&rt).contains("settings-dialog"));
+}
+
+#[test]
 fn settings_popup_is_modal_and_escape_dismisses_it() {
     let mut rt = shell_runtime(AppState::default());
     open_settings(&mut rt);
