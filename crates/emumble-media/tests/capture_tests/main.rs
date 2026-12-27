@@ -3,3 +3,4 @@
 mod lifecycle_race;
 mod mock_capture;
 mod pacer_and_resize;
+mod validation_edges;
