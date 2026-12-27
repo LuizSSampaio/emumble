@@ -32,6 +32,9 @@ pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> E
         .gap(theme::current_space(tok::space::S2))
         .padding(theme::current_space(tok::space::S3))
         .fill(t.bg)
+        .on_paste_content(|s: &mut AppState, content, _tx| {
+            chat::handle_image_paste(s, content);
+        })
         .child(top_bar::render(s));
 
     if s.has_active_local_share() {

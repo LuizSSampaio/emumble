@@ -5,12 +5,35 @@ use emumble_core::{
     AppEvent, BackendCommand, ChatTarget, RichTextBlock, RichTextBlockKind, RichTextSpan,
     RichTextStyle, SanitizedTextMessage,
 };
-use rune::{FileDialogKind, Runtime};
+use rune::{ClipboardContent, ClipboardImage, FileDialogKind, Key, KeyEvent, Mods, Runtime};
 
 use super::chat_support::{TINY_PNG, snapshot};
 use super::helpers::shell_runtime;
 
 const DT: f64 = 1.0 / 60.0;
+
+fn paste_shortcut() -> KeyEvent {
+    let macos = cfg!(target_os = "macos");
+    KeyEvent {
+        key: Key::Command('v'),
+        mods: Mods {
+            cmd: true,
+            ctrl: !macos,
+            logo: macos,
+            ..Mods::default()
+        },
+    }
+}
+
+fn clipboard_image() -> ClipboardImage {
+    ClipboardImage::from_png(TINY_PNG.to_vec()).expect("valid tiny png")
+}
+
+fn settle_paste(rt: &mut Runtime<AppState>) {
+    for _ in 0..3 {
+        rt.frame(DT);
+    }
+}
 
 fn image_runtime(image_message_length: Option<u32>) -> Runtime<AppState> {
     let mut state = AppState::default();
@@ -151,5 +174,56 @@ fn attach_image_button_picks_a_file_and_sends_it() {
     assert!(matches!(
         commands.as_slice(),
         [BackendCommand::SendTextMessage { html, .. }] if html.starts_with("<img src=\"data:image/png;base64,")
+    ));
+}
+
+#[test]
+fn ctrl_v_pastes_clipboard_image_into_chat_and_still_pastes_text() {
+    let board = rune::clipboard::memory();
+    let mut rt = image_runtime(Some(8_192));
+    rt.use_clipboard(&board);
+    rt.frame(DT);
+    rt.click("chat-composer-text");
+    rt.frame(DT);
+
+    board.set_content(ClipboardContent::new("").with_image(clipboard_image()));
+    rt.key(paste_shortcut());
+    settle_paste(&mut rt);
+
+    assert_eq!(rt.state.chat_messages.len(), 1);
+    let commands = rt.state.take_pending_commands();
+    assert!(matches!(
+        commands.as_slice(),
+        [BackendCommand::SendTextMessage { target, html }]
+            if target.channels == vec![4]
+                && html.starts_with("<img src=\"data:image/png;base64,")
+    ));
+
+    board.set_content(ClipboardContent::new("hello from clipboard"));
+    rt.key(paste_shortcut());
+    settle_paste(&mut rt);
+    assert_eq!(rt.state.chat.composer, "hello from clipboard");
+    assert_eq!(rt.state.chat_messages.len(), 1);
+    assert!(rt.state.take_pending_commands().is_empty());
+}
+
+#[test]
+fn ctrl_v_pastes_image_when_no_composer_is_focused() {
+    let board = rune::clipboard::memory();
+    let mut rt = image_runtime(Some(8_192));
+    rt.use_clipboard(&board);
+    rt.frame(DT);
+
+    board.set_content(ClipboardContent::new("").with_image(clipboard_image()));
+    rt.key(paste_shortcut());
+    settle_paste(&mut rt);
+
+    assert_eq!(rt.state.chat_messages.len(), 1);
+    let commands = rt.state.take_pending_commands();
+    assert!(matches!(
+        commands.as_slice(),
+        [BackendCommand::SendTextMessage { target, html }]
+            if target.channels == vec![4]
+                && html.starts_with("<img src=\"data:image/png;base64,")
     ));
 }

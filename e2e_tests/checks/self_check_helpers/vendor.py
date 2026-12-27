@@ -49,7 +49,7 @@ def _build_vendor_and_cargo_home(base_dir: Path) -> Path:
         vendor_dir,
         "rune",
         "0.0.1",
-        '[package]\nname = "rune"\nversion = "0.0.1"\nedition = "2024"\n',
+        '[package]\nname = "rune"\nversion = "0.0.1"\nedition = "2024"\n\n[features]\nnative-file-dialog = []\n',
         "pub fn run() {}\n",
     )
     _write_vendored_crate(
