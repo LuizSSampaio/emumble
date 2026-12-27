@@ -143,3 +143,44 @@ fn extract_safe_href_enforces_attribute_boundaries() {
         assert_eq!(blocks[0].spans[0].link_href.as_deref(), expected, "{raw}");
     }
 }
+
+#[test]
+fn parser_handles_entities_malformed_nesting_and_plain_escape_exactly() {
+    let blocks = parse_sanitized_to_blocks("<p>&amp;lt; &#65; &#x42; &notanentity; &a&#x42;</p>");
+    assert_eq!(blocks[0].spans[0].text, "&lt; A B &notanentity; &aB");
+
+    let plain = sanitize_mumble_html("<b>a & \"b\" 'c'</b>", false);
+    assert_eq!(
+        plain,
+        "&lt;b&gt;a &amp; &quot;b&quot; &#39;c&#39;&lt;/b&gt;"
+    );
+    let (_, parsed_plain) = sanitize_and_parse("<b>x</b>", false);
+    assert_eq!(parsed_plain[0].spans[0].text, "<b>x</b>");
+
+    let clean = sanitize_mumble_html(
+        "<!-- hidden --><div><b>bold</b><u>under</u><a href=\"https://example.org/?a=1&b=2\" target=\"_blank\">x</a></div>",
+        true,
+    );
+    assert!(!clean.contains("hidden"));
+    assert!(!clean.contains("<div"));
+    assert!(!clean.contains("target"));
+    assert!(clean.contains("<b>bold</b>"));
+    assert!(clean.contains("<u>under</u>"));
+    assert!(clean.contains("href=\"https://example.org/?a=1&amp;b=2\""));
+
+    let blocks = parse_sanitized_to_blocks("<b>a<i>b</b>c</i>");
+    assert_eq!(blocks.len(), 1);
+    assert_eq!(blocks[0].spans.len(), 3);
+    assert_eq!(blocks[0].spans[0].text, "a");
+    assert!(blocks[0].spans[0].style.bold && !blocks[0].spans[0].style.italic);
+    assert_eq!(blocks[0].spans[1].text, "b");
+    assert!(blocks[0].spans[1].style.bold && blocks[0].spans[1].style.italic);
+    assert_eq!(blocks[0].spans[2].text, "c");
+    assert!(!blocks[0].spans[2].style.bold && blocks[0].spans[2].style.italic);
+
+    let blocks = parse_sanitized_to_blocks("<a HREF = \"mumble://voice.example/Lobby\">join</a>");
+    assert_eq!(
+        blocks[0].spans[0].link_href.as_deref(),
+        Some("mumble://voice.example/Lobby")
+    );
+}
