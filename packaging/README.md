@@ -24,13 +24,14 @@ Runtime dependencies:
 - X11 or Wayland desktop session; Wayland uses the XDG desktop portal for
   screen capture selection
 
-## Windows (`x86_64-pc-windows-gnu`)
+## Windows (`x86_64-pc-windows-msvc`)
 
-Release assets include:
+Release assets are built natively on Windows with the MSVC toolchain (no
+cross-compilation) and a statically linked C runtime:
 
-- `emumble-windows-x64-portable.zip`: portable archive containing
-  `emumble.exe`, the FFmpeg runtime DLLs (`av*.dll`, `sw*.dll`), MinGW runtime
-  DLLs, and license/readme files
+- `emumble-<version>-windows-x64-portable.zip`: portable archive containing
+  `emumble.exe`, the FFmpeg runtime DLLs (`av*.dll`, `sw*.dll`), and
+  license/readme files
 - `emumble-<version>-windows-x64-setup.exe`: NSIS installer that installs the
   same files, creates Start Menu and desktop shortcuts, and registers an
   uninstaller
@@ -46,6 +47,5 @@ Runtime dependencies:
 
 ## 32-bit (x86) builds
 
-Release builds target x64 only. The Windows FFmpeg SDK used for cross builds
-ships official `win64` and `winarm64` LGPL builds but no `win32` package, and
-the devenv toolchain is configured for `x86_64` targets.
+Release builds target x64 only. The Windows FFmpeg SDK ships official `win64`
+and `winarm64` LGPL builds but no `win32` package.

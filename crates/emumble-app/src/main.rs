@@ -32,6 +32,7 @@ fn main() -> ExitCode {
     let paths_result = AppPaths::resolve();
     let _log_guard = init_logging(paths_result.as_ref().ok().map(|p| p.logs_dir.as_path()));
 
+    rune::ensure_el_hooks();
     let startup = load_startup_config(paths_result);
     let mut initial_ui = initial_ui_from_startup(&startup);
     if let Some((level, message)) = init_tls_provider() {

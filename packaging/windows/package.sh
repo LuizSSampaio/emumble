@@ -3,7 +3,7 @@ set -euo pipefail
 
 VERSION="${1:?usage: package.sh <version>}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-BIN="${ROOT}/target/x86_64-pc-windows-gnu/release/emumble.exe"
+BIN="${EMUMBLE_BIN:-${ROOT}/target/release/emumble.exe}"
 FFMPEG_DIR="${FFMPEG_DIR:-}"
 ARTIFACTS="${ROOT}/dist/artifacts"
 STAGE_NAME="emumble-${VERSION}-windows-x64"
@@ -11,21 +11,17 @@ STAGE="${ROOT}/dist/work/${STAGE_NAME}"
 PORTABLE_ZIP="${ARTIFACTS}/${STAGE_NAME}-portable.zip"
 INSTALLER="${ARTIFACTS}/${STAGE_NAME}-setup.exe"
 RAW_EXE="${ARTIFACTS}/emumble-windows-x64.exe"
-MINGW_WINPTHREAD_DLL_DIR="${MINGW_WINPTHREAD_DLL_DIR:-}"
 
-resolve_mingw_dll() {
-  local dll="$1"
-  local candidate
-  candidate="$(x86_64-w64-mingw32-gcc -print-file-name="${dll}")"
-  if [[ "${candidate}" != "${dll}" && -f "${candidate}" ]]; then
-    printf '%s\n' "${candidate}"
-    return 0
+if [[ -n "${FFMPEG_DIR}" ]] && command -v cygpath >/dev/null 2>&1; then
+  FFMPEG_DIR="$(cygpath -u "${FFMPEG_DIR}")"
+fi
+
+to_native_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    printf '%s\n' "$1"
   fi
-  if [[ -n "${MINGW_WINPTHREAD_DLL_DIR}" && -f "${MINGW_WINPTHREAD_DLL_DIR}/${dll}" ]]; then
-    printf '%s\n' "${MINGW_WINPTHREAD_DLL_DIR}/${dll}"
-    return 0
-  fi
-  return 1
 }
 
 if [[ ! -f "${BIN}" ]]; then
@@ -46,32 +42,27 @@ mkdir -p "${STAGE}" "${ARTIFACTS}"
 
 cp "${BIN}" "${STAGE}/emumble.exe"
 find "${FFMPEG_DIR}/bin" -maxdepth 1 -type f -iname '*.dll' -exec cp -t "${STAGE}" {} +
-for dll in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll; do
-  if ! path="$(resolve_mingw_dll "${dll}")"; then
-    echo "error: could not locate required MinGW runtime DLL ${dll}; set MINGW_WINPTHREAD_DLL_DIR to the directory containing Winpthreads DLLs" >&2
-    exit 1
-  fi
-  cp "${path}" "${STAGE}/"
-done
-for dll in libmcfgthread-2.dll; do
-  if path="$(resolve_mingw_dll "${dll}")"; then
-    cp "${path}" "${STAGE}/"
-  fi
-done
 
-install -m 0644 "${ROOT}/README.md" "${STAGE}/README.md"
-install -m 0644 "${ROOT}/packaging/README.md" "${STAGE}/PACKAGING.md"
-install -m 0644 "${ROOT}/LICENSE-MIT" "${STAGE}/LICENSE-MIT"
-install -m 0644 "${ROOT}/LICENSE-APACHE" "${STAGE}/LICENSE-APACHE"
+cp "${ROOT}/README.md" "${STAGE}/README.md"
+cp "${ROOT}/packaging/README.md" "${STAGE}/PACKAGING.md"
+cp "${ROOT}/LICENSE-MIT" "${STAGE}/LICENSE-MIT"
+cp "${ROOT}/LICENSE-APACHE" "${STAGE}/LICENSE-APACHE"
 
 rm -f "${PORTABLE_ZIP}" "${INSTALLER}" "${RAW_EXE}"
-(cd "${ROOT}/dist/work" && zip -qr "${PORTABLE_ZIP}" "${STAGE_NAME}")
+if command -v zip >/dev/null 2>&1; then
+  (cd "${ROOT}/dist/work" && zip -qr "${PORTABLE_ZIP}" "${STAGE_NAME}")
+elif command -v 7z >/dev/null 2>&1; then
+  (cd "${ROOT}/dist/work" && 7z a -tzip "$(to_native_path "${PORTABLE_ZIP}")" "${STAGE_NAME}" >/dev/null)
+else
+  echo "error: zip or 7z is required to build the portable archive" >&2
+  exit 1
+fi
 cp "${BIN}" "${RAW_EXE}"
 makensis -V2 \
   -DVERSION="${VERSION}" \
-  -DSOURCE_DIR="${STAGE}" \
-  -DOUTFILE="${INSTALLER}" \
-  "${ROOT}/packaging/windows/installer.nsi"
+  -DSOURCE_DIR="$(to_native_path "${STAGE}")" \
+  -DOUTFILE="$(to_native_path "${INSTALLER}")" \
+  "$(to_native_path "${ROOT}/packaging/windows/installer.nsi")"
 
 for artifact in "${PORTABLE_ZIP}" "${INSTALLER}" "${RAW_EXE}"; do
   if [[ ! -s "${artifact}" ]]; then

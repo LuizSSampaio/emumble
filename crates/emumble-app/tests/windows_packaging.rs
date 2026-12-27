@@ -49,8 +49,6 @@ struct PackageFixture {
     root: PathBuf,
     bin: PathBuf,
     ffmpeg: PathBuf,
-    compiler_lib: PathBuf,
-    pthreads_bin: PathBuf,
 }
 
 impl PackageFixture {
@@ -65,38 +63,13 @@ impl PackageFixture {
         write_file(&root.join("packaging/README.md"), "packaging readme");
         write_file(&root.join("LICENSE-MIT"), "mit");
         write_file(&root.join("LICENSE-APACHE"), "apache");
-        write_file(
-            &root.join("target/x86_64-pc-windows-gnu/release/emumble.exe"),
-            "fake-emumble",
-        );
+        write_file(&root.join("target/release/emumble.exe"), "fake-emumble");
 
         let ffmpeg = root.join("ffmpeg");
         write_file(&ffmpeg.join("bin/avcodec-63.dll"), "fake-avcodec");
         write_file(&ffmpeg.join("bin/avutil-61.dll"), "fake-avutil");
 
-        let compiler_lib = root.join("compiler-lib");
-        write_file(&compiler_lib.join("libgcc_s_seh-1.dll"), "fake-libgcc");
-        write_file(&compiler_lib.join("libstdc++-6.dll"), "fake-libstdcxx");
-
-        let pthreads_bin = root.join("pthreads-bin");
-        write_file(&pthreads_bin.join("libwinpthread-1.dll"), "fake-winpthread");
-
         let bin = root.join("bin");
-        write_executable(
-            &bin.join("x86_64-w64-mingw32-gcc"),
-            r#"#!/usr/bin/env bash
-set -euo pipefail
-dll="${1#-print-file-name=}"
-case "${dll}" in
-  libgcc_s_seh-1.dll|libstdc++-6.dll)
-    printf '%s\n' "${FAKE_COMPILER_LIB}/${dll}"
-    ;;
-  *)
-    printf '%s\n' "${dll}"
-    ;;
-esac
-"#,
-        );
         write_executable(
             &bin.join("zip"),
             r#"#!/usr/bin/env bash
@@ -122,16 +95,10 @@ printf 'fake-installer' > "${out}"
 "#,
         );
 
-        Self {
-            root,
-            bin,
-            ffmpeg,
-            compiler_lib,
-            pthreads_bin,
-        }
+        Self { root, bin, ffmpeg }
     }
 
-    fn run_package(&self, version: &str, pthreads_dir: Option<&Path>) -> Output {
+    fn run_package(&self, version: &str, ffmpeg_dir: Option<&Path>) -> Output {
         let path = match std::env::var_os("PATH") {
             Some(existing) => {
                 let mut paths = vec![self.bin.clone()];
@@ -145,12 +112,10 @@ printf 'fake-installer' > "${out}"
             .arg(self.root.join("packaging/windows/package.sh"))
             .arg(version)
             .current_dir(&self.root)
-            .env("PATH", path)
-            .env("FFMPEG_DIR", &self.ffmpeg)
-            .env("FAKE_COMPILER_LIB", &self.compiler_lib);
-        match pthreads_dir {
-            Some(dir) => command.env("MINGW_WINPTHREAD_DLL_DIR", dir),
-            None => command.env_remove("MINGW_WINPTHREAD_DLL_DIR"),
+            .env("PATH", path);
+        match ffmpeg_dir {
+            Some(dir) => command.env("FFMPEG_DIR", dir),
+            None => command.env_remove("FFMPEG_DIR"),
         };
         command.output().expect("run package.sh")
     }
@@ -163,10 +128,16 @@ impl Drop for PackageFixture {
 }
 
 #[test]
-fn windows_packaging_bundles_winpthread_from_mingw_pthreads_dir() {
+fn windows_packaging_bundles_native_binary_and_ffmpeg_dlls() {
     let fixture = PackageFixture::new("win-pack-bundles");
+    write_file(
+        &fixture
+            .root
+            .join("target/x86_64-pc-windows-gnu/release/emumble.exe"),
+        "stale-cross-build",
+    );
     let version = "1.2.3-test";
-    let output = fixture.run_package(version, Some(&fixture.pthreads_bin));
+    let output = fixture.run_package(version, Some(&fixture.ffmpeg));
     assert!(
         output.status.success(),
         "package.sh failed:\nstdout: {}\nstderr: {}",
@@ -178,15 +149,16 @@ fn windows_packaging_bundles_winpthread_from_mingw_pthreads_dir() {
         .root
         .join(format!("dist/work/emumble-{version}-windows-x64"));
     assert_eq!(
-        fs::read_to_string(stage.join("libwinpthread-1.dll")).expect("staged libwinpthread-1.dll"),
-        "fake-winpthread"
+        fs::read_to_string(stage.join("emumble.exe")).expect("staged emumble.exe"),
+        "fake-emumble"
     );
     for file in [
-        "emumble.exe",
-        "libgcc_s_seh-1.dll",
-        "libstdc++-6.dll",
         "avcodec-63.dll",
         "avutil-61.dll",
+        "README.md",
+        "PACKAGING.md",
+        "LICENSE-MIT",
+        "LICENSE-APACHE",
     ] {
         assert!(stage.join(file).is_file(), "missing staged {file}");
     }
@@ -205,26 +177,47 @@ fn windows_packaging_bundles_winpthread_from_mingw_pthreads_dir() {
 }
 
 #[test]
-fn windows_packaging_fails_when_required_mingw_runtime_dll_is_missing() {
-    let fixture = PackageFixture::new("win-pack-missing");
-    let output = fixture.run_package("1.2.3-test", None);
+fn windows_packaging_fails_when_native_binary_or_ffmpeg_is_missing() {
+    let fixture = PackageFixture::new("win-pack-missing-binary");
+    fs::remove_file(fixture.root.join("target/release/emumble.exe")).expect("remove binary");
+    let output = fixture.run_package("1.2.3-test", Some(&fixture.ffmpeg));
     assert!(
         !output.status.success(),
-        "package.sh must fail when a required MinGW runtime DLL is missing"
+        "package.sh must fail when the native Windows binary is missing"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("libwinpthread-1.dll") && stderr.contains("MINGW_WINPTHREAD_DLL_DIR"),
+        stderr.contains("missing Windows release binary"),
+        "unexpected stderr: {stderr}"
+    );
+
+    let fixture = PackageFixture::new("win-pack-missing-ffmpeg");
+    let output = fixture.run_package("1.2.3-test", None);
+    assert!(
+        !output.status.success(),
+        "package.sh must fail when FFMPEG_DIR is missing"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("FFMPEG_DIR must point"),
         "unexpected stderr: {stderr}"
     );
 }
 
 #[test]
-fn devenv_exposes_mingw_pthreads_dir_for_windows_packaging() {
-    let devenv = fs::read_to_string(workspace_root().join("devenv.nix")).expect("read devenv.nix");
-    assert!(
-        devenv.contains("MINGW_WINPTHREAD_DLL_DIR = \"${mingwPkgs.windows.pthreads}/bin\""),
-        "devenv.nix must export MINGW_WINPTHREAD_DLL_DIR from windows.pthreads/bin \
-         (libtool installs the Winpthreads DLL there)"
-    );
+fn release_workflow_builds_windows_packages_natively_on_windows() {
+    let release = fs::read_to_string(workspace_root().join(".github/workflows/release.yml"))
+        .expect("read release.yml");
+    let start = release
+        .find("windows-release:")
+        .expect("windows-release job");
+    let end = release[start..]
+        .find("\n  publish:")
+        .map(|offset| start + offset)
+        .expect("publish job");
+    let job = &release[start..end];
+    assert!(job.contains("runs-on: windows-latest"));
+    assert!(job.contains("packaging/windows/package.sh"));
+    assert!(!job.contains("x86_64-pc-windows-gnu"));
+    assert!(!job.contains("devenv"));
 }
