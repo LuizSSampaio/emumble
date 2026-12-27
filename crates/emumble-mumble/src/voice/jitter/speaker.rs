@@ -5,6 +5,7 @@ use bytes::Bytes;
 use mumble_client_protocol::voice::VoicePacket;
 
 use super::adaptive::{AdaptiveJitterTracker, infer_frames_10ms};
+use super::decode::PendingFrame;
 use super::{JitterConfig, PullOutcome};
 use crate::voice::error::VoiceError;
 use crate::voice::opus_codec::{OpusVoiceChannels, OpusVoiceDecoder};
@@ -26,6 +27,7 @@ pub(super) struct BufferedPacket {
 pub struct SpeakerJitterBuffer {
     pub(super) session_id: u32,
     pub(super) decoder: OpusVoiceDecoder,
+    pub(super) pending: Option<PendingFrame>,
     pub(super) config: JitterConfig,
     pub(super) tracker: AdaptiveJitterTracker,
     queue: VecDeque<BufferedPacket>,
@@ -54,6 +56,7 @@ impl SpeakerJitterBuffer {
         Ok(Self {
             session_id,
             decoder,
+            pending: None,
             tracker: AdaptiveJitterTracker::new(config.target_latency_ms),
             config,
             queue: VecDeque::new(),
@@ -190,9 +193,9 @@ impl SpeakerJitterBuffer {
         }
     }
 
-    /// Pops one playout step (decoded PCM, Opus PLC on gaps, or silence on end/timeout).
+    /// Pops one 10 ms playout step (decoded PCM, Opus PLC on gaps, or silence on end/timeout).
     pub(crate) fn pull(&mut self, now: Instant) -> Option<PullOutcome> {
-        if !self.speaking && self.queue.is_empty() {
+        if !self.speaking && self.queue.is_empty() && self.pending.is_none() {
             return None;
         }
 
@@ -213,6 +216,10 @@ impl SpeakerJitterBuffer {
             }
         }
 
+        if self.pending.is_some() {
+            return self.emit_pending();
+        }
+
         loop {
             let expected_seq = self.next_play_seq?;
             if let Some(front) = self.queue.front() {
@@ -227,7 +234,7 @@ impl SpeakerJitterBuffer {
                     return Some(self.decode_or_terminate(pkt));
                 }
                 if self.consecutive_plc < self.config.max_plc_frames {
-                    return Some(self.emit_plc(expected_seq));
+                    return Some(self.begin_plc(expected_seq, false));
                 }
                 self.next_play_seq = Some(front.seq);
                 self.consecutive_plc = 0;
@@ -246,7 +253,7 @@ impl SpeakerJitterBuffer {
                     speaking_transition: was_speaking.then_some(false),
                 });
             }
-            return Some(self.emit_plc(expected_seq));
+            return Some(self.begin_plc(expected_seq, false));
         }
     }
 

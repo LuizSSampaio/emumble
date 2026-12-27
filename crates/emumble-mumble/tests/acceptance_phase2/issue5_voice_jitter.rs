@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use emumble_core::events::{AppEvent, VoiceTransportKind};
-use emumble_mumble::voice::SAMPLES_PER_20MS;
+use emumble_mumble::voice::SAMPLES_PER_10MS;
 use emumble_mumble::voice::SpeakerPcmFrame;
 use emumble_mumble::{
     InMemoryTofuStore, MumbleClient, MumbleConnectRequest, NoopClientIdentityProvider,
@@ -192,7 +192,7 @@ async fn blocked_udp_uses_tcp_udptunnel_end_to_end() {
         assert!(Instant::now() < deadline, "UDPTunnel playback timeout");
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    assert_eq!(pcm_out[0].pcm.len(), SAMPLES_PER_20MS);
+    assert_eq!(pcm_out[0].pcm.len(), SAMPLES_PER_10MS);
     assert_eq!(
         client.voice_metrics().transport,
         VoiceTransportKind::TcpTunnel

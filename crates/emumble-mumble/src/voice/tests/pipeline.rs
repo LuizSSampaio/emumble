@@ -86,7 +86,7 @@ fn pipeline_capture_playback_and_mute_deaf_suppression() {
     assert_eq!(tr, vec![(42, true)]);
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].session_id, 42);
-    assert_eq!(out[0].pcm.len(), SAMPLES_PER_20MS);
+    assert_eq!(out[0].pcm.len(), SAMPLES_PER_10MS);
 
     // Enabling self_deaf drains active speakers and emits (42, false) with empty/silent output
     pipeline.set_self_deaf(true);
