@@ -71,7 +71,7 @@ pub(super) fn audio_format(sample_rate_hz: u32, channels: u16) -> String {
         count => parts.push(format!("{count} channels")),
     }
     if sample_rate_hz > 0 {
-        if sample_rate_hz % 1_000 == 0 {
+        if sample_rate_hz.is_multiple_of(1_000) {
             parts.push(format!("{} kHz", sample_rate_hz / 1_000));
         } else {
             parts.push(format!("{:.1} kHz", sample_rate_hz as f32 / 1_000.0));
