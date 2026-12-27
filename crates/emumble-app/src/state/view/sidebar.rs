@@ -1,5 +1,6 @@
 //! Channel & user tree sidebar with speaking/status/share badges and context menus.
 
+use super::super::theme;
 use std::collections::BTreeSet;
 
 use emumble_core::MumbleChannel;
@@ -11,14 +12,11 @@ mod users;
 use super::widgets::{badge, button, line};
 
 pub(super) fn render(s: &AppState) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut tree = col()
         .key("channel-tree-sidebar")
-        .min_w(240.0)
-        .max_w(360.0)
-        .grow(1.0)
-        .gap(tok::space::S1)
-        .padding(tok::space::S2)
+        .gap(theme::current_space(tok::space::S1))
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -73,7 +71,7 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
     if !visited.insert(channel_id) {
         return col().key(format!("channel-cycle-{channel_id}"));
     }
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let expanded = s.channel_tree.is_expanded(channel_id) || depth == 0;
     let users_here: Vec<_> = s
         .users
@@ -83,9 +81,9 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
     let is_active = s.channel_tree.active_channel == Some(channel_id);
     let is_selected = s.channel_tree.selected_channel == Some(channel_id);
     let border = if is_active {
-        tok::accent(4, true)
+        theme::current_accent(4)
     } else if is_selected {
-        tok::accent(0, true)
+        theme::current_accent(0)
     } else {
         t.card_border
     };
@@ -93,9 +91,9 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
     let mut header = row()
         .key(format!("channel-row-{channel_id}"))
         .w_full()
-        .gap(tok::space::S1)
+        .gap(theme::current_space(tok::space::S1))
         .items_center()
-        .padding(tok::space::S1)
+        .padding(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .border(1.0, border)
@@ -122,7 +120,7 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
                 .key(format!("channel-name-{channel_id}"))
                 .font(type_::LABEL)
                 .color(if is_active {
-                    tok::accent(4, true)
+                    theme::current_accent(4)
                 } else {
                     t.text
                 }),
@@ -138,7 +136,7 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
         header = header.child(badge(
             &format!("channel-temp-{channel_id}"),
             "temporary",
-            tok::accent(3, true),
+            theme::current_accent(3),
             t.card,
         ));
     }
@@ -146,7 +144,7 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
         header = header.child(badge(
             &format!("channel-password-{channel_id}"),
             "password",
-            tok::accent(3, true),
+            theme::current_accent(3),
             t.card,
         ));
     }
@@ -173,7 +171,7 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
         section = section.child(
             col()
                 .key(format!("channel-info-card-{channel_id}"))
-                .padding(tok::space::S2)
+                .padding(theme::current_space(tok::space::S2))
                 .gap(2.0)
                 .radius(tok::radius::SM)
                 .fill(t.control_track)

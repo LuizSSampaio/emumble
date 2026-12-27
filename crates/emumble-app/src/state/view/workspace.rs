@@ -1,5 +1,6 @@
 //! Right workspace: collapsible video stage, chat, audio/notifications diagnostics.
 
+use super::super::theme;
 use emumble_core::NoticeLevel;
 use rune::tok::{self, type_};
 use rune::{El, col, row, text};
@@ -7,33 +8,71 @@ use rune::{El, col, row, text};
 use super::super::audio_views::render_audio_panel;
 use super::super::mumble_views::render_mumble_summary;
 use super::super::vdo_views::render_vdo_summary;
-use super::super::{AppState, VideoFramePresenter};
+use super::super::{AppState, PanelAxis, VideoFramePresenter};
 use super::chat as chat_view;
+use super::panels::resizable_panel;
 use super::stage as stage_view;
 
 pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     let mut workspace = col()
         .key("workspace")
+        .w_full()
+        .h_full()
         .grow(1.0)
         .min_w(0.0)
-        .gap(tok::space::S2)
-        .child(stage_view::render(s, frames))
-        .child(chat_view::render(s))
-        .child(render_notifications(s))
-        .child(render_audio_panel(s));
+        .min_h(0.0)
+        .gap(theme::current_space(tok::space::S2))
+        .scroll(rune::ScrollSpec::default())
+        .children(resizable_panel(
+            s,
+            "video-stage",
+            PanelAxis::Height,
+            stage_view::render(s, frames),
+        ))
+        .children(resizable_panel(
+            s,
+            "chat-panel",
+            PanelAxis::Height,
+            chat_view::render(s),
+        ))
+        .children(resizable_panel(
+            s,
+            "notifications-card",
+            PanelAxis::Height,
+            render_notifications(s),
+        ))
+        .children(resizable_panel(
+            s,
+            "audio-panel-card",
+            PanelAxis::Height,
+            render_audio_panel(s),
+        ));
 
     if let Some(summary) = render_mumble_summary(s) {
-        workspace = workspace.child(summary);
+        workspace = workspace.children(resizable_panel(
+            s,
+            "mumble-summary-card",
+            PanelAxis::Height,
+            summary,
+        ));
     }
     if let Some(summary) = render_vdo_summary(s) {
-        workspace = workspace.child(summary);
+        workspace = workspace.children(resizable_panel(
+            s,
+            "vdo-summary-card",
+            PanelAxis::Height,
+            summary,
+        ));
     }
     workspace
 }
 
 fn render_notifications(s: &AppState) -> El {
-    let t = tok::theme(true);
-    let mut list = col().key("notifications-list").w_full().gap(tok::space::S1);
+    let t = theme::current_theme();
+    let mut list = col()
+        .key("notifications-list")
+        .w_full()
+        .gap(theme::current_space(tok::space::S1));
     if s.notifications.is_empty() {
         list = list.child(
             text("No notifications")
@@ -46,8 +85,8 @@ fn render_notifications(s: &AppState) -> El {
         for (idx, (level, message)) in s.notifications.iter().enumerate().skip(start).rev() {
             let level_color = match level {
                 NoticeLevel::Info => t.text_secondary,
-                NoticeLevel::Warning => tok::accent(3, true),
-                NoticeLevel::Error => tok::accent(2, true),
+                NoticeLevel::Warning => theme::current_accent(3),
+                NoticeLevel::Error => theme::current_accent(2),
             };
             let prefix = match level {
                 NoticeLevel::Info => "INFO",
@@ -58,7 +97,7 @@ fn render_notifications(s: &AppState) -> El {
                 row()
                     .key(format!("notice-{idx}"))
                     .w_full()
-                    .gap(tok::space::S2)
+                    .gap(theme::current_space(tok::space::S2))
                     .items_start()
                     .child(
                         text(prefix)
@@ -79,8 +118,8 @@ fn render_notifications(s: &AppState) -> El {
     col()
         .key("notifications-card")
         .w_full()
-        .padding(tok::space::S3)
-        .gap(tok::space::S1)
+        .padding(theme::current_space(tok::space::S3))
+        .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)

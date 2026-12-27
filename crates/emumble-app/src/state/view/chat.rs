@@ -1,5 +1,6 @@
 //! Chat tabs, rich-text log, interactive VDO.ninja stream cards, and composer.
 
+use super::super::theme;
 mod cards;
 mod composer;
 mod messages;
@@ -13,14 +14,12 @@ use super::super::{AppState, ChatTab, UiAction};
 use super::widgets::badge;
 
 pub(super) fn render(s: &AppState) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut panel = col()
         .key("chat-panel")
         .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .gap(tok::space::S2)
-        .padding(tok::space::S3)
+        .gap(theme::current_space(tok::space::S2))
+        .padding(theme::current_space(tok::space::S3))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -43,17 +42,19 @@ pub(super) fn render(s: &AppState) -> El {
 }
 
 fn render_tabs(s: &AppState) -> El {
-    let t = tok::theme(true);
-    let mut tabs = row().key("chat-tabs").gap(tok::space::S1);
+    let t = theme::current_theme();
+    let mut tabs = row()
+        .key("chat-tabs")
+        .gap(theme::current_space(tok::space::S1));
     for tab in s.available_chat_tabs() {
         let label = tab_label(s, &tab);
         let unread = s.chat.unread_for(&tab);
         let tab_for_press = tab.clone();
         let key = tab_key(&tab);
         let mut chip = row()
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .items_center()
-            .padding(tok::space::S1)
+            .padding(theme::current_space(tok::space::S1))
             .radius(tok::radius::SM)
             .fill(if s.chat.active_tab == tab {
                 t.control_track
@@ -63,7 +64,7 @@ fn render_tabs(s: &AppState) -> El {
             .border(
                 1.0,
                 if s.chat.active_tab == tab {
-                    tok::accent(4, true)
+                    theme::current_accent(4)
                 } else {
                     t.card_border
                 },
@@ -76,7 +77,7 @@ fn render_tabs(s: &AppState) -> El {
             chip = chip.child(badge(
                 &format!("chat-unread-{key}"),
                 format!("{unread}"),
-                tok::accent(2, true),
+                theme::current_accent(2),
                 t.card,
             ));
         }
@@ -86,13 +87,13 @@ fn render_tabs(s: &AppState) -> El {
 }
 
 fn render_message_list(s: &AppState) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut messages = col()
         .key("chat-messages")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .gap(tok::space::S1)
+        .gap(theme::current_space(tok::space::S1))
         .scroll(rune::ScrollSpec::stick_bottom())
         .child(
             text(format!("Conversation: {}", s.chat.active_tab.label()))

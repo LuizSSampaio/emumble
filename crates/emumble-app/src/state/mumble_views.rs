@@ -1,5 +1,6 @@
 //! Read-only Phase 2 Mumble session, voice, and chat summary card for `rune`.
 
+use super::theme;
 use emumble_core::{RichTextBlock, VoiceTransportKind};
 use rune::tok::{self, type_};
 use rune::{El, col, text};
@@ -52,12 +53,12 @@ pub(super) fn render_mumble_summary(s: &AppState) -> Option<El> {
         return None;
     }
 
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut card = col()
         .key("mumble-summary-card")
         .w_full()
-        .padding(tok::space::S3)
-        .gap(tok::space::S1)
+        .padding(theme::current_space(tok::space::S3))
+        .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)

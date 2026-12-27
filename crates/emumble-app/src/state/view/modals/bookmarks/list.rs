@@ -1,5 +1,6 @@
 //! Saved server list and editable Quick Connect popup body.
 
+use super::super::super::super::theme;
 use emumble_core::{ServerBookmark, ServerEndpointKey, ServerId};
 use rune::tok::{self, type_};
 use rune::{El, ScrollSpec, col, row, text};
@@ -31,7 +32,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     body.push(
         row()
             .key("bookmarks-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "bookmark-add-button",
                 "Add Bookmark",
@@ -54,7 +55,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
 }
 
 fn render_bookmark(s: &AppState, bookmark: &ServerBookmark) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let id = bookmark.id.clone();
     let endpoint = ServerEndpointKey::new(&bookmark.host, bookmark.port).ok();
     let ping = endpoint
@@ -72,7 +73,7 @@ fn render_bookmark(s: &AppState, bookmark: &ServerBookmark) -> El {
         .key(format!("bookmark-row-{id}"))
         .w_full()
         .gap(2.0)
-        .padding(tok::space::S2)
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -114,7 +115,7 @@ fn render_bookmark(s: &AppState, bookmark: &ServerBookmark) -> El {
         row()
             .key(format!("bookmark-actions-{id}"))
             .w_full()
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 &format!("bookmark-edit-{id}"),
                 "Edit",
@@ -153,7 +154,7 @@ fn render_credential(
     username: &str,
     password: Option<&str>,
 ) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let key = if index == 0 {
         format!("bookmark-connect-{bookmark_id}")
     } else {
@@ -167,9 +168,9 @@ fn render_credential(
     row()
         .key(format!("bookmark-credential-{bookmark_id}-{index}"))
         .w_full()
-        .gap(tok::space::S1)
+        .gap(theme::current_space(tok::space::S1))
         .items_center()
-        .padding(tok::space::S1)
+        .padding(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .child(
@@ -189,7 +190,7 @@ fn render_credential(
 }
 
 fn render_quick_connect(s: &AppState) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let form = &s.quick_connect;
     let host = text_field(
         "quick-connect-host",
@@ -252,7 +253,7 @@ fn render_quick_connect(s: &AppState) -> El {
         .key("quick-connect-form")
         .w_full()
         .gap(4.0)
-        .padding(tok::space::S3)
+        .padding(theme::current_space(tok::space::S3))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .child(text("Quick Connect").font(type_::SECTION).color(t.text))

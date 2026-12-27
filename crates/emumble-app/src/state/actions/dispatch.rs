@@ -3,6 +3,7 @@
 use super::UiAction;
 use super::bookmarks::dispatch as bookmarks_dispatch;
 use super::chat::dispatch as chat_dispatch;
+use super::panels::dispatch as panels_dispatch;
 use super::settings::dispatch as settings_dispatch;
 use super::stage::dispatch as stage_dispatch;
 use super::tree::dispatch as tree_dispatch;
@@ -99,6 +100,7 @@ impl AppState {
             action @ (UiAction::OpenSettings
             | UiAction::CloseSettings
             | UiAction::SelectSettingsTab(_)
+            | UiAction::ClearSettingsSearch
             | UiAction::UpdateSettingsDraft(_)
             | UiAction::SaveSettings
             | UiAction::ResetSettingsDraft
@@ -106,6 +108,7 @@ impl AppState {
             | UiAction::CompletePttCapture(_)
             | UiAction::StartAudioPreview
             | UiAction::StopAudioPreview
+            | UiAction::RefreshAudioDevices
             | UiAction::SetSelfMute(_)
             | UiAction::SetSelfDeaf(_)
             | UiAction::ToggleSelfMute
@@ -114,6 +117,9 @@ impl AppState {
             | UiAction::ShowWindow
             | UiAction::HideWindow
             | UiAction::Quit) => settings_dispatch(self, action),
+            action @ (UiAction::ResizePanel { .. }
+            | UiAction::ResizePanelBy { .. }
+            | UiAction::ResetPanelSize(_)) => panels_dispatch(self, action),
         }
     }
 }

@@ -161,4 +161,29 @@ impl AppState {
             .copied()
             .unwrap_or(0)
     }
+
+    /// Returns the rendered size of any panel, defaulting new panels automatically.
+    pub fn panel_size(&self, panel_id: &str) -> f32 {
+        self.panels.size(panel_id)
+    }
+
+    /// Every panel id, including newly created ones, is resizable by default.
+    pub fn is_panel_resizable(&self, panel_id: &str) -> bool {
+        self.panels.is_resizable(panel_id)
+    }
+
+    /// Sets a panel's size in logical points, clamping to shared bounds.
+    pub fn resize_panel(&mut self, panel_id: &str, size: f32) -> bool {
+        self.panels.set_size(panel_id, size)
+    }
+
+    /// Resizes a panel by a relative delta from its current size.
+    pub fn resize_panel_by(&mut self, panel_id: &str, delta: f32) -> bool {
+        self.panels.resize_by(panel_id, delta)
+    }
+
+    /// Resets a panel to its default size.
+    pub fn reset_panel_size(&mut self, panel_id: &str) -> bool {
+        self.panels.reset(panel_id)
+    }
 }

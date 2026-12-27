@@ -1,5 +1,6 @@
 //! Bottom status bar: local mic VU meter, PTT/VAD state, and transport/RTT indicator.
 
+use super::super::theme;
 use emumble_core::{NoticeLevel, VoiceTransportKind};
 use rune::tok::{self, type_};
 use rune::{El, col, el, row, text};
@@ -8,7 +9,7 @@ use super::super::AppState;
 use super::widgets::badge;
 
 pub(super) fn render(s: &AppState) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let meter = &s.audio_meter;
     let frac = (f32::from(meter.input_rms_bp.min(10_000)) / 10_000.0).clamp(0.0, 1.0);
     let mut vu = row()
@@ -24,9 +25,9 @@ pub(super) fn render(s: &AppState) -> El {
                 .grow(frac.max(0.02))
                 .radius(4.0)
                 .fill(if meter.transmitting {
-                    tok::accent(4, true)
+                    theme::current_accent(4)
                 } else {
-                    tok::accent(0, true)
+                    theme::current_accent(0)
                 }),
         );
         if frac < 1.0 {
@@ -58,9 +59,9 @@ pub(super) fn render(s: &AppState) -> El {
     let mut bar = row()
         .key("bottom-status-bar")
         .w_full()
-        .gap(tok::space::S2)
+        .gap(theme::current_space(tok::space::S2))
         .items_center()
-        .padding(tok::space::S2)
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -75,7 +76,7 @@ pub(super) fn render(s: &AppState) -> El {
             "status-ptt-vad-badge",
             ptt_vad_label,
             if meter.transmitting {
-                tok::accent(4, true)
+                theme::current_accent(4)
             } else {
                 t.text_secondary
             },
@@ -91,7 +92,7 @@ pub(super) fn render(s: &AppState) -> El {
         bar = bar.child(badge(
             "status-self-muted",
             "Self Muted",
-            tok::accent(3, true),
+            theme::current_accent(3),
             t.control_track,
         ));
     }
@@ -99,7 +100,7 @@ pub(super) fn render(s: &AppState) -> El {
         bar = bar.child(badge(
             "status-self-deafened",
             "Self Deafened",
-            tok::accent(3, true),
+            theme::current_accent(3),
             t.control_track,
         ));
     }

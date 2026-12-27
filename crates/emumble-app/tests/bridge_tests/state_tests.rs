@@ -1,4 +1,7 @@
-use emumble_app::state::{AppState, ChatState, ChatTab, MAX_NOTIFICATIONS, PendingTofuChallenge};
+use emumble_app::state::{
+    AppState, ChatState, ChatTab, DEFAULT_PANEL_SIZE, MAX_NOTIFICATIONS, MAX_PANEL_SIZE,
+    MIN_PANEL_SIZE, PanelAxis, PendingTofuChallenge, UiAction, panel_resize_handle_key,
+};
 use emumble_core::{AppEvent, ConnectionPhase, NoticeLevel};
 
 use crate::helpers::{sample_cert, sample_endpoint};
@@ -168,4 +171,72 @@ fn chat_state_history_tabs_unread_and_recall_bounds() {
     assert_eq!(chat.recall_next().as_deref(), Some(""));
     assert_eq!(chat.history_index, None);
     assert!(chat.composer.is_empty());
+}
+
+#[test]
+fn app_state_panel_resize_defaults_actions_and_bounds() {
+    let mut state = AppState::default();
+    for panel_id in [
+        "channel-tree-sidebar",
+        "video-stage",
+        "chat-panel",
+        "notifications-card",
+        "audio-panel-card",
+        "mumble-summary-card",
+        "vdo-summary-card",
+        "future-panel",
+    ] {
+        assert!(state.is_panel_resizable(panel_id));
+        assert_eq!(state.panel_size(panel_id), DEFAULT_PANEL_SIZE);
+        assert_eq!(
+            panel_resize_handle_key(panel_id),
+            format!("{panel_id}-resize-handle")
+        );
+    }
+    assert!(state.panels.is_resizable("unregistered"));
+
+    assert!(state.dispatch(UiAction::ResizePanel {
+        panel_id: "future-panel".to_owned(),
+        size: 333.0,
+    }));
+    assert_eq!(state.panel_size("future-panel"), 333.0);
+    assert!(state.dispatch(UiAction::ResizePanelBy {
+        panel_id: "future-panel".to_owned(),
+        delta: -33.0,
+    }));
+    assert_eq!(state.panel_size("future-panel"), 300.0);
+
+    state.dispatch(UiAction::ResizePanel {
+        panel_id: "future-panel".to_owned(),
+        size: 1.0,
+    });
+    assert_eq!(state.panel_size("future-panel"), MIN_PANEL_SIZE);
+    state.dispatch(UiAction::ResizePanel {
+        panel_id: "future-panel".to_owned(),
+        size: MAX_PANEL_SIZE + 10_000.0,
+    });
+    assert_eq!(state.panel_size("future-panel"), MAX_PANEL_SIZE);
+    state.dispatch(UiAction::ResizePanel {
+        panel_id: "future-panel".to_owned(),
+        size: f32::NAN,
+    });
+    assert_eq!(state.panel_size("future-panel"), DEFAULT_PANEL_SIZE);
+
+    state.dispatch(UiAction::ResizePanel {
+        panel_id: "future-panel".to_owned(),
+        size: 310.0,
+    });
+    assert!(state.dispatch(UiAction::ResetPanelSize("future-panel".to_owned())));
+    assert_eq!(state.panel_size("future-panel"), DEFAULT_PANEL_SIZE);
+
+    let mut horizontal = AppState::default();
+    horizontal.resize_panel("a", 200.0);
+    horizontal.resize_panel("b", 420.0);
+    assert_eq!(horizontal.panel_size("a"), 200.0);
+    assert_eq!(horizontal.panel_size("b"), 420.0);
+    assert!(horizontal.panels.reset_all());
+    assert_eq!(horizontal.panel_size("a"), DEFAULT_PANEL_SIZE);
+    assert_eq!(horizontal.panel_size("b"), DEFAULT_PANEL_SIZE);
+    assert_eq!(PanelAxis::Width, PanelAxis::default());
+    assert_ne!(PanelAxis::Width, PanelAxis::Height);
 }

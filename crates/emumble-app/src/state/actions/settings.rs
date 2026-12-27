@@ -15,7 +15,9 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
                 state.settings_panel.draft = state.settings.clone();
             }
             state.settings_panel.open = true;
+            state.settings_panel.search.clear();
             state.settings_panel.save_error = None;
+            state.queue_command(BackendCommand::RefreshAudioDevices);
             true
         }
         UiAction::CloseSettings => {
@@ -25,15 +27,23 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.settings_panel.open = false;
             state.settings_panel.ptt_capture_active = false;
             state.settings_panel.dirty = false;
+            state.settings_panel.search.clear();
             state.settings_panel.draft = state.settings.clone();
             had
         }
         UiAction::SelectSettingsTab(tab) => {
+            let had_search = !state.settings_panel.search.is_empty();
+            state.settings_panel.search.clear();
             if state.settings_panel.tab == tab {
-                return false;
+                return had_search;
             }
             state.settings_panel.tab = tab;
             true
+        }
+        UiAction::ClearSettingsSearch => {
+            let had = !state.settings_panel.search.is_empty();
+            state.settings_panel.search.clear();
+            had
         }
         UiAction::UpdateSettingsDraft(snapshot) => {
             let dirty = snapshot != state.settings;
@@ -80,6 +90,10 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         }
         UiAction::StopAudioPreview => {
             state.queue_command(BackendCommand::StopAudioPreview);
+            true
+        }
+        UiAction::RefreshAudioDevices => {
+            state.queue_command(BackendCommand::RefreshAudioDevices);
             true
         }
         UiAction::SetSelfMute(muted) => {

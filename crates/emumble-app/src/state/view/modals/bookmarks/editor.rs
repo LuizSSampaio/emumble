@@ -1,5 +1,7 @@
 //! Bookmark editor popup with editable server fields and saved username/password rows.
 
+use super::super::super::super::theme;
+
 use rune::tok::{self, type_};
 use rune::{El, ScrollSpec, col, row, text};
 
@@ -144,14 +146,14 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             text(err.clone())
                 .key("bookmark-editor-error")
                 .font(type_::LABEL)
-                .color(tok::accent(2, true))
+                .color(theme::current_accent(2))
                 .wrap(),
         );
     }
     body.push(
         row()
             .key("bookmark-editor-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "bookmark-editor-save",
                 "Save Bookmark",
@@ -237,7 +239,7 @@ fn render_credential_row(
     row()
         .key(format!("bookmark-editor-credential-{idx}"))
         .w_full()
-        .gap(tok::space::S1)
+        .gap(theme::current_space(tok::space::S1))
         .items_end()
         .child(col().grow(1.0).gap(2.0).child(username))
         .child(col().grow(1.0).gap(2.0).child(password))

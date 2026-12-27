@@ -13,14 +13,14 @@ use super::super::AppState;
 use super::context_menu;
 
 pub(super) fn render(s: &AppState) -> Vec<El> {
+    if let Some(settings) = settings::render(s) {
+        return vec![settings];
+    }
     let mut modals = Vec::new();
     if let Some(el) = tofu::render(s) {
         modals.push(el);
     }
     if let Some(el) = bookmarks::render(s) {
-        modals.push(el);
-    }
-    if let Some(el) = settings::render(s) {
         modals.push(el);
     }
     if let Some(el) = identity::render(s) {

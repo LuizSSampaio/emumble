@@ -1,5 +1,6 @@
 //! Shared small builders for the Rune shell views.
 
+use super::super::theme;
 use rune::tok::{self, type_};
 use rune::{Color, El, TextEdit, Tx, col, el, row, text, text_input};
 
@@ -7,15 +8,15 @@ use crate::state::{AppState, UiAction};
 
 pub(super) fn button(key: &str, label: impl Into<String>, action: UiAction) -> El {
     el().key(key.to_owned())
-        .px(tok::space::S3)
-        .py(tok::space::S1)
+        .px(theme::current_space(tok::space::S3))
+        .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
-        .fill(tok::theme(true).control_track)
-        .border(1.0, tok::theme(true).card_border)
+        .fill(theme::current_theme().control_track)
+        .border(1.0, theme::current_theme().card_border)
         .child(
             text(label.into())
                 .font(type_::LABEL)
-                .color(tok::theme(true).text),
+                .color(theme::current_theme().text),
         )
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
@@ -25,7 +26,7 @@ pub(super) fn button(key: &str, label: impl Into<String>, action: UiAction) -> E
 pub(super) fn badge(key: &str, label: impl Into<String>, color: Color, fill: Color) -> El {
     row()
         .key(key.to_owned())
-        .px(tok::space::S2)
+        .px(theme::current_space(tok::space::S2))
         .py(2.0)
         .radius(tok::radius::SM)
         .fill(fill)
@@ -38,12 +39,12 @@ pub(super) fn badge(key: &str, label: impl Into<String>, color: Color, fill: Col
 }
 
 pub(super) fn card(key: &str, title: impl Into<String>, children: Vec<El>) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut card = col()
         .key(key.to_owned())
         .w_full()
-        .padding(tok::space::S3)
-        .gap(tok::space::S1)
+        .padding(theme::current_space(tok::space::S3))
+        .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -59,7 +60,7 @@ pub(super) fn card(key: &str, title: impl Into<String>, children: Vec<El>) -> El
 }
 
 pub(super) fn line(key: &str, label: impl Into<String>, secondary: bool) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     text(label.into())
         .key(key.to_owned())
         .font(type_::LABEL)
@@ -68,11 +69,11 @@ pub(super) fn line(key: &str, label: impl Into<String>, secondary: bool) -> El {
 }
 
 fn modal_content(key: &str, title: &str, body: Vec<El>, close_action: UiAction) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut content = col()
         .key(key.to_owned())
-        .padding(tok::space::S6)
-        .gap(tok::space::S2)
+        .padding(theme::current_space(tok::space::S6))
+        .gap(theme::current_space(tok::space::S2))
         .radius(tok::radius::LG)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -106,7 +107,7 @@ pub(super) fn popup_shell(
     close_action: UiAction,
     focus_return: &str,
 ) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let close_for_modal = close_action.clone();
     let close_for_escape = close_action.clone();
     let dialog = modal_content(key, title, body, close_action)
@@ -121,15 +122,15 @@ pub(super) fn popup_shell(
             s.dispatch(close_for_escape.clone());
         })
         .focus_return(focus_return.to_owned());
+    let scrim = if theme::current_dark() {
+        Color::BLACK.alpha(0.62)
+    } else {
+        Color::BLACK.alpha(0.32)
+    };
     el().key(format!("{key}-backdrop"))
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .center()
-        .fill(Color {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: 0.48,
-        })
+        .fill(scrim)
         .child(dialog)
 }
 
@@ -140,8 +141,8 @@ pub(super) fn text_field(
     placeholder: &str,
     invalid: bool,
 ) -> El {
-    let t = tok::theme(true);
-    let invalid_color = tok::accent(2, true);
+    let t = theme::current_theme();
+    let invalid_color = theme::current_accent(2);
     text_input(edit, type_::BODY)
         .key(key.to_owned())
         .label(label.to_owned())
@@ -150,7 +151,7 @@ pub(super) fn text_field(
         .single_line()
         .w_full()
         .h(32.0)
-        .px(tok::space::S2)
+        .px(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.bg)
         .border(
@@ -164,12 +165,12 @@ pub(super) fn text_field(
         .focus_border(if invalid {
             invalid_color
         } else {
-            tok::accent(4, true)
+            theme::current_accent(4)
         })
 }
 
 pub(super) fn input_row(key: &str, label: &str, field: El) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     col()
         .key(format!("{key}-row"))
         .w_full()

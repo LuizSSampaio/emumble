@@ -1,15 +1,21 @@
 //! Pure UI state models for the Phase 6 Rune shell.
 
 mod chat;
+mod panels;
 mod shell;
 mod shell_fields;
 mod stage;
 mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
+pub use panels::{
+    DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, MIN_PANEL_SIZE, PANEL_RESIZE_HANDLE_SUFFIX,
+    PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, panel_resize_handle_key,
+    sanitize_panel_size,
+};
 pub use shell::{
     BookmarkCredentialDraft, BookmarkEditor, IdentityManagerState, QuickConnectForm,
-    SettingsPanelState, SettingsTab, UiEffect,
+    SettingsPanelState, SettingsSearch, SettingsTab, UiEffect,
 };
 pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};
 pub use tree::{

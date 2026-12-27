@@ -1,5 +1,6 @@
 //! Top action bar with connection status, self mute/deafen, share, and settings controls.
 
+use super::super::theme;
 use rune::tok::{self, type_};
 use rune::{El, row, text};
 
@@ -7,7 +8,7 @@ use super::super::{AppState, UiAction};
 use super::widgets::{badge, button};
 
 pub(super) fn render(s: &AppState) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let channel_label = s
         .current_channel_id()
         .and_then(|id| s.channels.get(&id))
@@ -18,16 +19,16 @@ pub(super) fn render(s: &AppState) -> El {
     row()
         .key("top-action-bar")
         .w_full()
-        .gap(tok::space::S2)
+        .gap(theme::current_space(tok::space::S2))
         .items_center()
         .justify_between()
-        .padding(tok::space::S2)
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
             row()
-                .gap(tok::space::S2)
+                .gap(theme::current_space(tok::space::S2))
                 .items_center()
                 .child(
                     text("emumble")
@@ -44,7 +45,7 @@ pub(super) fn render(s: &AppState) -> El {
                     "server-channel-status",
                     status,
                     if s.is_connected() {
-                        tok::accent(4, true)
+                        theme::current_accent(4)
                     } else {
                         t.text_secondary
                     },
@@ -53,7 +54,7 @@ pub(super) fn render(s: &AppState) -> El {
         )
         .child(
             row()
-                .gap(tok::space::S1)
+                .gap(theme::current_space(tok::space::S1))
                 .items_center()
                 .child(button(
                     "self-mute-button",
