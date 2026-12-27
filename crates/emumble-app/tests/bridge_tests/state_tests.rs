@@ -1,4 +1,4 @@
-use emumble_app::state::{AppState, MAX_NOTIFICATIONS, PendingTofuChallenge};
+use emumble_app::state::{AppState, ChatState, ChatTab, MAX_NOTIFICATIONS, PendingTofuChallenge};
 use emumble_core::{AppEvent, ConnectionPhase, NoticeLevel};
 
 use crate::helpers::{sample_cert, sample_endpoint};
@@ -135,4 +135,37 @@ fn app_state_notifications_bounded_fifo_and_equality() {
         }));
     }
     assert_eq!(same.notifications.len(), MAX_NOTIFICATIONS);
+}
+
+#[test]
+fn chat_state_history_tabs_unread_and_recall_bounds() {
+    let mut chat = ChatState::default();
+    assert_eq!(chat.active_tab, ChatTab::Channel(0));
+    assert!(!chat.record_incoming(&ChatTab::Channel(0)));
+    assert!(chat.record_incoming(&ChatTab::Channel(4)));
+    assert!(chat.record_incoming(&ChatTab::Private(7)));
+    assert!(chat.record_incoming(&ChatTab::Channel(4)));
+    assert_eq!(chat.unread_for(&ChatTab::Channel(4)), 2);
+    assert_eq!(chat.unread_total(), 3);
+    assert!(chat.switch_tab(ChatTab::Channel(4)));
+    assert_eq!(chat.unread_for(&ChatTab::Channel(4)), 0);
+    assert!(!chat.switch_tab(ChatTab::Channel(4)));
+    chat.mark_read(&ChatTab::Private(7));
+    assert_eq!(chat.unread_total(), 0);
+    assert_eq!(ChatTab::Channel(4).label(), "Channel 4");
+    assert_eq!(ChatTab::Server.label(), "Server");
+    assert_eq!(ChatTab::Private(7).label(), "DM #7");
+
+    assert_eq!(chat.recall_previous(), None);
+    chat.history = vec!["one".to_owned(), "two".to_owned(), "three".to_owned()];
+    assert_eq!(chat.recall_previous().as_deref(), Some("three"));
+    assert_eq!(chat.composer, "three");
+    assert_eq!(chat.recall_previous().as_deref(), Some("two"));
+    assert_eq!(chat.recall_previous().as_deref(), Some("one"));
+    assert_eq!(chat.recall_previous().as_deref(), Some("one"));
+    assert_eq!(chat.recall_next().as_deref(), Some("two"));
+    assert_eq!(chat.recall_next().as_deref(), Some("three"));
+    assert_eq!(chat.recall_next().as_deref(), Some(""));
+    assert_eq!(chat.history_index, None);
+    assert!(chat.composer.is_empty());
 }
