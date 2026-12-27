@@ -14,6 +14,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             if !state.settings_panel.dirty {
                 state.settings_panel.draft = state.settings.clone();
             }
+            state.identity_manager.open = false;
             state.settings_panel.open = true;
             state.settings_panel.search.clear();
             state.settings_panel.save_error = None;

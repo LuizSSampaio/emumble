@@ -45,7 +45,6 @@ fn shell_controls_and_badges_include_icons() {
         "self-mute-icon",
         "self-deafen-icon",
         "share-screen-icon",
-        "client-certificates-icon",
         "settings-button-icon",
         "channel-tree-icon",
         "channel-create-button-icon",

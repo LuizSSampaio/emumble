@@ -109,14 +109,6 @@ pub(super) fn render(s: &AppState) -> El {
                     UiAction::OpenSharePicker,
                 ))
                 .child(icon_button(
-                    "client-certificates-button",
-                    "client-certificates-icon",
-                    "Certificates",
-                    &icons::CERTIFICATE,
-                    theme::current_accent(0),
-                    UiAction::OpenIdentityManager,
-                ))
-                .child(icon_button(
                     "settings-button",
                     "settings-button-icon",
                     "Settings",

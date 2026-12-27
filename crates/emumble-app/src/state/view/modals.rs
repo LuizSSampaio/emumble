@@ -13,6 +13,9 @@ use super::super::AppState;
 use super::context_menu;
 
 pub(super) fn render(s: &AppState) -> Vec<El> {
+    if let Some(el) = identity::render(s) {
+        return vec![el];
+    }
     if let Some(settings) = settings::render(s) {
         return vec![settings];
     }
@@ -21,9 +24,6 @@ pub(super) fn render(s: &AppState) -> Vec<El> {
         modals.push(el);
     }
     if let Some(el) = bookmarks::render(s) {
-        modals.push(el);
-    }
-    if let Some(el) = identity::render(s) {
         modals.push(el);
     }
     if let Some(el) = moderation::render(s) {

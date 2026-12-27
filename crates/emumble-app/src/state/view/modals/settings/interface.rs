@@ -5,8 +5,8 @@ use emumble_core::config::{UiDensity, UiTheme};
 use rune::tok::{self, type_};
 use rune::{El, row, text};
 
-use super::super::super::super::AppState;
 use super::super::super::super::theme;
+use super::super::super::super::{AppState, UiAction};
 use super::controls::{
     Filter, secondary_button, section, setting_row, space, toggle_control, update_choice,
 };
@@ -34,6 +34,13 @@ pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
         tray_rows(&draft, filter),
     ) {
         out.push(tray);
+    }
+    if let Some(certificates) = section(
+        "settings-certificates-section",
+        "Certificates",
+        certificate_rows(&draft, filter),
+    ) {
+        out.push(certificates);
     }
     out
 }
@@ -170,6 +177,32 @@ fn shortcut_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>
                 )),
         ),
     ]
+}
+
+fn certificate_rows(_draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
+    vec![setting_row(
+        "settings-client-certificates",
+        filter,
+        "Client certificates",
+        "Manage client certificate identities for mutual TLS authentication (generate, import .p12/.pem, export).",
+        &[
+            "certificates",
+            "certificate",
+            "client",
+            "identity",
+            "tls",
+            "mtls",
+            "security",
+            "p12",
+            "pem",
+            "advanced",
+        ],
+        secondary_button(
+            "settings-certificates-button",
+            "Certificates",
+            UiAction::OpenIdentityManager,
+        ),
+    )]
 }
 
 fn tray_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
