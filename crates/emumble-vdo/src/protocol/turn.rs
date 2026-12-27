@@ -81,7 +81,7 @@ pub fn select_turn_servers(
         if cand.urls.is_empty() {
             continue;
         }
-        let diff = (cand.tz_offset_minutes - tz_offset_minutes).abs() % 1440;
+        let diff = (i64::from(cand.tz_offset_minutes) - i64::from(tz_offset_minutes)).abs() % 1440;
         let dist = diff.min(1440 - diff);
         let is_tcp = cand.urls.iter().any(|u| {
             let l = u.to_ascii_lowercase();

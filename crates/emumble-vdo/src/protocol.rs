@@ -12,6 +12,8 @@ pub mod turn;
 pub mod wire;
 
 #[cfg(test)]
+mod turn_tests;
+#[cfg(test)]
 mod vectors_tests;
 
 pub use crypto::{
