@@ -30,7 +30,7 @@ pub(super) fn try_handle_bookmark_command(
                 let res = add_fallback(&mut guard.bookmarks, bookmark);
                 res.map(|()| guard.bookmarks.clone())
             };
-            emit_result(res, services, fallback, events);
+            emit_result(res, events);
             None
         }
         BackendCommand::UpdateBookmark(bookmark) => {
@@ -45,7 +45,7 @@ pub(super) fn try_handle_bookmark_command(
                 let res = update_fallback(&mut guard.bookmarks, bookmark);
                 res.map(|()| guard.bookmarks.clone())
             };
-            emit_result(res, services, fallback, events);
+            emit_result(res, events);
             None
         }
         BackendCommand::RemoveBookmark { id } => {
@@ -60,7 +60,7 @@ pub(super) fn try_handle_bookmark_command(
                 let res = remove_fallback(&mut guard.bookmarks, &id);
                 res.map(|()| guard.bookmarks.clone())
             };
-            emit_result(res, services, fallback, events);
+            emit_result(res, events);
             None
         }
         BackendCommand::ReorderBookmarks { ordered_ids } => {
@@ -75,7 +75,7 @@ pub(super) fn try_handle_bookmark_command(
                 let res = reorder_fallback(&mut guard.bookmarks, &ordered_ids);
                 res.map(|()| guard.bookmarks.clone())
             };
-            emit_result(res, services, fallback, events);
+            emit_result(res, events);
             None
         }
         other => Some(other),
@@ -145,12 +145,7 @@ fn reorder_fallback(
     Ok(())
 }
 
-fn emit_result(
-    res: Result<Vec<ServerBookmark>, EmumbleError>,
-    _services: &LiveServices,
-    _fallback: &Arc<Mutex<FallbackState>>,
-    events: &EventEmitter,
-) {
+fn emit_result(res: Result<Vec<ServerBookmark>, EmumbleError>, events: &EventEmitter) {
     match res {
         Ok(list) => {
             events.emit(AppEvent::BookmarksUpdated(list));

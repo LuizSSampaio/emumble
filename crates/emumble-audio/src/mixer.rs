@@ -6,6 +6,7 @@ pub mod meters;
 use emumble_core::ids::UserKey;
 
 use crate::ports::{AuxiliaryAudioTrack, SpeakerAudioFrame};
+use crate::sanitize::sanitize_sample;
 use crate::traits::{
     AudioError, AudioMixerSnapshot, DEFAULT_GAIN, INTERNAL_FRAME_SAMPLES_MONO, validate_gain,
 };
@@ -14,11 +15,6 @@ use meters::{SpeakerEntry, compute_rms_peak};
 
 /// Number of interleaved samples in a 10 ms 48 kHz stereo frame (`480 * 2`).
 pub const STEREO_10MS_SAMPLES: usize = INTERNAL_FRAME_SAMPLES_MONO * 2;
-
-#[inline]
-fn sanitize(sample: f32) -> f32 {
-    if sample.is_finite() { sample } else { 0.0 }
-}
 
 /// Real-time 48 kHz stereo multi-speaker mixer with per-user overrides and soft peak limiting.
 pub struct MultiSpeakerMixer {
@@ -148,7 +144,7 @@ impl MultiSpeakerMixer {
 
             if ch_count == 1 {
                 for i in 0..avail_frames {
-                    let s = sanitize(frame.pcm_48khz[i]) * gain;
+                    let s = sanitize_sample(frame.pcm_48khz[i]) * gain;
                     self.mix_scratch[i * 2] += s;
                     self.mix_scratch[i * 2 + 1] += s;
                     entry.record_sample(s);
@@ -156,8 +152,8 @@ impl MultiSpeakerMixer {
             } else {
                 for i in 0..avail_frames {
                     let base = i * ch_count;
-                    let left = sanitize(frame.pcm_48khz[base]) * gain;
-                    let right = sanitize(frame.pcm_48khz[base + 1]) * gain;
+                    let left = sanitize_sample(frame.pcm_48khz[base]) * gain;
+                    let right = sanitize_sample(frame.pcm_48khz[base + 1]) * gain;
                     self.mix_scratch[i * 2] += left;
                     self.mix_scratch[i * 2 + 1] += right;
                     entry.record_sample(0.5 * (left + right));
@@ -180,12 +176,12 @@ impl MultiSpeakerMixer {
                 .pull_48khz_stereo(&mut self.aux_scratch)
                 .min(STEREO_10MS_SAMPLES);
             for i in 0..written {
-                self.mix_scratch[i] += sanitize(self.aux_scratch[i]) * aux_gain;
+                self.mix_scratch[i] += sanitize_sample(self.aux_scratch[i]) * aux_gain;
             }
         }
 
         for sample in &mut self.mix_scratch {
-            *sample = sanitize(*sample) * self.master_gain;
+            *sample = sanitize_sample(*sample) * self.master_gain;
         }
         let limiter_engaged = self.limiter.process_in_place(&mut self.mix_scratch);
         out_48khz_stereo[..STEREO_10MS_SAMPLES].copy_from_slice(&self.mix_scratch);

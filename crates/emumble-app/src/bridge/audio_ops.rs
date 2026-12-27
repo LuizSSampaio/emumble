@@ -162,27 +162,7 @@ pub(super) fn handle_set_participant_gain(
         return;
     }
 
-    if let (Some(server_id), Some(store)) = (
-        services.audio_bridge.active_bookmark_id(),
-        services.config_store.as_ref(),
-    ) {
-        let key = UserOverrideKey::new(server_id, user.clone());
-        let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
-        let (_, current_muted) = guard.effective_user_override(&key);
-        if let Err(err) = guard
-            .set_user_override_values(key, gain, current_muted)
-            .and_then(|()| guard.save_user_overrides())
-        {
-            events.emit(AppEvent::Notification {
-                level: NoticeLevel::Error,
-                message: format!("Failed to save user gain override: {err}"),
-            });
-        } else {
-            services
-                .audio_bridge
-                .record_applied_override(&user, gain, current_muted);
-        }
-    }
+    save_participant_override(services, &user, Some(gain), None, events, "gain");
 
     events.emit(AppEvent::AudioMixerUpdated(mixer_to_dto(
         services.audio.mixer_snapshot(),
@@ -203,31 +183,47 @@ pub(super) fn handle_set_participant_muted(
         return;
     }
 
-    if let (Some(server_id), Some(store)) = (
-        services.audio_bridge.active_bookmark_id(),
-        services.config_store.as_ref(),
-    ) {
-        let key = UserOverrideKey::new(server_id, user.clone());
-        let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
-        let (current_vol, _) = guard.effective_user_override(&key);
-        if let Err(err) = guard
-            .set_user_override_values(key, current_vol, muted)
-            .and_then(|()| guard.save_user_overrides())
-        {
-            events.emit(AppEvent::Notification {
-                level: NoticeLevel::Error,
-                message: format!("Failed to save user mute override: {err}"),
-            });
-        } else {
-            services
-                .audio_bridge
-                .record_applied_override(&user, current_vol, muted);
-        }
-    }
+    save_participant_override(services, &user, None, Some(muted), events, "mute");
 
     events.emit(AppEvent::AudioMixerUpdated(mixer_to_dto(
         services.audio.mixer_snapshot(),
     )));
+}
+
+fn save_participant_override(
+    services: &LiveServices,
+    user: &UserKey,
+    gain: Option<f32>,
+    muted: Option<bool>,
+    events: &EventEmitter,
+    field_label: &str,
+) {
+    let (Some(server_id), Some(store)) = (
+        services.audio_bridge.active_bookmark_id(),
+        services.config_store.as_ref(),
+    ) else {
+        return;
+    };
+    let key = UserOverrideKey::new(server_id, user.clone());
+    let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
+    let (current_gain, current_muted) = guard.effective_user_override(&key);
+    let gain = gain.unwrap_or(current_gain);
+    let muted = muted.unwrap_or(current_muted);
+    let result = guard
+        .set_user_override_values(key, gain, muted)
+        .and_then(|()| guard.save_user_overrides());
+    drop(guard);
+    match result {
+        Ok(()) => services
+            .audio_bridge
+            .record_applied_override(user, gain, muted),
+        Err(err) => {
+            events.emit(AppEvent::Notification {
+                level: NoticeLevel::Error,
+                message: format!("Failed to save user {field_label} override: {err}"),
+            });
+        }
+    }
 }
 
 pub(super) fn handle_set_ptt_active(services: &LiveServices, active: bool, events: &EventEmitter) {

@@ -6,14 +6,10 @@ use emumble_core::events::MumbleServerConfig;
 use super::render::{
     format_badge, render_text_message, truncate_chars, truncate_label_with_ellipsis,
 };
-use super::{is_valid_safe_token, sanitize_badge_text};
+use super::{build_viewer_url, is_valid_safe_token, sanitize_badge_text};
 use crate::discovery::{AnnouncementInput, DiscoveryOp};
-use crate::protocol::sanitize::{
-    PasswordMode, encode_uri_component, sanitize_label, sanitize_password,
-};
+use crate::protocol::sanitize::{PasswordMode, encode_uri_component, sanitize_label};
 use crate::traits::{MAX_STREAM_ID_LEN, VdoError, VdoRoomId};
-
-const DEFAULT_VIEWER_ORIGIN: &str = "https://vdo.ninja/";
 
 /// Formats a Murmur-safe stream start announcement honoring `allow_html` and `message_length`.
 pub fn format_announcement(
@@ -64,7 +60,7 @@ fn format_with_op(
         return Err(VdoError::Validation("label must not be empty".to_owned()).into());
     }
     let sanitized_quality = sanitize_badge_text(input.quality_summary);
-    let base_url = build_base_url(
+    let base_url = build_viewer_url(
         input.stream_id,
         room_id.as_ref().map(VdoRoomId::as_str),
         input.password_mode,
@@ -175,31 +171,6 @@ fn try_fit_with_mode(
     }
     let minimal = render(allow_html, "", "", "", false);
     (minimal.len() <= limit).then_some(minimal)
-}
-
-fn build_base_url(
-    stream_id: &str,
-    room_id: Option<&str>,
-    pw_mode: &PasswordMode,
-    include_password: bool,
-) -> String {
-    let mut url = format!("{DEFAULT_VIEWER_ORIGIN}?view={stream_id}");
-    if let Some(room) = room_id {
-        url.push_str("&room=");
-        url.push_str(room);
-    }
-    match pw_mode {
-        PasswordMode::Disabled => url.push_str("&password=false"),
-        PasswordMode::Custom(pw) if include_password => {
-            let encoded = sanitize_password(pw);
-            if !encoded.is_empty() {
-                url.push_str("&password=");
-                url.push_str(&encoded);
-            }
-        }
-        PasswordMode::Default | PasswordMode::Custom(_) => {}
-    }
-    url
 }
 
 fn build_fragment(

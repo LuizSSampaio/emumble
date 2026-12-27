@@ -79,8 +79,6 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
                 .iter()
                 .find(|user| user.session == snapshot.own_session)
                 .map(|user| user.channel_id);
-            let active_changed =
-                own_channel.is_some() && state.channel_tree.active_channel != own_channel;
             state.channel_tree.active_channel = own_channel;
             if let Some(ch) = own_channel {
                 state.channel_tree.selected_channel = Some(ch);
@@ -98,7 +96,6 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
             state.permissions = snapshot.permissions.iter().copied().collect();
             state.server_snapshot = Some(snapshot);
             state.apply_chat_route();
-            let _ = active_changed;
             true
         }
         AppEvent::ChannelUpdated(channel) => {

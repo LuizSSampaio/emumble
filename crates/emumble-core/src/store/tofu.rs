@@ -37,7 +37,7 @@ impl ConfigStore {
     ) -> Result<TofuLookup> {
         match self.trusted_certs.lookup(endpoint, actual_sha256)? {
             TofuLookup::Matched(_) => {
-                let now = current_unix_timestamp();
+                let now = crate::current_unix_timestamp();
                 self.trusted_certs.touch_last_seen(endpoint, now)?;
                 let updated =
                     self.trusted_certs.get(endpoint).cloned().ok_or_else(|| {
@@ -80,8 +80,4 @@ impl ConfigStore {
     ) -> Option<TrustedServerCert> {
         self.trusted_certs.remove(endpoint)
     }
-}
-
-fn current_unix_timestamp() -> i64 {
-    time::OffsetDateTime::now_utc().unix_timestamp()
 }

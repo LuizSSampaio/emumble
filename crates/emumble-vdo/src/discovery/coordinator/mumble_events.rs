@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use emumble_core::events::MumbleUser;
 
 use super::ChannelStreamLifecycle;
+use super::push_channel_updates;
 use crate::discovery::LifecycleAction;
 
 impl ChannelStreamLifecycle {
@@ -80,11 +81,7 @@ impl ChannelStreamLifecycle {
             });
         }
         self.streams.clear();
-        if !changed_channels.is_empty() {
-            actions.push(LifecycleAction::EmitDiscoveredChannels(
-                changed_channels.into_iter().collect(),
-            ));
-        }
+        push_channel_updates(&mut actions, changed_channels);
         actions
     }
 }

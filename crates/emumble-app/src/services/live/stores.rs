@@ -1,24 +1,17 @@
 //! Persistent [`ConfigStore`]-backed TOFU trust store and client identity provider.
 
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use emumble_core::config::{TofuLookup as CoreTofuLookup, TrustedServerCert};
 use emumble_core::{
     ConfigStore, EmumbleError, IdentityId, ServerEndpointKey, TrustedServerCertSummary,
+    current_unix_timestamp,
 };
 use emumble_mumble::{
     ClientIdentityProvider, LoadedClientIdentity, TofuLookup, TofuTrustStore, load_identity_for_tls,
 };
 
 use super::super::passphrase_cache::IdentityPassphraseCache;
-
-fn current_unix_timestamp() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64
-}
 
 /// Persistent TOFU trust store bridging [`TofuTrustStore`] to [`ConfigStore`].
 #[derive(Clone, Debug)]

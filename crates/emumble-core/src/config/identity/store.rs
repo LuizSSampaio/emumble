@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use super::model::ClientIdentityMeta;
 use super::validation::{path_collision_key, validate_identity_relative_path, validate_label};
-use crate::config::CURRENT_SCHEMA_VERSION;
 use crate::config::migration::{
     LoadedVersioned, noop_toml_migration, parse_toml_versioned, serialize_toml_pretty,
 };
+use crate::config::{CURRENT_SCHEMA_VERSION, ensure_supported_schema_version};
 use crate::error::{EmumbleError, Result};
 use crate::ids::IdentityId;
 
@@ -48,13 +48,7 @@ impl TryFrom<RawIdentitiesStore> for IdentitiesStore {
     type Error = EmumbleError;
 
     fn try_from(raw: RawIdentitiesStore) -> Result<Self> {
-        let version = raw.schema_version.unwrap_or(0);
-        if version > CURRENT_SCHEMA_VERSION {
-            return Err(EmumbleError::UnsupportedSchemaVersion {
-                found: version,
-                max_supported: CURRENT_SCHEMA_VERSION,
-            });
-        }
+        ensure_supported_schema_version(raw.schema_version.unwrap_or(0))?;
         let store = Self {
             schema_version: CURRENT_SCHEMA_VERSION,
             identities: raw.identities,
@@ -72,12 +66,7 @@ impl IdentitiesStore {
     /// Validates schema version, every entry, unique IDs, and ASCII-case-insensitive
     /// unique relative paths.
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version > CURRENT_SCHEMA_VERSION {
-            return Err(EmumbleError::UnsupportedSchemaVersion {
-                found: self.schema_version,
-                max_supported: CURRENT_SCHEMA_VERSION,
-            });
-        }
+        ensure_supported_schema_version(self.schema_version)?;
 
         let mut seen_ids = BTreeSet::new();
         let mut seen_paths = BTreeSet::new();

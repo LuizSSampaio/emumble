@@ -2,7 +2,8 @@
 
 use emumble_core::config::{DEFAULT_MUMBLE_PORT, VdoPreset};
 use emumble_core::{
-    AppSettingsSnapshot, CaptureSourceKindDto, ConnectionPhase, ServerEndpointKey, ServerId,
+    AppSettingsSnapshot, CaptureSourceDto, CaptureSourceKindDto, ConnectionPhase,
+    ServerEndpointKey, ServerId,
 };
 
 use super::models::ChatTab;
@@ -86,6 +87,24 @@ impl AppState {
             .iter()
             .find(|bookmark| &bookmark.id == id)
             .and_then(|bookmark| ServerEndpointKey::new(&bookmark.host, bookmark.port).ok())
+    }
+
+    /// Replaces available capture sources in both shared state and the share picker.
+    pub(crate) fn apply_capture_sources(&mut self, sources: Vec<CaptureSourceDto>) -> bool {
+        let changed = self.capture_sources != sources || self.share_picker.sources != sources;
+        self.capture_sources = sources.clone();
+        self.share_picker.sources = sources;
+        self.share_picker.loading = false;
+        if let Some(selected) = self.share_picker.selected_source.as_deref()
+            && !self
+                .share_picker
+                .sources
+                .iter()
+                .any(|source| source.id == selected)
+        {
+            self.share_picker.selected_source = None;
+        }
+        changed
     }
 
     pub fn selected_source_is_window(&self) -> bool {

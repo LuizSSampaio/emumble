@@ -27,22 +27,7 @@ pub(super) fn apply_phase6_event(state: &mut AppState, event: AppEvent) -> bool 
             }
             changed
         }
-        AppEvent::CaptureSourcesUpdated { sources } => {
-            let changed = state.capture_sources != sources || state.share_picker.sources != sources;
-            state.capture_sources = sources.clone();
-            state.share_picker.sources = sources;
-            state.share_picker.loading = false;
-            if let Some(selected) = state.share_picker.selected_source.as_deref()
-                && !state
-                    .share_picker
-                    .sources
-                    .iter()
-                    .any(|source| source.id == selected)
-            {
-                state.share_picker.selected_source = None;
-            }
-            changed
-        }
+        AppEvent::CaptureSourcesUpdated { sources } => state.apply_capture_sources(sources),
         AppEvent::CaptureThumbnailUpdated {
             source_id,
             thumbnail,

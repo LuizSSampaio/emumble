@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use crate::error::{EmumbleError, Result};
 
+#[cfg(any(windows, test))]
 pub(super) const PERSIST_RETRY_DELAYS_MS: [u64; 7] = [0, 1, 2, 4, 8, 16, 32];
 
 #[cfg(any(windows, test))]
@@ -46,46 +47,47 @@ pub(super) fn retry_persist<T>(
 }
 
 #[cfg(windows)]
-pub(super) fn persist_temp_file(tmp: tempfile::NamedTempFile, path: &Path) -> Result<()> {
-    let result = retry_persist(
-        tmp,
-        &PERSIST_RETRY_DELAYS_MS,
-        |file| match file.persist(path) {
-            Ok(_persisted) => Ok(()),
-            Err(persist_err) => Err((persist_err.error, persist_err.file)),
-        },
-        is_retryable_windows_persist_error,
-        |duration| {
-            if duration.is_zero() {
-                std::thread::yield_now();
-            } else {
-                std::thread::sleep(duration);
-            }
-        },
-    );
+fn retry_schedule() -> &'static [u64] {
+    &PERSIST_RETRY_DELAYS_MS
+}
 
-    match result {
-        Ok(()) => Ok(()),
-        Err((err, file)) => {
-            drop(file);
-            Err(EmumbleError::storage_io(path, err))
-        }
+#[cfg(not(windows))]
+fn retry_schedule() -> &'static [u64] {
+    &[]
+}
+
+#[cfg(windows)]
+fn is_retryable_persist_error(err: &io::Error) -> bool {
+    is_retryable_windows_persist_error(err)
+}
+
+#[cfg(not(windows))]
+fn is_retryable_persist_error(_: &io::Error) -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn sleep_before_retry(duration: Duration) {
+    if duration.is_zero() {
+        std::thread::yield_now();
+    } else {
+        std::thread::sleep(duration);
     }
 }
 
 #[cfg(not(windows))]
+fn sleep_before_retry(_: Duration) {}
+
 pub(super) fn persist_temp_file(tmp: tempfile::NamedTempFile, path: &Path) -> Result<()> {
-    let _ = PERSIST_RETRY_DELAYS_MS;
-    // Reuse retry_persist with zero retries so the helper remains wired on all targets.
     let result = retry_persist(
         tmp,
-        &[],
+        retry_schedule(),
         |file| match file.persist(path) {
             Ok(_persisted) => Ok(()),
             Err(persist_err) => Err((persist_err.error, persist_err.file)),
         },
-        |_| false,
-        |_| {},
+        is_retryable_persist_error,
+        sleep_before_retry,
     );
 
     match result {

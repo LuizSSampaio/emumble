@@ -5,8 +5,10 @@ use std::collections::BTreeSet;
 use emumble_core::events::SanitizedTextMessage;
 
 use super::ChannelStreamLifecycle;
+use crate::discovery::markup::build_viewer_url;
 use crate::discovery::{DiscoveredChannelStream, LifecycleAction, LocalShareConfig, ParsedVdoLink};
-use crate::protocol::sanitize::{PasswordMode, sanitize_password};
+use crate::protocol::sanitize::PasswordMode;
+use crate::traits::VdoRoomId;
 
 impl ChannelStreamLifecycle {
     pub(super) fn insert_local_stream_entry(&mut self, share: &LocalShareConfig) {
@@ -31,7 +33,12 @@ impl ChannelStreamLifecycle {
                 password_mode: Some(share.password_mode.clone()),
                 subscribed: false,
                 local_owned: true,
-                invite_url: build_safe_invite_url(share),
+                invite_url: build_viewer_url(
+                    &share.stream_id,
+                    share.room_id.as_ref().map(VdoRoomId::as_str),
+                    &share.password_mode,
+                    share.include_password_in_invite,
+                ),
                 audio_gain_millis: 1000,
                 audio_muted: false,
             },
@@ -150,24 +157,4 @@ impl ChannelStreamLifecycle {
             actions.push(LifecycleAction::UnsubscribeStream(removed.stream_id));
         }
     }
-}
-
-fn build_safe_invite_url(share: &LocalShareConfig) -> String {
-    let mut url = format!("https://vdo.ninja/?view={}", share.stream_id);
-    if let Some(room) = &share.room_id {
-        url.push_str("&room=");
-        url.push_str(room.as_str());
-    }
-    match &share.password_mode {
-        PasswordMode::Disabled => url.push_str("&password=false"),
-        PasswordMode::Custom(pw) if share.include_password_in_invite => {
-            let encoded = sanitize_password(pw);
-            if !encoded.is_empty() {
-                url.push_str("&password=");
-                url.push_str(&encoded);
-            }
-        }
-        PasswordMode::Default | PasswordMode::Custom(_) => {}
-    }
-    url
 }

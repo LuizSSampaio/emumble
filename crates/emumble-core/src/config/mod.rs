@@ -5,6 +5,7 @@ pub mod migration;
 pub mod overrides;
 pub mod tofu;
 pub mod ui;
+mod validation;
 pub mod vdo;
 
 use std::path::Path;
@@ -15,6 +16,18 @@ use crate::error::{EmumbleError, Result};
 use crate::storage::{self, FileSensitivity};
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+
+/// Returns [`EmumbleError::UnsupportedSchemaVersion`] when `version` exceeds the
+/// current schema version supported by this build.
+pub(crate) fn ensure_supported_schema_version(version: u32) -> Result<()> {
+    if version > CURRENT_SCHEMA_VERSION {
+        return Err(EmumbleError::UnsupportedSchemaVersion {
+            found: version,
+            max_supported: CURRENT_SCHEMA_VERSION,
+        });
+    }
+    Ok(())
+}
 
 pub use audio::{
     AudioSettings, DEFAULT_MASTER_OUTPUT_GAIN, DEFAULT_OPUS_BITRATE_BPS, DEFAULT_OPUS_FRAME_MS,
@@ -92,12 +105,7 @@ impl TryFrom<RawAppConfig> for AppConfig {
 
     fn try_from(raw: RawAppConfig) -> Result<Self> {
         let version = raw.schema_version.unwrap_or(0);
-        if version > CURRENT_SCHEMA_VERSION {
-            return Err(EmumbleError::UnsupportedSchemaVersion {
-                found: version,
-                max_supported: CURRENT_SCHEMA_VERSION,
-            });
-        }
+        ensure_supported_schema_version(version)?;
         let cfg = Self {
             schema_version: CURRENT_SCHEMA_VERSION,
             audio: raw.audio,
@@ -116,12 +124,7 @@ impl AppConfig {
 
     /// Validates schema version and all nested audio, VDO.ninja, and UI settings.
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version > CURRENT_SCHEMA_VERSION {
-            return Err(EmumbleError::UnsupportedSchemaVersion {
-                found: self.schema_version,
-                max_supported: CURRENT_SCHEMA_VERSION,
-            });
-        }
+        ensure_supported_schema_version(self.schema_version)?;
         self.audio.validate()?;
         self.vdo.validate()?;
         self.ui.validate()?;

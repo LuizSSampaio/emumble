@@ -58,6 +58,15 @@ impl RecoveryState {
     }
 }
 
+fn new_error_channel() -> (Arc<Mutex<Option<String>>>, Arc<AtomicBool>) {
+    (Arc::new(Mutex::new(None)), Arc::new(AtomicBool::new(false)))
+}
+
+fn aligned_scratch_len(raw_samples: usize, channels: u16) -> usize {
+    let ch = usize::from(channels.max(1));
+    raw_samples.max(1_024).div_ceil(ch) * ch
+}
+
 pub(super) struct CaptureStreamSlot {
     pub stream: OpenedAudioStream,
     pub consumer: AudioSpscConsumer,
@@ -83,8 +92,7 @@ pub(super) fn open_capture_slot(
 ) -> Result<CaptureStreamSlot, EmumbleError> {
     let min_cap = aligned_ring_capacity(config.sample_rate_hz, config.channels, 160);
     let (producer, consumer) = spsc_ring(min_cap)?;
-    let error_msg = Arc::new(Mutex::new(None));
-    let error_notify = Arc::new(AtomicBool::new(false));
+    let (error_msg, error_notify) = new_error_channel();
     let stream = shared.hal.open_input_stream(
         target_device_id,
         config,
@@ -95,9 +103,8 @@ pub(super) fn open_capture_slot(
     let neg = &stream.negotiated_config;
     let resampler = CaptureResampler::new(neg.sample_rate_hz, neg.channels)?;
     let ch = usize::from(neg.channels.max(1));
-    let raw_scratch =
-        ((usize::try_from(neg.sample_rate_hz).unwrap_or(48_000) * ch * 20) / 1000).max(1_024);
-    let scratch_len = raw_scratch.div_ceil(ch) * ch;
+    let raw_scratch = (usize::try_from(neg.sample_rate_hz).unwrap_or(48_000) * ch * 20) / 1000;
+    let scratch_len = aligned_scratch_len(raw_scratch, neg.channels);
     Ok(CaptureStreamSlot {
         stream,
         consumer,
@@ -115,8 +122,7 @@ pub(super) fn open_playback_slot(
 ) -> Result<PlaybackStreamSlot, EmumbleError> {
     let min_cap = aligned_ring_capacity(config.sample_rate_hz, config.channels, 120);
     let (producer, consumer) = spsc_ring(min_cap)?;
-    let error_msg = Arc::new(Mutex::new(None));
-    let error_notify = Arc::new(AtomicBool::new(false));
+    let (error_msg, error_notify) = new_error_channel();
     let stream = shared.hal.open_output_stream(
         target_device_id,
         config,
@@ -126,8 +132,7 @@ pub(super) fn open_playback_slot(
     )?;
     let neg = &stream.negotiated_config;
     let resampler = PlaybackResampler::new(neg.sample_rate_hz, neg.channels)?;
-    let ch = usize::from(neg.channels.max(1));
-    let scratch_len = resampler.max_output_samples().max(1_024).div_ceil(ch) * ch;
+    let scratch_len = aligned_scratch_len(resampler.max_output_samples(), neg.channels);
     Ok(PlaybackStreamSlot {
         stream,
         producer,

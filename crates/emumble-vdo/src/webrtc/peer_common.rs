@@ -2,12 +2,13 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use rtc::ice::mdns::MulticastDnsMode;
 use rtc::peer_connection::configuration::setting_engine::SettingEngineBuilder;
 use rtc::peer_connection::state::{RTCIceConnectionState, RTCPeerConnectionState};
 use rtc::peer_connection::transport::RTCIceServer;
+use tokio::task::JoinHandle;
 use webrtc::data_channel::DataChannel;
 use webrtc::media_stream::track_remote::TrackRemote;
 use webrtc::peer_connection::{
@@ -17,11 +18,40 @@ use webrtc::peer_connection::{
 
 use super::config::{WebRtcPeerConfig, build_media_and_interceptors};
 pub use super::peer_signaling::{
-    RemoteIceBuffer, send_dc_bye_and_close, send_ice_candidate, send_sdp_description,
-    spawn_data_channel_loop, wait_ready_or_cancel,
+    RemoteIceBuffer, send_dc_bye_and_close, send_ice_candidate, send_local_ice_candidate,
+    send_sdp_description, spawn_data_channel_loop, wait_ready_or_cancel,
 };
 use crate::protocol::wire::WireIceCandidate;
 use crate::traits::{VdoError, VdoVideoCodec};
+
+/// Returns `true` for terminal ICE failures that should tear down the peer.
+pub fn is_terminal_ice_state(state: RTCIceConnectionState) -> bool {
+    matches!(
+        state,
+        RTCIceConnectionState::Failed | RTCIceConnectionState::Closed
+    )
+}
+
+/// Returns `true` for terminal peer-connection failures that should tear down the peer.
+pub fn is_terminal_peer_state(state: RTCPeerConnectionState) -> bool {
+    matches!(
+        state,
+        RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
+    )
+}
+
+/// Sends a best-effort data-channel goodbye then closes the peer and aborts tracked tasks.
+pub(crate) async fn close_peer(
+    pc: &Arc<dyn PeerConnection>,
+    dc_slot: &Mutex<Option<Arc<dyn DataChannel>>>,
+    tasks: &Mutex<Vec<JoinHandle<()>>>,
+) {
+    let dc = dc_slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+    send_dc_bye_and_close(dc, Arc::clone(pc)).await;
+    for handle in tasks.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
+        handle.abort();
+    }
+}
 
 /// Callback target for WebRTC peer lifecycle and media events.
 pub trait PeerCallbacks: Send + Sync + 'static {

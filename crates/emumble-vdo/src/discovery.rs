@@ -166,6 +166,21 @@ pub struct LocalShareConfig {
     pub channel_switch_policy: VdoChannelSwitchPolicy,
 }
 
+impl LocalShareConfig {
+    /// Builds the announcement formatter input borrowing this share's fields.
+    pub fn announcement_input(&self) -> AnnouncementInput<'_> {
+        AnnouncementInput {
+            stream_id: &self.stream_id,
+            room_id: self.room_id.as_ref().map(VdoRoomId::as_str),
+            label: &self.label,
+            quality_summary: &self.quality_summary,
+            has_audio: self.has_audio,
+            password_mode: &self.password_mode,
+            include_password_in_invite: self.include_password_in_invite,
+        }
+    }
+}
+
 impl fmt::Debug for LocalShareConfig {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LocalShareConfig")

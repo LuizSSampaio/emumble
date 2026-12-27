@@ -11,9 +11,7 @@ use emumble_core::events::{
 use super::markup::{
     DEFAULT_VDO_HOSTS, format_announcement, format_stop_announcement, parse_vdo_messages_with_hosts,
 };
-use super::{
-    AnnouncementInput, DiscoveredChannelStream, DiscoveryOp, LifecycleAction, LocalShareConfig,
-};
+use super::{DiscoveredChannelStream, DiscoveryOp, LifecycleAction, LocalShareConfig};
 use crate::traits::VdoRoomId;
 
 mod channel_switch;
@@ -128,16 +126,7 @@ impl ChannelStreamLifecycle {
         &mut self,
         share: LocalShareConfig,
     ) -> Result<Vec<LifecycleAction>, EmumbleError> {
-        let input = AnnouncementInput {
-            stream_id: &share.stream_id,
-            room_id: share.room_id.as_ref().map(VdoRoomId::as_str),
-            label: &share.label,
-            quality_summary: &share.quality_summary,
-            has_audio: share.has_audio,
-            password_mode: &share.password_mode,
-            include_password_in_invite: share.include_password_in_invite,
-        };
-        let body = format_announcement(&input, &self.server_config)?;
+        let body = format_announcement(&share.announcement_input(), &self.server_config)?;
         self.insert_local_stream_entry(&share);
         let channel_id = share.channel_id;
         self.local_share = Some(share);
@@ -206,11 +195,19 @@ impl ChannelStreamLifecycle {
                 }
             }
         }
-        if !changed_channels.is_empty() {
-            actions.push(LifecycleAction::EmitDiscoveredChannels(
-                changed_channels.into_iter().collect(),
-            ));
-        }
+        push_channel_updates(&mut actions, changed_channels);
         actions
+    }
+}
+
+/// Appends a discovered-channel update action when any channel changed.
+pub(super) fn push_channel_updates(
+    actions: &mut Vec<LifecycleAction>,
+    changed_channels: BTreeSet<u32>,
+) {
+    if !changed_channels.is_empty() {
+        actions.push(LifecycleAction::EmitDiscoveredChannels(
+            changed_channels.into_iter().collect(),
+        ));
     }
 }

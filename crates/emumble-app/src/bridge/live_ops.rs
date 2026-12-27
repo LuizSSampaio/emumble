@@ -14,6 +14,7 @@ use crate::services::LiveServices;
 
 use self::lifecycle::LifecycleJob;
 pub(super) use self::lifecycle::LifecycleQueue;
+use super::handler::is_valid_even_hex;
 use super::waker::EventEmitter;
 
 pub(super) struct ConnectParams {
@@ -196,8 +197,4 @@ pub(super) fn spawn_session_command(
             });
         }
     });
-}
-
-fn is_valid_even_hex(raw: &str) -> bool {
-    !raw.is_empty() && raw.len().is_multiple_of(2) && raw.bytes().all(|b| b.is_ascii_hexdigit())
 }

@@ -3,6 +3,7 @@ use super::{
     MAX_VAD_ATTACK_MS, MAX_VAD_HOLD_MS, MAX_VAD_THRESHOLD_DB, MIN_MASTER_OUTPUT_GAIN,
     MIN_OPUS_BITRATE_BPS, MIN_VAD_THRESHOLD_DB, SUPPORTED_OPUS_FRAME_MS,
 };
+use crate::config::validation::validate_optional_control_free_text;
 use crate::error::{EmumbleError, Result};
 
 /// Validates and clamps a finite master output gain into `0.0..=2.0`.
@@ -17,29 +18,17 @@ pub fn clamp_master_output_gain(gain: f32) -> Result<f32> {
     Ok(gain.clamp(MIN_MASTER_OUTPUT_GAIN, MAX_MASTER_OUTPUT_GAIN))
 }
 
-fn validate_optional_audio_text(field: &str, value: Option<&str>) -> Result<()> {
-    if let Some(s) = value {
-        if s.chars().any(char::is_control) {
-            return Err(EmumbleError::validation(format!(
-                "{field} cannot contain control characters"
-            )));
-        }
-        if s.trim().is_empty() {
-            return Err(EmumbleError::validation(format!(
-                "{field} cannot be empty or whitespace-only when set"
-            )));
-        }
-    }
-    Ok(())
+fn validate_optional_texts(settings: &AudioSettings) -> Result<()> {
+    validate_optional_control_free_text("input_device_id", settings.input_device_id.as_deref())?;
+    validate_optional_control_free_text("output_device_id", settings.output_device_id.as_deref())?;
+    validate_optional_control_free_text("ptt_shortcut", settings.ptt_shortcut.as_deref())
 }
 
 impl AudioSettings {
     /// Validates all device IDs, shortcuts, finite float bounds, timing limits,
     /// and supported Opus presets.
     pub fn validate(&self) -> Result<()> {
-        validate_optional_audio_text("input_device_id", self.input_device_id.as_deref())?;
-        validate_optional_audio_text("output_device_id", self.output_device_id.as_deref())?;
-        validate_optional_audio_text("ptt_shortcut", self.ptt_shortcut.as_deref())?;
+        validate_optional_texts(self)?;
 
         if self.ptt_release_delay_ms > MAX_PTT_RELEASE_DELAY_MS {
             return Err(EmumbleError::validation(format!(
@@ -101,9 +90,7 @@ impl AudioSettings {
     /// Still rejects non-finite floats (`NaN`, `±inf`), unsupported `opus_frame_ms`,
     /// and invalid optional text fields.
     pub fn clamped(&self) -> Result<Self> {
-        validate_optional_audio_text("input_device_id", self.input_device_id.as_deref())?;
-        validate_optional_audio_text("output_device_id", self.output_device_id.as_deref())?;
-        validate_optional_audio_text("ptt_shortcut", self.ptt_shortcut.as_deref())?;
+        validate_optional_texts(self)?;
 
         if !self.vad_threshold_db.is_finite() {
             return Err(EmumbleError::validation(

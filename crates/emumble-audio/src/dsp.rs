@@ -12,17 +12,13 @@ use sonora::{AudioProcessing, Config, StreamConfig};
 use self::ptt::PttGate;
 use self::vad::VadGate;
 use crate::mixer::meters::MIN_DBFS;
+use crate::sanitize::sanitize_sample;
 use crate::traits::{
     AudioDspParams, AudioError, AudioTransmissionMode, INTERNAL_FRAME_SAMPLES_MONO,
     INTERNAL_SAMPLE_RATE_HZ,
 };
 
 const STEREO_10MS_SAMPLES: usize = INTERNAL_FRAME_SAMPLES_MONO * 2;
-
-#[inline]
-fn sanitize(sample: f32) -> f32 {
-    if sample.is_finite() { sample } else { 0.0 }
-}
 
 fn build_sonora_config(aec: bool, ns: bool, agc: bool) -> Config {
     Config {
@@ -151,8 +147,8 @@ impl VoiceDspPipeline {
         }
 
         for i in 0..INTERNAL_FRAME_SAMPLES_MONO {
-            self.render_in_l[i] = sanitize(render_48khz_stereo_interleaved[i * 2]);
-            self.render_in_r[i] = sanitize(render_48khz_stereo_interleaved[i * 2 + 1]);
+            self.render_in_l[i] = sanitize_sample(render_48khz_stereo_interleaved[i * 2]);
+            self.render_in_r[i] = sanitize_sample(render_48khz_stereo_interleaved[i * 2 + 1]);
         }
 
         let src: [&[f32]; 2] = [&self.render_in_l, &self.render_in_r];
@@ -186,13 +182,13 @@ impl VoiceDspPipeline {
 
         if self.is_bypassed() {
             for i in 0..INTERNAL_FRAME_SAMPLES_MONO {
-                out_mono[i] = sanitize(near_end_48khz_mono[i]).clamp(-1.0, 1.0);
+                out_mono[i] = sanitize_sample(near_end_48khz_mono[i]).clamp(-1.0, 1.0);
             }
             return Ok(());
         }
 
         for i in 0..INTERNAL_FRAME_SAMPLES_MONO {
-            self.capture_in[i] = sanitize(near_end_48khz_mono[i]);
+            self.capture_in[i] = sanitize_sample(near_end_48khz_mono[i]);
         }
         if self.aec_enabled {
             let _ = self.apm.set_stream_delay_ms(delay_ms.clamp(0, 500));
@@ -204,7 +200,7 @@ impl VoiceDspPipeline {
             .map_err(|err| AudioError::InvalidParameter(format!("sonora capture error: {err}")))?;
 
         for i in 0..INTERNAL_FRAME_SAMPLES_MONO {
-            out_mono[i] = sanitize(self.capture_out[i]).clamp(-1.0, 1.0);
+            out_mono[i] = sanitize_sample(self.capture_out[i]).clamp(-1.0, 1.0);
         }
         Ok(())
     }

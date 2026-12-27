@@ -72,7 +72,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
                 state.settings_panel.dirty = true;
             }
             state.settings_panel.save_error = None;
-            changed || true
+            true
         }
         UiAction::StartAudioPreview => {
             state.queue_command(BackendCommand::StartAudioPreview);

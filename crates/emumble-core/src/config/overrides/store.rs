@@ -1,17 +1,15 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::Path;
 
-use serde::de::{self, MapAccess, Visitor};
-use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::model::{DEFAULT_USER_VOLUME, UserLocalOverride, canonical_override_key};
-use crate::config::CURRENT_SCHEMA_VERSION;
 use crate::config::migration::{
-    LoadedVersioned, deserialize_non_null_schema_version, load_toml_versioned, noop_toml_migration,
-    parse_toml_versioned, serialize_toml_pretty,
+    LoadedVersioned, deserialize_non_null_schema_version, deserialize_unique_keyed_map,
+    load_toml_versioned, noop_toml_migration, parse_toml_versioned, serialize_toml_pretty,
+    serialize_versioned_map,
 };
+use crate::config::{CURRENT_SCHEMA_VERSION, ensure_supported_schema_version};
 use crate::error::{EmumbleError, Result};
 use crate::ids::UserOverrideKey;
 use crate::storage::{self, FileSensitivity};
@@ -35,16 +33,12 @@ impl Default for UserOverridesStore {
 
 impl Serialize for UserOverridesStore {
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
-        // Emit scalar `schema_version` before `entries` and use TOML-safe string keys.
-        let wire_entries: BTreeMap<String, &UserLocalOverride> = self
-            .entries
-            .iter()
-            .map(|(key, value)| (key.to_string(), value))
-            .collect();
-        let mut state = serializer.serialize_struct("UserOverridesStore", 2)?;
-        state.serialize_field("schema_version", &self.schema_version)?;
-        state.serialize_field("entries", &wire_entries)?;
-        state.end()
+        serialize_versioned_map(
+            serializer,
+            "UserOverridesStore",
+            self.schema_version,
+            &self.entries,
+        )
     }
 }
 
@@ -60,13 +54,7 @@ impl TryFrom<RawUserOverridesStore> for UserOverridesStore {
     type Error = EmumbleError;
 
     fn try_from(raw: RawUserOverridesStore) -> Result<Self> {
-        let version = raw.schema_version.unwrap_or(0);
-        if version > CURRENT_SCHEMA_VERSION {
-            return Err(EmumbleError::UnsupportedSchemaVersion {
-                found: version,
-                max_supported: CURRENT_SCHEMA_VERSION,
-            });
-        }
+        ensure_supported_schema_version(raw.schema_version.unwrap_or(0))?;
         let store = Self {
             schema_version: CURRENT_SCHEMA_VERSION,
             entries: raw.entries,
@@ -82,36 +70,11 @@ fn deserialize_unique_override_keys<'de, D>(
 where
     D: Deserializer<'de>,
 {
-    struct UniqueOverrideKeysVisitor;
-
-    impl<'de> Visitor<'de> for UniqueOverrideKeysVisitor {
-        type Value = BTreeMap<UserOverrideKey, UserLocalOverride>;
-
-        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("a map of user override keys to local override entries")
-        }
-
-        fn visit_map<A>(self, mut access: A) -> std::result::Result<Self::Value, A::Error>
-        where
-            A: MapAccess<'de>,
-        {
-            let mut map = BTreeMap::new();
-            while let Some((raw_key, entry)) = access.next_entry::<String, UserLocalOverride>()? {
-                let key = raw_key
-                    .parse::<UserOverrideKey>()
-                    .map_err(de::Error::custom)?;
-                if map.contains_key(&key) {
-                    return Err(de::Error::custom(format!(
-                        "duplicate normalized user override key '{key}' (from {raw_key:?})"
-                    )));
-                }
-                map.insert(key, entry);
-            }
-            Ok(map)
-        }
-    }
-
-    deserializer.deserialize_map(UniqueOverrideKeysVisitor)
+    deserialize_unique_keyed_map(
+        deserializer,
+        "user override",
+        "a map of user override keys to local override entries",
+    )
 }
 
 impl UserOverridesStore {
@@ -124,12 +87,7 @@ impl UserOverridesStore {
     }
 
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version > CURRENT_SCHEMA_VERSION {
-            return Err(EmumbleError::UnsupportedSchemaVersion {
-                found: self.schema_version,
-                max_supported: CURRENT_SCHEMA_VERSION,
-            });
-        }
+        ensure_supported_schema_version(self.schema_version)?;
         for (key, entry) in &self.entries {
             let _ = canonical_override_key(key)?;
             entry.validate()?;

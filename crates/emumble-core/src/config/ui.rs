@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::config::validation::validate_optional_control_free_text;
 use crate::error::{EmumbleError, Result};
 
 /// UI color theme preference.
@@ -63,26 +64,10 @@ impl TryFrom<RawUiSettings> for UiSettings {
     }
 }
 
-fn validate_optional_shortcut(field: &str, value: Option<&str>) -> Result<()> {
-    if let Some(s) = value {
-        if s.chars().any(char::is_control) {
-            return Err(EmumbleError::validation(format!(
-                "{field} cannot contain control characters"
-            )));
-        }
-        if s.trim().is_empty() {
-            return Err(EmumbleError::validation(format!(
-                "{field} cannot be empty or whitespace-only when set"
-            )));
-        }
-    }
-    Ok(())
-}
-
 impl UiSettings {
     pub fn validate(&self) -> Result<()> {
-        validate_optional_shortcut("mute_shortcut", self.mute_shortcut.as_deref())?;
-        validate_optional_shortcut("deafen_shortcut", self.deafen_shortcut.as_deref())?;
+        validate_optional_control_free_text("mute_shortcut", self.mute_shortcut.as_deref())?;
+        validate_optional_control_free_text("deafen_shortcut", self.deafen_shortcut.as_deref())?;
         Ok(())
     }
 }
