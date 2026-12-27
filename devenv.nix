@@ -147,7 +147,9 @@ in
     # Nix's default MinGW GCC uses mcfgthreads and does not search the separate
     # Winpthreads package. Expose its DLL directory so Windows packaging bundles
     # libwinpthread-1.dll (imported by emumble.exe) beside the executable.
-    MINGW_WINPTHREAD_DLL_DIR = "${mingwPkgs.windows.pthreads}/lib";
+    # libtool's win32-dll support installs the DLL under `bin`, while `lib`
+    # contains only the import/static libraries.
+    MINGW_WINPTHREAD_DLL_DIR = "${mingwPkgs.windows.pthreads}/bin";
   };
 
   scripts = {
