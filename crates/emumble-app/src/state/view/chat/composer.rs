@@ -1,0 +1,59 @@
+//! Chat composer with send/recall actions and server max-message-length warning.
+
+use rune::tok::{self, type_};
+use rune::{El, row, text};
+
+use super::super::super::models::message_length_status;
+use super::super::super::{AppState, UiAction};
+use super::super::widgets::{button, line};
+
+pub(super) fn render_composer(s: &AppState) -> El {
+    let t = tok::theme(true);
+    let max_length = s
+        .server_snapshot
+        .as_ref()
+        .and_then(|snapshot| snapshot.config.message_length);
+    let (used, too_long) = message_length_status(&s.chat.composer, max_length);
+    let mut composer = row()
+        .key("chat-composer")
+        .w_full()
+        .gap(tok::space::S1)
+        .items_center()
+        .padding(tok::space::S2)
+        .radius(tok::radius::SM)
+        .fill(t.control_track)
+        .border(
+            1.0,
+            if too_long {
+                tok::accent(2, true)
+            } else {
+                t.card_border
+            },
+        )
+        .child(
+            text(if s.chat.composer.is_empty() {
+                "Type a message...".to_owned()
+            } else {
+                s.chat.composer.clone()
+            })
+            .key("chat-composer-text")
+            .grow(1.0)
+            .font(type_::BODY)
+            .color(t.text),
+        )
+        .child(button("chat-recall-older", "Up", UiAction::RecallOlder))
+        .child(button("chat-recall-newer", "Down", UiAction::RecallNewer))
+        .child(button("chat-send-button", "Send", UiAction::SendChat));
+
+    if let Some(limit) = max_length.filter(|&limit| limit > 0) {
+        composer = composer.child(line(
+            "chat-length-warning",
+            format!(
+                "{used}/{limit} characters{}",
+                if too_long { " — over limit" } else { "" }
+            ),
+            !too_long,
+        ));
+    }
+    composer
+}

@@ -7,6 +7,7 @@ use super::mumble_actions::{
 };
 use super::mumble_state::MumbleBanEntry;
 use super::vdo_dto::{VdoPublishStartDto, VdoSubscribeArgsDto};
+use crate::config::ServerBookmark;
 use crate::ids::{IdentityId, ServerEndpointKey, ServerId, UserKey};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,5 +138,20 @@ pub enum BackendCommand {
     SetVdoStreamMuted {
         stream_id: String,
         muted: bool,
+    },
+    AddBookmark(ServerBookmark),
+    UpdateBookmark(ServerBookmark),
+    RemoveBookmark {
+        id: ServerId,
+    },
+    ReorderBookmarks {
+        ordered_ids: Vec<ServerId>,
+    },
+    ApplySettings(super::settings_dto::AppSettingsSnapshot),
+    ApplyVdoSettings(crate::config::VdoSettings),
+    ApplyUiSettings(crate::config::UiSettings),
+    RefreshCaptureSources,
+    RemoveClientIdentity {
+        id: IdentityId,
     },
 }

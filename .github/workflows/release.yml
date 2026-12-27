@@ -24,8 +24,8 @@ env:
   CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
 jobs:
-  build-linux:
-    name: Build Linux binary
+  linux-release:
+    name: Linux x86_64 release archive
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -51,15 +51,18 @@ jobs:
 
       - name: Build Linux release binary
         shell: devenv shell -- bash -e {0}
-        run: cargo build --release -p emumble-app --bin emumble --locked
+        run: cargo build --release -p emumble-app --bin emumble --locked --target x86_64-unknown-linux-gnu
 
-      - name: Package Linux binary
+      - name: Package Linux archive
         run: |
           set -euo pipefail
           pkg="dist/emumble-linux-x86_64"
           mkdir -p "${pkg}"
-          cp target/release/emumble "${pkg}/"
-          cp README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
+          cp target/x86_64-unknown-linux-gnu/release/emumble "${pkg}/emumble"
+          strip "${pkg}/emumble" || true
+          cp packaging/linux/emumble.desktop "${pkg}/emumble.desktop"
+          cp packaging/linux/emumble.svg "${pkg}/emumble.svg"
+          cp packaging/README.md README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
           tar -C dist -czf dist/emumble-linux-x86_64.tar.gz emumble-linux-x86_64
           ls -lh dist/emumble-linux-x86_64.tar.gz
 
@@ -70,8 +73,8 @@ jobs:
           path: dist/emumble-linux-x86_64.tar.gz
           if-no-files-found: error
 
-  build-windows:
-    name: Build Windows binary
+  windows-release:
+    name: Windows x86_64 GNU release archive
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -151,21 +154,23 @@ jobs:
           unset PKG_CONFIG_PATH
           cargo build --release -p emumble-app --bin emumble --target x86_64-pc-windows-gnu --locked
 
-      - name: Package Windows binary
+      - name: Package Windows archive with FFmpeg runtime DLLs
         shell: devenv shell -- bash -e {0}
         run: |
           set -euo pipefail
           pkg="dist/emumble-windows-x86_64"
           mkdir -p "${pkg}"
-          cp target/x86_64-pc-windows-gnu/release/emumble.exe "${pkg}/"
-          cp "${FFMPEG_DIR}/bin/"*.dll "${pkg}/"
+          cp target/x86_64-pc-windows-gnu/release/emumble.exe "${pkg}/emumble.exe"
+          if [[ -n "${FFMPEG_DIR:-}" && -d "${FFMPEG_DIR}/bin" ]]; then
+            find "${FFMPEG_DIR}/bin" -maxdepth 1 -type f \( -iname 'av*.dll' -o -iname 'sw*.dll' \) -exec cp {} "${pkg}/" \;
+          fi
           for dll in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll; do
             path="$(x86_64-w64-mingw32-gcc -print-file-name="${dll}")"
             if [[ -f "${path}" ]]; then
               cp "${path}" "${pkg}/"
             fi
           done
-          cp README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
+          cp packaging/README.md README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
           (cd dist && zip -qr emumble-windows-x86_64.zip emumble-windows-x86_64)
           ls -lh dist/emumble-windows-x86_64.zip
 
@@ -177,8 +182,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish GitHub Release
-    needs: [build-linux, build-windows]
+    name: Publish GitHub release
+    needs: [linux-release, windows-release]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -194,7 +199,7 @@ jobs:
       - name: List release assets
         run: ls -lh dist
 
-      - name: Publish release
+      - name: Create or update GitHub release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}

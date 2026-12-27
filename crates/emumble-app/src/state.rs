@@ -4,21 +4,35 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 use emumble_core::{
-    AppEvent, AudioDeviceDto, AudioEngineHealthDto, AudioMeterDto, AudioMixerTelemetryDto,
-    ClientIdentitySummary, ConnectionPhase, IdentityFormatDto, IdentityId, MumbleBanEntry,
-    MumbleChannel, MumbleRegisteredUser, MumbleServerSnapshot, MumbleUser, MumbleUserStats,
-    NoticeLevel, PttRegistrationStatusDto, SanitizedTextMessage, ServerEndpointKey,
+    AppEvent, AppSettingsSnapshot, AudioDeviceDto, AudioEngineHealthDto, AudioMeterDto,
+    AudioMixerTelemetryDto, BackendCommand, CaptureSourceDto, ClientIdentitySummary,
+    ConnectionPhase, IdentityFormatDto, IdentityId, MumbleBanEntry, MumbleChannel,
+    MumbleRegisteredUser, MumbleServerSnapshot, MumbleUser, MumbleUserStats, NoticeLevel,
+    PttRegistrationStatusDto, SanitizedTextMessage, ServerBookmark, ServerEndpointKey,
     ServerPingSummary, TrustedServerCertSummary, VdoChannelStreamDto, VdoMetricsDto,
     VdoSignalingStateDto, VdoStreamInfoDto, VoiceLinkMetrics, VoiceTransportKind,
 };
 
+mod actions;
 mod apply;
 mod audio_views;
+mod frames;
+mod methods;
+mod models;
 mod mumble_views;
 mod render;
 mod vdo_views;
+mod view;
 
-pub use render::{render, view};
+pub use actions::UiAction;
+pub use frames::VideoFramePresenter;
+pub use models::{
+    BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState, ChatTab, ContextMenuState,
+    ContextTarget, IdentityManagerState, KickBanDialog, LocalUserControl, ModerationState,
+    QuickConnectForm, SettingsPanelState, SettingsTab, SharePickerState, StageLayout,
+    StreamControl, UiEffect, VideoStageState,
+};
+pub use render::{render, render_with_frames, view};
 
 /// Maximum number of recent notifications retained in [`AppState::notifications`].
 pub const MAX_NOTIFICATIONS: usize = 100;
@@ -77,6 +91,26 @@ pub struct AppState {
     pub vdo_metrics: BTreeMap<String, VdoMetricsDto>,
     pub vdo_frames: BTreeMap<String, VdoFrameInfo>,
     pub vdo_password_prompt_stream: Option<String>,
+    pub bookmarks: Vec<ServerBookmark>,
+    pub bookmarks_open: bool,
+    pub bookmark_editor: Option<BookmarkEditor>,
+    pub quick_connect: QuickConnectForm,
+    pub settings: AppSettingsSnapshot,
+    pub settings_panel: SettingsPanelState,
+    pub identity_manager: IdentityManagerState,
+    pub channel_tree: ChannelTreeState,
+    pub local_user_controls: BTreeMap<u32, LocalUserControl>,
+    pub context_menu: Option<ContextMenuState>,
+    pub moderation: ModerationState,
+    pub chat: ChatState,
+    pub stage: VideoStageState,
+    pub share_picker: SharePickerState,
+    pub capture_sources: Vec<CaptureSourceDto>,
+    pub pending_commands: Vec<BackendCommand>,
+    pub pending_effects: Vec<UiEffect>,
+    pub self_muted: bool,
+    pub self_deafened: bool,
+    pub pending_identity_export_path: Option<std::path::PathBuf>,
 }
 
 struct RedactedExport<'a>(&'a Option<(IdentityId, IdentityFormatDto, Vec<u8>)>);
@@ -135,6 +169,29 @@ impl fmt::Debug for AppState {
             .field(
                 "vdo_password_prompt_stream",
                 &self.vdo_password_prompt_stream,
+            )
+            .field("bookmarks", &self.bookmarks)
+            .field("bookmarks_open", &self.bookmarks_open)
+            .field("bookmark_editor", &self.bookmark_editor)
+            .field("quick_connect", &self.quick_connect)
+            .field("settings", &self.settings)
+            .field("settings_panel", &self.settings_panel)
+            .field("identity_manager", &self.identity_manager)
+            .field("channel_tree", &self.channel_tree)
+            .field("local_user_controls", &self.local_user_controls)
+            .field("context_menu", &self.context_menu)
+            .field("moderation", &self.moderation)
+            .field("chat", &self.chat)
+            .field("stage", &self.stage)
+            .field("share_picker", &self.share_picker)
+            .field("capture_sources", &self.capture_sources)
+            .field("pending_commands", &self.pending_commands)
+            .field("pending_effects", &self.pending_effects)
+            .field("self_muted", &self.self_muted)
+            .field("self_deafened", &self.self_deafened)
+            .field(
+                "pending_identity_export_path",
+                &self.pending_identity_export_path,
             )
             .finish()
     }

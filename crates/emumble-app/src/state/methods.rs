@@ -1,0 +1,145 @@
+//! Small pure accessors on [`AppState`] used by views and tests.
+
+use emumble_core::config::{DEFAULT_MUMBLE_PORT, VdoPreset};
+use emumble_core::{
+    AppSettingsSnapshot, CaptureSourceKindDto, ConnectionPhase, ServerEndpointKey, ServerId,
+};
+
+use super::models::ChatTab;
+use super::{AppState, ChatState, SettingsTab, SharePickerState};
+
+impl AppState {
+    /// Returns the active channel id derived from the own user or channel tree selection.
+    pub fn current_channel_id(&self) -> Option<u32> {
+        if let Some(channel_id) = self.channel_tree.active_channel {
+            return Some(channel_id);
+        }
+        self.server_snapshot
+            .as_ref()
+            .and_then(|snapshot| self.users.get(&snapshot.own_session))
+            .map(|user| user.channel_id)
+    }
+
+    pub fn current_channel_tab(&self) -> ChatTab {
+        ChatTab::Channel(self.current_channel_id().unwrap_or(0))
+    }
+
+    pub fn active_chat_tab(&self) -> ChatTab {
+        self.chat.active_tab.clone()
+    }
+
+    pub fn open_count(&self) -> usize {
+        let mut n = 0;
+        n += usize::from(self.bookmarks_open);
+        n += usize::from(self.settings_panel.open);
+        n += usize::from(self.identity_manager.open);
+        n += usize::from(self.moderation.kick_ban.is_some());
+        n += usize::from(self.moderation.channel_editor.is_some());
+        n += usize::from(self.moderation.ban_list_open);
+        n += usize::from(self.share_picker.open);
+        n += usize::from(self.pending_tofu.is_some());
+        n
+    }
+
+    pub fn has_modal_open(&self) -> bool {
+        self.open_count() > 0
+    }
+
+    pub fn close_all_modals(&mut self) -> bool {
+        let had = self.has_modal_open() || self.context_menu.is_some();
+        self.bookmarks_open = false;
+        self.bookmark_editor = None;
+        self.settings_panel.open = false;
+        self.settings_panel.ptt_capture_active = false;
+        self.identity_manager.open = false;
+        self.moderation.kick_ban = None;
+        self.moderation.channel_editor = None;
+        self.moderation.ban_list_open = false;
+        self.share_picker.open = false;
+        self.context_menu = None;
+        self.channel_tree.context_menu = None;
+        had
+    }
+
+    pub fn default_quick_connect_port(&self) -> u16 {
+        DEFAULT_MUMBLE_PORT
+    }
+
+    pub fn default_share_picker_state(&self) -> SharePickerState {
+        SharePickerState::default()
+    }
+
+    pub fn default_settings_tab(&self) -> SettingsTab {
+        SettingsTab::default()
+    }
+
+    pub fn default_chat_state(&self) -> ChatState {
+        ChatState::default()
+    }
+
+    pub fn default_app_settings(&self) -> AppSettingsSnapshot {
+        AppSettingsSnapshot::default()
+    }
+
+    pub fn bookmark_endpoint(&self, id: &ServerId) -> Option<ServerEndpointKey> {
+        self.bookmarks
+            .iter()
+            .find(|bookmark| &bookmark.id == id)
+            .and_then(|bookmark| ServerEndpointKey::new(&bookmark.host, bookmark.port).ok())
+    }
+
+    pub fn selected_source_is_window(&self) -> bool {
+        let Some(selected) = self.share_picker.selected_source.as_deref() else {
+            return false;
+        };
+        self.share_picker
+            .sources
+            .iter()
+            .find(|src| src.id == selected)
+            .is_some_and(|src| src.kind == CaptureSourceKindDto::Window)
+    }
+
+    pub fn has_active_local_share(&self) -> bool {
+        self.vdo_streams.values().any(|stream| {
+            stream.role == emumble_core::VdoRoleDto::Publish
+                && !matches!(stream.state, emumble_core::VdoStreamStateDto::Stopped)
+        })
+    }
+
+    pub fn has_active_remote_streams(&self) -> bool {
+        self.vdo_streams.values().any(|stream| {
+            stream.role == emumble_core::VdoRoleDto::Subscribe
+                && matches!(
+                    stream.state,
+                    emumble_core::VdoStreamStateDto::Active
+                        | emumble_core::VdoStreamStateDto::Negotiating
+                )
+        })
+    }
+
+    pub fn selected_share_preset(&self) -> VdoPreset {
+        self.share_picker.preset.clone()
+    }
+
+    pub fn server_connection_label(&self) -> String {
+        if let (Some(endpoint), ConnectionPhase::Connected) =
+            (self.connected_endpoint(), &self.connection_phase)
+        {
+            return format!("Connected: {endpoint}");
+        }
+        self.status_label().to_owned()
+    }
+
+    pub fn connected_endpoint(&self) -> Option<ServerEndpointKey> {
+        self.ping_results.keys().next().cloned()
+    }
+
+    /// Returns the ACL permission mask for `channel_id`, falling back to root permissions.
+    pub fn channel_permissions(&self, channel_id: u32) -> u32 {
+        self.permissions
+            .get(&channel_id)
+            .or_else(|| self.permissions.get(&0))
+            .copied()
+            .unwrap_or(0)
+    }
+}

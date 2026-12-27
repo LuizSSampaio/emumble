@@ -144,8 +144,13 @@ fn regression_rapid_start_stop_screen_share_race() {
             channel_switch_policy: VdoChannelSwitchPolicy::TearDown,
         };
 
+        // Reserve the generation synchronously before spawning so the stop below is
+        // deterministically ordered after the submitted start even if the worker thread
+        // polls the stop task first.
+        let start_gen = lc.reserve_share_generation();
         let lc1 = Arc::clone(&lc);
-        let h_start = tokio::spawn(async move { lc1.start_screen_share(dto).await });
+        let h_start =
+            tokio::spawn(async move { lc1.start_screen_share_with_gen(dto, start_gen).await });
         tokio::task::yield_now().await;
         let lc2 = Arc::clone(&lc);
         let h_stop = tokio::spawn(async move { lc2.stop_screen_share().await });

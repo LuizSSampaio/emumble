@@ -1,0 +1,170 @@
+//! Multi-stream video stage with grid/focus layouts and latest-frame pixel rendering.
+
+mod tile;
+
+use std::collections::BTreeSet;
+
+use emumble_core::{VdoRoleDto, VdoStreamInfoDto, VdoStreamStateDto};
+use rune::tok::{self, type_};
+use rune::{El, col, row, text};
+
+use super::super::models::grid_dimensions;
+use super::super::{AppState, StageLayout, UiAction, VideoFramePresenter};
+use super::widgets::{button, line};
+
+pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
+    let t = tok::theme(true);
+    let streams = watched_streams(s);
+    let header = row()
+        .w_full()
+        .items_center()
+        .justify_between()
+        .child(
+            text("Video Stage")
+                .key("video-stage-title")
+                .font(type_::SECTION)
+                .color(t.text_secondary),
+        )
+        .child(
+            row()
+                .gap(tok::space::S1)
+                .items_center()
+                .child(button(
+                    "stage-layout-grid",
+                    "Grid View",
+                    UiAction::SetStageLayout(StageLayout::Grid),
+                ))
+                .child(button(
+                    "stage-layout-focus",
+                    "Focus View",
+                    UiAction::SetStageLayout(StageLayout::Focus),
+                ))
+                .child(button(
+                    "stage-fullscreen-toggle",
+                    if s.stage.layout == StageLayout::Fullscreen {
+                        "Exit Fullscreen"
+                    } else {
+                        "Fullscreen"
+                    },
+                    UiAction::ToggleStageFullscreen,
+                )),
+        );
+
+    let body = if streams.is_empty() {
+        col()
+            .key("video-stage-empty")
+            .w_full()
+            .padding(tok::space::S6)
+            .items_center()
+            .child(
+                text("No active streams. Watch a shared stream from chat or share your screen.")
+                    .font(type_::LABEL)
+                    .color(t.text_secondary)
+                    .wrap(),
+            )
+    } else if s.stage.layout == StageLayout::Focus {
+        render_focus(s, frames, &streams)
+    } else {
+        render_grid(s, frames, &streams)
+    };
+
+    col()
+        .key("video-stage")
+        .w_full()
+        .gap(tok::space::S2)
+        .padding(tok::space::S3)
+        .radius(tok::radius::MD)
+        .fill(t.card)
+        .border(1.0, t.card_border)
+        .child(header)
+        .child(
+            text(format!("Layout: {}", s.stage.layout.label()))
+                .key("stage-layout-label")
+                .font(type_::MONO_CAPTION.mono())
+                .color(t.text_secondary),
+        )
+        .child(body)
+}
+
+fn watched_streams(s: &AppState) -> Vec<VdoStreamInfoDto> {
+    let mut ids = BTreeSet::new();
+    for (id, info) in &s.vdo_streams {
+        if info.role == VdoRoleDto::Subscribe && info.state != VdoStreamStateDto::Stopped {
+            ids.insert(id.clone());
+        }
+    }
+    for id in &s.chat.watched_streams {
+        ids.insert(id.clone());
+    }
+    ids.into_iter()
+        .map(|id| {
+            s.vdo_streams
+                .get(&id)
+                .cloned()
+                .unwrap_or_else(|| VdoStreamInfoDto {
+                    stream_id: id.clone(),
+                    room_id: String::new(),
+                    label: id,
+                    peer_id: None,
+                    publisher_name: None,
+                    role: VdoRoleDto::Subscribe,
+                    state: VdoStreamStateDto::Negotiating,
+                    channel_id: s.current_channel_id(),
+                    has_audio: true,
+                    password_protected: false,
+                    video_codec: None,
+                    width: None,
+                    height: None,
+                })
+        })
+        .collect()
+}
+
+fn render_grid(
+    s: &AppState,
+    frames: Option<&VideoFramePresenter>,
+    streams: &[VdoStreamInfoDto],
+) -> El {
+    let (cols, _rows) = grid_dimensions(streams.len());
+    let mut grid_col = col().key("stage-grid").w_full().gap(tok::space::S2);
+    for chunk in streams.chunks(cols.max(1)) {
+        let mut grid_row = row().w_full().gap(tok::space::S2).items_start();
+        for stream in chunk {
+            grid_row = grid_row.child(tile::render_tile(s, frames, stream, false));
+        }
+        grid_col = grid_col.child(grid_row);
+    }
+    grid_col
+}
+
+fn render_focus(
+    s: &AppState,
+    frames: Option<&VideoFramePresenter>,
+    streams: &[VdoStreamInfoDto],
+) -> El {
+    let focused_id = s
+        .stage
+        .focused_stream
+        .clone()
+        .filter(|id| streams.iter().any(|st| &st.stream_id == id))
+        .unwrap_or_else(|| streams[0].stream_id.clone());
+    let mut strip = row().key("stage-focus-strip").w_full().gap(tok::space::S1);
+    for stream in streams {
+        strip = strip.child(button(
+            &format!("stage-focus-chip-{}", stream.stream_id),
+            stream.label.clone(),
+            UiAction::FocusStream(stream.stream_id.clone()),
+        ));
+    }
+    let main = streams
+        .iter()
+        .find(|st| st.stream_id == focused_id)
+        .map(|st| tile::render_tile(s, frames, st, true))
+        .unwrap_or_else(|| line("stage-focus-missing", "Stream ended", true));
+    col()
+        .key("stage-focus")
+        .w_full()
+        .gap(tok::space::S2)
+        .child(main)
+        .child(strip)
+}

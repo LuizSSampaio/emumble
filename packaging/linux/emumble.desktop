@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=emumble
+Comment=Cross-platform Mumble and VDO.ninja client
+Exec=emumble
+Icon=emumble
+Terminal=false
+Categories=Network;Chat;AudioVideo;
+StartupWMClass=emumble

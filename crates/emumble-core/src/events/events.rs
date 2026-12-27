@@ -13,6 +13,7 @@ use super::mumble_state::{
     VoiceLinkMetrics, VoiceTransportKind,
 };
 use super::vdo_dto::{VdoChannelStreamDto, VdoMetricsDto, VdoSignalingStateDto, VdoStreamInfoDto};
+use crate::config::ServerBookmark;
 use crate::ids::{IdentityId, ServerEndpointKey};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,5 +103,14 @@ pub enum AppEvent {
     },
     VdoPasswordRequired {
         stream_id: String,
+    },
+    BookmarksUpdated(Vec<ServerBookmark>),
+    SettingsUpdated(super::settings_dto::AppSettingsSnapshot),
+    CaptureSourcesUpdated {
+        sources: Vec<super::settings_dto::CaptureSourceDto>,
+    },
+    CaptureThumbnailUpdated {
+        source_id: String,
+        thumbnail: super::settings_dto::CaptureThumbnailDto,
     },
 }
