@@ -45,6 +45,16 @@ pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     ) {
         out.push(certificates);
     }
+    if let Some(advanced) = section(
+        "settings-advanced-section",
+        "Debug / Advanced",
+        advanced_rows(&draft, filter),
+    ) {
+        out.push(advanced);
+    }
+    if let Some(notifications) = super::notifications::render_section(s, filter) {
+        out.push(notifications);
+    }
     out
 }
 
@@ -228,4 +238,56 @@ fn tray_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
             next,
         ),
     )]
+}
+
+fn advanced_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
+    let mut summary_next = draft.clone();
+    summary_next.ui.show_mumble_session_summary = !draft.ui.show_mumble_session_summary;
+    let mut audio_next = draft.clone();
+    audio_next.ui.show_audio_voice_panel = !draft.ui.show_audio_voice_panel;
+    vec![
+        setting_row(
+            "settings-ui-show-mumble-summary",
+            filter,
+            "Show Mumble session summary",
+            "Debug / advanced: show the read-only Mumble Session Summary diagnostic card in the workspace.",
+            &[
+                "debug",
+                "advanced",
+                "mumble",
+                "session",
+                "summary",
+                "diagnostic",
+                "panel",
+            ],
+            toggle_control(
+                "settings-ui-show-mumble-summary-toggle",
+                "Mumble session summary",
+                draft.ui.show_mumble_session_summary,
+                summary_next,
+            ),
+        ),
+        setting_row(
+            "settings-ui-show-audio-voice",
+            filter,
+            "Show Audio & Voice panel",
+            "Debug / advanced: show the live Audio & Voice metering and diagnostics card in the workspace.",
+            &[
+                "debug",
+                "advanced",
+                "audio",
+                "voice",
+                "meter",
+                "ptt",
+                "diagnostic",
+                "panel",
+            ],
+            toggle_control(
+                "settings-ui-show-audio-voice-toggle",
+                "Audio & Voice panel",
+                draft.ui.show_audio_voice_panel,
+                audio_next,
+            ),
+        ),
+    ]
 }

@@ -154,6 +154,21 @@ def check_t1_f1_04(ctx: CheckContext) -> CheckResult:
     if lock_err or lock_data is None:
         return ctx.make_result(cid, tier, feat, "FAIL", lock_err or "Missing Cargo.lock")
 
+    root_toml, root_err = load_toml(manifest)
+    if root_err or root_toml is None:
+        return ctx.make_result(cid, tier, feat, "FAIL", root_err or "Missing root Cargo.toml")
+    ws_deps = (root_toml.get("workspace") or {}).get("dependencies") or {}
+    rune_spec = ws_deps.get("rune") if isinstance(ws_deps, dict) else None
+    rune_features = rune_spec.get("features") if isinstance(rune_spec, dict) else None
+    if not isinstance(rune_features, list) or "native-file-dialog" not in rune_features:
+        return ctx.make_result(
+            cid,
+            tier,
+            feat,
+            "FAIL",
+            f"[workspace.dependencies].rune must enable the native-file-dialog feature (got {rune_spec!r})",
+        )
+
     packages = lock_data.get("package", [])
     rune_pkgs = [p for p in packages if isinstance(p, dict) and p.get("name") == "rune"]
     if not rune_pkgs:
@@ -188,7 +203,13 @@ def check_t1_f1_04(ctx: CheckContext) -> CheckResult:
     if bld.returncode != 0:
         return ctx.make_result(cid, tier, feat, "FAIL", f"cargo build -p emumble-core --lib failed (rc={bld.returncode})", bld.combined)
 
-    return ctx.make_result(cid, tier, feat, "PASS", f"Workspace checks, emumble-core builds, Cargo.lock pins rune@{RUNE_PINNED_REV[:8]}")
+    return ctx.make_result(
+        cid,
+        tier,
+        feat,
+        "PASS",
+        f"Workspace checks, rune native-file-dialog enabled, emumble-core builds, Cargo.lock pins rune@{RUNE_PINNED_REV[:8]}",
+    )
 
 
 def check_t1_f1_05(ctx: CheckContext) -> CheckResult:

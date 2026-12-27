@@ -1,13 +1,13 @@
 //! Bottom status bar: local mic VU meter, PTT/VAD state, and transport/RTT indicator.
 
 use super::super::theme;
-use emumble_core::{NoticeLevel, VoiceTransportKind};
+use emumble_core::VoiceTransportKind;
 use rune::tok::{self, type_};
-use rune::{El, col, el, icon, row, text};
+use rune::{El, el, icon, row, text};
 
-use super::super::AppState;
+use super::super::{AppState, UiAction};
 use super::icons;
-use super::widgets::icon_badge;
+use super::widgets::{icon_badge, icon_hover_button};
 
 pub(super) fn render(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -132,34 +132,19 @@ pub(super) fn render(s: &AppState) -> El {
             t.control_track,
         ));
     }
-    let (latest, level) = s
-        .notifications
-        .last()
-        .map(|(level, message)| {
-            let prefix = match level {
-                NoticeLevel::Info => "INFO",
-                NoticeLevel::Warning => "WARN",
-                NoticeLevel::Error => "ERROR",
-            };
-            (format!("{prefix}: {message}"), *level)
-        })
-        .unwrap_or_else(|| ("Ready".to_owned(), NoticeLevel::Info));
-    let (notice_glyph, notice_color) = match level {
-        NoticeLevel::Info => (&icons::INFO, t.text_secondary),
-        NoticeLevel::Warning => (&icons::WARNING, theme::current_accent(3)),
-        NoticeLevel::Error => (&icons::ERROR, theme::current_accent(2)),
+    let bell_color = if s.notification_center.open {
+        theme::current_accent(4)
+    } else if !s.notifications.is_empty() {
+        theme::current_accent(3)
+    } else {
+        t.text_secondary
     };
-    bar.child(
-        col().key("status-latest-notice").gap(2.0).child(
-            row()
-                .gap(4.0)
-                .items_center()
-                .child(
-                    icon(notice_glyph, 12.0)
-                        .key("status-notice-icon")
-                        .color(notice_color),
-                )
-                .child(text(latest).font(type_::LABEL).color(t.text_secondary)),
-        ),
-    )
+    bar.child(icon_hover_button(
+        "notification-center-button",
+        "notification-center-icon",
+        "Notifications",
+        &icons::BELL,
+        bell_color,
+        UiAction::ToggleNotificationCenter,
+    ))
 }

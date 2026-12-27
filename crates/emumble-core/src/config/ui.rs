@@ -23,8 +23,8 @@ pub enum UiDensity {
     Standard,
 }
 
-/// Persisted interface appearance, shortcut, and tray behavior preferences.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Persisted interface appearance, shortcut, notification, and tray preferences.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawUiSettings")]
 pub struct UiSettings {
     #[serde(default)]
@@ -43,9 +43,39 @@ pub struct UiSettings {
     /// Opt-in automatic update checks against GitHub Releases (disabled by default).
     #[serde(default)]
     pub auto_update: bool,
+    /// Collect incoming notifications in the notification center (enabled by default).
+    #[serde(default)]
+    pub notifications_enabled: bool,
+    /// Show newly arriving notifications as toast popups (enabled by default).
+    #[serde(default)]
+    pub toast_notifications: bool,
+    /// Debug/advanced: show the read-only Mumble session summary card (hidden by default).
+    #[serde(default)]
+    pub show_mumble_session_summary: bool,
+    /// Debug/advanced: show the live Audio & Voice diagnostics panel (hidden by default).
+    #[serde(default)]
+    pub show_audio_voice_panel: bool,
 }
 
-#[derive(Default, Deserialize)]
+impl Default for UiSettings {
+    fn default() -> Self {
+        Self {
+            theme: UiTheme::default(),
+            custom_theme: None,
+            density: UiDensity::default(),
+            mute_shortcut: None,
+            deafen_shortcut: None,
+            minimize_to_tray_on_close: false,
+            auto_update: false,
+            notifications_enabled: true,
+            toast_notifications: true,
+            show_mumble_session_summary: false,
+            show_audio_voice_panel: false,
+        }
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(default)]
 struct RawUiSettings {
     theme: UiTheme,
@@ -55,6 +85,28 @@ struct RawUiSettings {
     deafen_shortcut: Option<String>,
     minimize_to_tray_on_close: bool,
     auto_update: bool,
+    notifications_enabled: bool,
+    toast_notifications: bool,
+    show_mumble_session_summary: bool,
+    show_audio_voice_panel: bool,
+}
+
+impl Default for RawUiSettings {
+    fn default() -> Self {
+        Self {
+            theme: UiTheme::default(),
+            custom_theme: None,
+            density: UiDensity::default(),
+            mute_shortcut: None,
+            deafen_shortcut: None,
+            minimize_to_tray_on_close: false,
+            auto_update: false,
+            notifications_enabled: true,
+            toast_notifications: true,
+            show_mumble_session_summary: false,
+            show_audio_voice_panel: false,
+        }
+    }
 }
 
 impl TryFrom<RawUiSettings> for UiSettings {
@@ -69,6 +121,10 @@ impl TryFrom<RawUiSettings> for UiSettings {
             deafen_shortcut: raw.deafen_shortcut,
             minimize_to_tray_on_close: raw.minimize_to_tray_on_close,
             auto_update: raw.auto_update,
+            notifications_enabled: raw.notifications_enabled,
+            toast_notifications: raw.toast_notifications,
+            show_mumble_session_summary: raw.show_mumble_session_summary,
+            show_audio_voice_panel: raw.show_audio_voice_panel,
         };
         settings.validate()?;
         Ok(settings)
@@ -99,6 +155,10 @@ mod tests {
         assert_eq!(def.deafen_shortcut, None);
         assert!(!def.minimize_to_tray_on_close);
         assert!(!def.auto_update);
+        assert!(def.notifications_enabled);
+        assert!(def.toast_notifications);
+        assert!(!def.show_mumble_session_summary);
+        assert!(!def.show_audio_voice_panel);
         def.validate().expect("default ui valid");
 
         let full = UiSettings {
@@ -109,6 +169,10 @@ mod tests {
             deafen_shortcut: Some("Ctrl+D".to_owned()),
             minimize_to_tray_on_close: true,
             auto_update: true,
+            notifications_enabled: false,
+            toast_notifications: false,
+            show_mumble_session_summary: true,
+            show_audio_voice_panel: true,
         };
         let toml_text = toml::to_string_pretty(&full).expect("toml ser");
         assert_eq!(
@@ -129,6 +193,10 @@ mod tests {
         assert_eq!(partial.density, UiDensity::Standard);
         assert!(!partial.minimize_to_tray_on_close);
         assert!(!partial.auto_update);
+        assert!(partial.notifications_enabled);
+        assert!(partial.toast_notifications);
+        assert!(!partial.show_mumble_session_summary);
+        assert!(!partial.show_audio_voice_panel);
 
         let custom: UiSettings =
             toml::from_str("theme = \"dark\"\ncustom_theme = \"ocean-2\"\n").expect("custom");
@@ -143,8 +211,20 @@ mod tests {
         let legacy: UiSettings =
             toml::from_str("minimize_to_tray_on_close = true\n").expect("legacy ui");
         assert!(!legacy.auto_update);
+        assert!(legacy.notifications_enabled);
+        assert!(legacy.toast_notifications);
         let opt_in: UiSettings = toml::from_str("auto_update = true\n").expect("opt in ui");
         assert!(opt_in.auto_update);
+        let muted: UiSettings =
+            toml::from_str("notifications_enabled = false\ntoast_notifications = false\n")
+                .expect("notification prefs");
+        assert!(!muted.notifications_enabled);
+        assert!(!muted.toast_notifications);
+        let debug: UiSettings =
+            toml::from_str("show_mumble_session_summary = true\nshow_audio_voice_panel = true\n")
+                .expect("debug ui");
+        assert!(debug.show_mumble_session_summary);
+        assert!(debug.show_audio_voice_panel);
 
         for bad in ["", "   ", "Ctrl\nM", "Ctrl\0D"] {
             let s1 = UiSettings {

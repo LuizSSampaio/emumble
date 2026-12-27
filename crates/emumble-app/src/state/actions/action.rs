@@ -2,8 +2,8 @@
 
 use emumble_core::config::{ThemeAppearance, ThemeChoice, VdoEncoderPreference, VdoPreset};
 use emumble_core::{
-    AppSettingsSnapshot, CaptureSourceDto, ClientCertAlgorithmDto, IdentityFormatDto, IdentityId,
-    MumbleBanEntry, ServerId,
+    AppSettingsSnapshot, AudioDeviceDirectionDto, CaptureSourceDto, ClientCertAlgorithmDto,
+    IdentityFormatDto, IdentityId, MumbleBanEntry, ServerId,
 };
 
 use super::super::models::{ChatTab, ContextTarget, SettingsTab, StageLayout};
@@ -173,6 +173,11 @@ pub enum UiAction {
     StartSharing,
     StopSharing,
     ToggleShareAudioMute,
+    ToggleNotificationCenter,
+    CloseNotificationCenter,
+    DismissNotification(usize),
+    ClearNotifications,
+    DismissToast(u64),
     OpenSettings,
     CloseSettings,
     SelectSettingsTab(SettingsTab),
@@ -195,6 +200,7 @@ pub enum UiAction {
     StartAudioPreview,
     StopAudioPreview,
     RefreshAudioDevices,
+    ToggleAudioDevicePicker(AudioDeviceDirectionDto),
     SetSelfMute(bool),
     SetSelfDeaf(bool),
     ToggleSelfMute,

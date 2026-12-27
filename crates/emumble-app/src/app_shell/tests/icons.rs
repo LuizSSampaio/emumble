@@ -49,6 +49,7 @@ fn shell_controls_and_badges_include_icons() {
         "channel-tree-icon",
         "channel-create-button-icon",
         "status-mic-icon",
+        "notification-center-icon",
     ] {
         let el = icon(&rt, key);
         assert_eq!(el.role, "icon", "{key} should render as an icon");

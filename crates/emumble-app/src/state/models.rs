@@ -1,6 +1,7 @@
 //! Pure UI state models for the Phase 6 Rune shell.
 
 mod chat;
+mod notifications;
 mod panels;
 mod shell;
 mod shell_fields;
@@ -9,6 +10,7 @@ mod theme_editor;
 mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
+pub use notifications::{MAX_NOTIFICATION_TOASTS, NotificationCenterState, NotificationToast};
 pub use panels::{
     DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, MIN_PANEL_SIZE, PANEL_RESIZE_HANDLE_SUFFIX,
     PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, panel_resize_handle_key,

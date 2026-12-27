@@ -41,7 +41,7 @@ emumble-mumble = { path = "crates/emumble-mumble" }
 emumble-audio = { path = "crates/emumble-audio" }
 emumble-media = { path = "crates/emumble-media" }
 emumble-vdo = { path = "crates/emumble-vdo" }
-rune = { git = "https://github.com/anomalyco/rune" }
+rune = { git = "https://github.com/anomalyco/rune", features = ["native-file-dialog"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "std", "tls12"] }
 """,
         encoding="utf-8",

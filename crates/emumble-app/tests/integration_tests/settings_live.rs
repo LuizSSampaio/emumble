@@ -60,6 +60,10 @@ fn full_settings() -> AppSettingsSnapshot {
         deafen_shortcut: Some("Ctrl+D".to_owned()),
         minimize_to_tray_on_close: true,
         auto_update: true,
+        notifications_enabled: true,
+        toast_notifications: true,
+        show_mumble_session_summary: true,
+        show_audio_voice_panel: true,
     };
     AppSettingsSnapshot { audio, vdo, ui }
 }

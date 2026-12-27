@@ -39,6 +39,14 @@ pub(super) fn render_channel_menu(s: &AppState, channel_id: u32, children: &mut 
         blue,
         UiAction::SwitchChatTab(super::super::super::ChatTab::Channel(channel_id)),
     );
+    push_action(
+        children,
+        "context-channel-info",
+        "Channel Info",
+        &icons::INFO,
+        blue,
+        UiAction::ShowChannelInfo(channel_id),
+    );
     let mask = s.channel_permissions(channel_id);
     if has_permission(mask, MAKE_CHANNEL) {
         push_action(

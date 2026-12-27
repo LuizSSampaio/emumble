@@ -19,6 +19,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.identity_manager.open = false;
             state.settings_panel.open = true;
             state.settings_panel.search.clear();
+            state.settings_panel.audio_picker = None;
             state.settings_panel.save_error = None;
             state.theme_editor = None;
             state.theme_preview = None;
@@ -34,6 +35,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.settings_panel.ptt_capture_active = false;
             state.settings_panel.dirty = false;
             state.settings_panel.search.clear();
+            state.settings_panel.audio_picker = None;
             state.settings_panel.draft = state.settings.clone();
             state.theme_editor = None;
             state.theme_preview = None;
@@ -42,6 +44,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         UiAction::SelectSettingsTab(tab) => {
             let had_search = !state.settings_panel.search.is_empty();
             state.settings_panel.search.clear();
+            state.settings_panel.audio_picker = None;
             if state.settings_panel.tab == tab {
                 return had_search;
             }
@@ -60,6 +63,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
                 state.settings_panel.draft != snapshot || state.settings_panel.dirty != dirty;
             state.settings_panel.draft = snapshot;
             state.settings_panel.dirty = dirty;
+            state.settings_panel.audio_picker = None;
             state.settings_panel.save_error = None;
             changed
         }
@@ -70,6 +74,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
                 || state.settings_panel.save_error.is_some();
             state.settings_panel.draft = state.settings.clone();
             state.settings_panel.dirty = false;
+            state.settings_panel.audio_picker = None;
             state.settings_panel.save_error = None;
             had
         }
@@ -136,6 +141,11 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.queue_command(BackendCommand::RefreshAudioDevices);
             true
         }
+        UiAction::ToggleAudioDevicePicker(direction) => {
+            state.settings_panel.audio_picker =
+                (state.settings_panel.audio_picker != Some(direction)).then_some(direction);
+            true
+        }
         UiAction::SetSelfMute(muted) => {
             if state.self_muted == muted {
                 return false;
@@ -191,6 +201,7 @@ fn save_settings(state: &mut AppState) -> bool {
     let auto_update_enabled = snapshot.ui.auto_update && !state.settings.ui.auto_update;
     state.settings = snapshot.clone();
     state.settings_panel.dirty = false;
+    state.settings_panel.audio_picker = None;
     state.settings_panel.save_error = None;
     state.queue_command(BackendCommand::ApplySettings(snapshot));
     if auto_update_enabled {

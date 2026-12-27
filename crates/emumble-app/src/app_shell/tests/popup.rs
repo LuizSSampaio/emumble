@@ -99,6 +99,7 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
     let mut rt = shell_runtime(state);
     open_settings(&mut rt);
 
+    click_key(&mut rt, "settings-input-picker-toggle");
     click_key(&mut rt, "settings-input-select-mic-1");
     assert_eq!(
         rt.state
@@ -109,6 +110,7 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
             .as_deref(),
         Some("mic-1")
     );
+    click_key(&mut rt, "settings-input-picker-toggle");
     click_key(&mut rt, "settings-input-default");
     assert_eq!(rt.state.settings_panel.draft.audio.input_device_id, None);
     click_key(&mut rt, "settings-volume-up");

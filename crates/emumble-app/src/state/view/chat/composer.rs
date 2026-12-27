@@ -52,6 +52,7 @@ pub(super) fn render_composer(s: &AppState) -> El {
                 .on_input_change(|s: &mut AppState, _tx| {
                     s.chat.sync_composer_from_edit();
                 })
+                .on_input_paste(|s: &mut AppState, content, _tx| handle_image_paste(s, content))
                 .on_submit(|s: &mut AppState, _tx| {
                     s.dispatch(UiAction::SendChat);
                 }),
@@ -123,6 +124,16 @@ fn attach_image_button() -> El {
                 }
             });
         })
+}
+
+pub(crate) fn handle_image_paste(state: &mut AppState, content: &rune::ClipboardContent) -> bool {
+    let Some(image) = content.image() else {
+        return false;
+    };
+    state.dispatch(UiAction::SendChatImage {
+        bytes: image.png().to_vec(),
+    });
+    true
 }
 
 fn send_image_path(state: &mut AppState, path: PathBuf) {

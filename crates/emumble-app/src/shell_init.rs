@@ -17,9 +17,6 @@ pub(crate) fn startup_commands(auto_update: bool) -> Vec<BackendCommand> {
 
 pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupConfig) -> AppState {
     let mut ui = AppState::default();
-    for (level, message) in &startup.notices {
-        ui.push_notification(*level, message.clone());
-    }
     if let Some(store) = &startup.store {
         ui.bookmarks = store.bookmarks().to_vec();
         ui.custom_themes = store.custom_themes().to_vec();
@@ -40,6 +37,9 @@ pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupCo
                 has_passphrase: meta.has_passphrase,
             })
             .collect();
+    }
+    for (level, message) in &startup.notices {
+        ui.push_notification(*level, message.clone());
     }
     ui
 }

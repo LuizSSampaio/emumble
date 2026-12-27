@@ -180,7 +180,6 @@ fn app_state_panel_resize_defaults_actions_and_bounds() {
         "channel-tree-sidebar",
         "video-stage",
         "chat-panel",
-        "notifications-card",
         "audio-panel-card",
         "mumble-summary-card",
         "vdo-summary-card",

@@ -5,6 +5,7 @@ mod chat;
 mod context_menu;
 mod icons;
 mod modals;
+mod notifications;
 mod panels;
 mod sidebar;
 mod stage;
@@ -32,6 +33,9 @@ pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> E
         .gap(theme::current_space(tok::space::S2))
         .padding(theme::current_space(tok::space::S3))
         .fill(t.bg)
+        .on_paste_content(|s: &mut AppState, content, _tx| {
+            chat::handle_image_paste(s, content);
+        })
         .child(top_bar::render(s));
 
     if s.has_active_local_share() {
@@ -93,6 +97,12 @@ pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> E
     root = root.child(status::render(s));
     for modal in modals::render(s) {
         root = root.child(modal);
+    }
+    if let Some(center) = notifications::render_center(s) {
+        root = root.child(center);
+    }
+    if let Some(toasts) = notifications::render_toasts(s) {
+        root = root.child(toasts);
     }
     root
 }
