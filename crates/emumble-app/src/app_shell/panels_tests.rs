@@ -18,6 +18,13 @@ const LAYOUT_PANELS: [(&str, PanelAxis); 7] = [
 ];
 
 fn populated_state() -> AppState {
+    let mut state = populated_session_state();
+    state.settings.ui.show_mumble_session_summary = true;
+    state.settings.ui.show_audio_voice_panel = true;
+    state
+}
+
+fn populated_session_state() -> AppState {
     let mut state = AppState {
         connection_phase: ConnectionPhase::Connected,
         vdo_signaling_state: VdoSignalingStateDto::Connected,
@@ -94,6 +101,23 @@ fn conditional_panels_hidden_by_default_appear_resizable_when_present() {
     for panel_id in ["mumble-summary-card", "vdo-summary-card"] {
         assert!(element_rect(&populated, panel_id).is_ok());
         assert!(element_rect(&populated, &panel_resize_handle_key(panel_id)).is_ok());
+    }
+}
+
+#[test]
+fn audio_and_summary_panels_are_hidden_by_default_and_opt_in_from_debug_settings() {
+    let mut hidden = runtime(populated_session_state());
+    hidden.frame(0.0);
+    for panel_id in ["audio-panel-card", "mumble-summary-card"] {
+        assert!(element_rect(&hidden, panel_id).is_err());
+        assert!(element_rect(&hidden, &panel_resize_handle_key(panel_id)).is_err());
+    }
+
+    let mut shown = runtime(populated_state());
+    shown.frame(0.0);
+    for panel_id in ["audio-panel-card", "mumble-summary-card"] {
+        assert!(element_rect(&shown, panel_id).is_ok());
+        assert!(element_rect(&shown, &panel_resize_handle_key(panel_id)).is_ok());
     }
 }
 
