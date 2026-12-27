@@ -2,7 +2,7 @@ use emumble_core::ids::UserKey;
 
 use crate::{
     AuxiliaryAudioTrack, INTERNAL_FRAME_SAMPLES_MONO, MultiSpeakerMixer, STEREO_10MS_SAMPLES,
-    SpeakerAudioFrame,
+    SoftPeakLimiter, SpeakerAudioFrame,
 };
 
 struct TestAuxTrack {
@@ -124,4 +124,32 @@ fn mixer_soft_limiter_clamps_overdriven_sum_within_unit_bounds() {
         out.iter()
             .all(|&s| s.is_finite() && (-1.0..=1.0).contains(&s))
     );
+}
+
+#[test]
+fn limiter_sanitizes_non_finite_values_is_symmetric_and_handles_bad_config() {
+    let mut samples = [0.0_f32, -1.5, 1.5, f32::NAN, f32::NEG_INFINITY, 0.5, -0.85];
+    let engaged = SoftPeakLimiter::default().process_in_place(&mut samples);
+    assert!(engaged);
+    assert_eq!(samples[0], 0.0);
+    assert_eq!(samples[3], 0.0);
+    assert_eq!(samples[4], 0.0);
+    assert_eq!(samples[5], 0.5);
+    assert_eq!(samples[6], -0.85);
+    assert!(samples[1] < -0.85 && samples[1] >= -1.0);
+    assert!(samples[2] > 0.85 && samples[2] <= 1.0);
+    assert!((samples[1] + samples[2]).abs() < 1e-6);
+
+    let mut edge = [0.85_f32, -0.85, f32::NAN];
+    assert!(!SoftPeakLimiter::default().process_in_place(&mut edge));
+    assert_eq!(edge, [0.85, -0.85, 0.0]);
+
+    let mut fallback = [1.0_f32];
+    let limiter = SoftPeakLimiter::new(f32::NAN, 0.0);
+    assert!(limiter.process_in_place(&mut fallback));
+    assert!(fallback[0] > 0.85 && fallback[0] <= 1.0);
+
+    let mut custom = [2.0_f32, -2.0];
+    assert!(SoftPeakLimiter::new(0.5, 0.75).process_in_place(&mut custom));
+    assert!(custom.iter().all(|&s| s.abs() <= 0.75));
 }
