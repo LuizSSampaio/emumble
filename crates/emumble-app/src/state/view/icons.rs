@@ -113,6 +113,11 @@ stroke_icon!(
     r#"<path d="M2.25 3.75a1.5 1.5 0 0 1 1.5-1.5h8.5a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H7.25L4 13.75V10.75h-.25a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>"#
 );
 stroke_icon!(
+    IMAGE,
+    "shell-image",
+    r#"<rect x="2" y="3" width="12" height="10" rx="1.25" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.75" cy="6.25" r="1" fill="currentColor"/><path d="M2.75 11.5l3-3 2.25 2.25 1.75-1.75 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
+);
+stroke_icon!(
     SEND,
     "shell-send",
     r#"<path d="M2 8l12-5.5L11 14l-3-4.5L2 8zM8 9.5L14 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#

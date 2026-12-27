@@ -3,22 +3,34 @@
 use emumble_core::config::{DEFAULT_MUMBLE_PORT, VdoPreset};
 use emumble_core::{
     AppSettingsSnapshot, CaptureSourceDto, CaptureSourceKindDto, ConnectionPhase,
-    ServerEndpointKey, ServerId,
+    SanitizedTextMessage, ServerEndpointKey, ServerId,
 };
 
-use super::models::ChatTab;
-use super::{AppState, ChatState, SettingsTab, SharePickerState};
+use super::models::{ChatTab, message_tab};
+use super::{AppState, ChatState, MAX_CHAT_MESSAGES, SettingsTab, SharePickerState};
 
 impl AppState {
-    /// Returns the active channel id derived from the own user or channel tree selection.
+    /// Returns the connected channel id derived from the own user, falling back to active channel.
     pub fn current_channel_id(&self) -> Option<u32> {
-        if let Some(channel_id) = self.channel_tree.active_channel {
-            return Some(channel_id);
+        if let Some(snapshot) = &self.server_snapshot
+            && let Some(user) = self.users.get(&snapshot.own_session)
+        {
+            return Some(user.channel_id);
         }
-        self.server_snapshot
-            .as_ref()
-            .and_then(|snapshot| self.users.get(&snapshot.own_session))
-            .map(|user| user.channel_id)
+        self.channel_tree.active_channel
+    }
+
+    /// Appends a chat message with bounded retention and unread-tab accounting.
+    pub fn push_chat_message(&mut self, msg: SanitizedTextMessage) {
+        let excess = (self.chat_messages.len() + 1).saturating_sub(MAX_CHAT_MESSAGES);
+        if excess > 0 {
+            self.chat_messages.drain(0..excess);
+        }
+        let tab = message_tab(&msg);
+        if tab != self.chat.active_tab {
+            self.chat.record_incoming(&tab);
+        }
+        self.chat_messages.push_back(msg);
     }
 
     pub fn current_channel_tab(&self) -> ChatTab {

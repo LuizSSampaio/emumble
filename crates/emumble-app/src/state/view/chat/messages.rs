@@ -6,13 +6,28 @@ use rune::tok::{self, type_};
 use rune::{El, col, row, text};
 
 use super::super::super::AppState;
+use super::images;
 
 pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usize) -> El {
     let t = theme::current_theme();
-    let sender = msg
-        .actor_session
-        .and_then(|session| s.users.get(&session).map(|u| u.name.clone()))
-        .unwrap_or_else(|| "Server".to_owned());
+    let own_session = s
+        .server_snapshot
+        .as_ref()
+        .map(|snapshot| snapshot.own_session);
+    let sender = match msg.actor_session {
+        Some(session) => s
+            .users
+            .get(&session)
+            .map(|u| u.name.clone())
+            .unwrap_or_else(|| {
+                if Some(session) == own_session {
+                    "You".to_owned()
+                } else {
+                    "Server".to_owned()
+                }
+            }),
+        None => "Server".to_owned(),
+    };
     let mut body = col()
         .key(format!("chat-message-{idx}"))
         .w_full()
@@ -28,6 +43,14 @@ pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usiz
         );
     for (block_idx, block) in msg.spans.iter().enumerate() {
         body = body.child(render_block(block, idx, block_idx));
+    }
+    for (img_idx, src) in emumble_mumble::extract_image_sources(&msg.html)
+        .iter()
+        .enumerate()
+    {
+        if let Some(image) = images::render_image(idx, img_idx, src) {
+            body = body.child(image);
+        }
     }
     body
 }

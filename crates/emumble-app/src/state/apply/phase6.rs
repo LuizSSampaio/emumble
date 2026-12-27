@@ -1,13 +1,8 @@
 //! Phase 6 bookmarks, settings, capture sources, and chat routing reducers.
 
-use emumble_core::{AppEvent, SanitizedTextMessage};
+use emumble_core::AppEvent;
 
-use super::super::models::message_tab;
-use super::super::{AppState, ChatTab};
-
-pub(super) fn classify_chat_tab(msg: &SanitizedTextMessage) -> ChatTab {
-    message_tab(msg)
-}
+use super::super::AppState;
 
 pub(super) fn apply_phase6_event(state: &mut AppState, event: AppEvent) -> bool {
     match event {

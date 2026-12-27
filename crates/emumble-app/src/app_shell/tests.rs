@@ -3,6 +3,9 @@
 mod appearance;
 mod bookmarks;
 mod chat;
+mod chat_channel;
+mod chat_images;
+mod chat_support;
 mod helpers;
 mod icons;
 mod popup;

@@ -3,6 +3,7 @@
 mod action;
 mod bookmarks;
 mod chat;
+mod chat_image;
 mod dispatch;
 mod helpers;
 mod panels;

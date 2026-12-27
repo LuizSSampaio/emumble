@@ -133,6 +133,9 @@ pub enum UiAction {
     ReplaceBanList(Vec<MumbleBanEntry>),
     SwitchChatTab(ChatTab),
     SendChat,
+    SendChatImage {
+        bytes: Vec<u8>,
+    },
     SetComposer(String),
     RecallOlder,
     RecallNewer,

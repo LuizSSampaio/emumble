@@ -2,7 +2,7 @@
 
 use emumble_core::{ConnectionPhase, VdoSignalingStateDto};
 
-use super::AppState;
+use super::{super::ChatTab, AppState};
 
 pub(super) fn apply_connection_phase(state: &mut AppState, phase: ConnectionPhase) -> bool {
     let phase_changed = state.connection_phase != phase;
@@ -43,7 +43,10 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
         || !state.vdo_streams.is_empty()
         || !state.vdo_metrics.is_empty()
         || !state.vdo_frames.is_empty()
-        || state.vdo_password_prompt_stream.is_some();
+        || state.vdo_password_prompt_stream.is_some()
+        || state.channel_tree.active_channel.is_some()
+        || state.channel_tree.selected_channel.is_some()
+        || state.chat.active_tab != ChatTab::Channel(0);
 
     state.server_snapshot = None;
     state.channels.clear();
@@ -62,6 +65,9 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
     state.vdo_metrics.clear();
     state.vdo_frames.clear();
     state.vdo_password_prompt_stream = None;
+    state.channel_tree.active_channel = None;
+    state.channel_tree.selected_channel = None;
+    state.chat.active_tab = ChatTab::Channel(0);
     state.chat.unread.clear();
     state.chat.watched_streams.clear();
     state.chat.password_drafts.clear();

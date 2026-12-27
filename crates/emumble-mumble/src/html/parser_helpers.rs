@@ -22,71 +22,71 @@ pub(super) fn tag_name(s: &str) -> String {
         .to_ascii_lowercase()
 }
 
-pub(super) fn extract_safe_href(raw_tag: &str) -> Option<String> {
+pub(super) fn extract_attribute(raw_tag: &str, wanted: &str) -> Option<String> {
     let mut rest = raw_tag.trim_start();
-    let ws_idx = rest.find(|c: char| c.is_ascii_whitespace())?;
-    rest = &rest[ws_idx..];
-    let mut had_leading_ws = true;
+    let name_end = rest
+        .find(|c: char| c.is_ascii_whitespace() || c == '/' || c == '>')
+        .unwrap_or(rest.len());
+    let after_name = rest.get(name_end..)?;
+    if !after_name.starts_with(|c: char| c.is_ascii_whitespace()) {
+        return None;
+    }
+    rest = after_name;
 
     while !rest.is_empty() {
         rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace());
-        if rest.is_empty() {
+        if rest.is_empty() || rest.starts_with('/') || rest.starts_with('>') {
             break;
         }
         let name_end = rest
-            .find(|c: char| c.is_ascii_whitespace() || c == '=')
+            .find(|c: char| c.is_ascii_whitespace() || c == '=' || c == '/' || c == '>')
             .unwrap_or(rest.len());
         let attr_name = &rest[..name_end];
         rest = rest[name_end..].trim_start_matches(|c: char| c.is_ascii_whitespace());
 
         let Some(after_eq) = rest.strip_prefix('=') else {
             if name_end == 0 {
-                let ch = rest.chars().next()?;
+                let Some(ch) = rest.chars().next() else {
+                    break;
+                };
                 rest = &rest[ch.len_utf8()..];
             }
-            had_leading_ws = true;
             continue;
         };
         let after_eq = after_eq.trim_start_matches(|c: char| c.is_ascii_whitespace());
-        let (value, next_rest, next_ws) = if let Some(quoted) = after_eq.strip_prefix('"') {
+        let (value, next_rest) = if let Some(quoted) = after_eq.strip_prefix('"') {
             match quoted.find('"') {
-                Some(end) => {
-                    let rem = &quoted[end + 1..];
-                    let ws = rem.bytes().next().is_some_and(|b| b.is_ascii_whitespace());
-                    (&quoted[..end], rem, ws)
-                }
-                None => (quoted, "", false),
+                Some(end) => (&quoted[..end], &quoted[end + 1..]),
+                None => (quoted, ""),
             }
         } else if let Some(quoted) = after_eq.strip_prefix('\'') {
             match quoted.find('\'') {
-                Some(end) => {
-                    let rem = &quoted[end + 1..];
-                    let ws = rem.bytes().next().is_some_and(|b| b.is_ascii_whitespace());
-                    (&quoted[..end], rem, ws)
-                }
-                None => (quoted, "", false),
+                Some(end) => (&quoted[..end], &quoted[end + 1..]),
+                None => (quoted, ""),
             }
         } else {
             match after_eq.find(|c: char| c.is_ascii_whitespace()) {
-                Some(end) => (&after_eq[..end], &after_eq[end..], true),
-                None => (after_eq, "", false),
+                Some(end) => (&after_eq[..end], &after_eq[end..]),
+                None => (after_eq, ""),
             }
         };
 
-        if had_leading_ws && attr_name.eq_ignore_ascii_case("href") {
-            let decoded = decode_entities(value.trim());
-            let scheme_ok = ["http://", "https://", "mumble://"].iter().any(|prefix| {
-                decoded
-                    .get(..prefix.len())
-                    .is_some_and(|s| s.eq_ignore_ascii_case(prefix))
-            });
-            return scheme_ok.then_some(decoded);
+        if attr_name.eq_ignore_ascii_case(wanted) {
+            return Some(decode_entities(value.trim()));
         }
-
         rest = next_rest;
-        had_leading_ws = next_ws;
     }
     None
+}
+
+pub(super) fn extract_safe_href(raw_tag: &str) -> Option<String> {
+    let decoded = extract_attribute(raw_tag, "href")?;
+    let scheme_ok = ["http://", "https://", "mumble://"].iter().any(|prefix| {
+        decoded
+            .get(..prefix.len())
+            .is_some_and(|s| s.eq_ignore_ascii_case(prefix))
+    });
+    scheme_ok.then_some(decoded)
 }
 
 pub(super) fn decode_entities(input: &str) -> String {

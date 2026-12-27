@@ -71,6 +71,7 @@ impl AppState {
             | UiAction::ReplaceBanList(_)) => tree_dispatch(self, action),
             action @ (UiAction::SwitchChatTab(_)
             | UiAction::SendChat
+            | UiAction::SendChatImage { .. }
             | UiAction::SetComposer(_)
             | UiAction::RecallOlder
             | UiAction::RecallNewer
