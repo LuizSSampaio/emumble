@@ -113,6 +113,7 @@ pub(crate) fn setup_shell(ui: &mut AppState, waker: Waker) {
 }
 
 fn initialize_shell(runtime: &mut ShellRuntime, ui: &mut AppState, waker: Waker) {
+    emumble_app::state::init_chat_images(waker.clone());
     let ui_waker: Arc<dyn UiWaker> = Arc::new(RuneWaker(waker));
     let mumble_cfg = LiveMumbleConfig::default();
     let shortcut_host: Arc<dyn ShortcutHost> =

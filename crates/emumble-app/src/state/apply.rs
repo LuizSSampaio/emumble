@@ -2,7 +2,7 @@
 
 use emumble_core::{AppEvent, ConnectionPhase, NoticeLevel};
 
-use super::{AppState, MAX_CHAT_MESSAGES, PendingTofuChallenge};
+use super::{AppState, PendingTofuChallenge};
 
 mod audio;
 mod phase6;
@@ -108,7 +108,17 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
             removed_ch || removed_perm
         }
         AppEvent::UserUpdated(user) => {
+            let own = state
+                .server_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.own_session == user.session);
+            let previous_channel = state.channel_tree.active_channel;
+            let channel_id = user.channel_id;
             state.users.insert(user.session, user);
+            if own && previous_channel != Some(channel_id) {
+                state.channel_tree.active_channel = Some(channel_id);
+                state.apply_chat_route();
+            }
             true
         }
         AppEvent::UserRemoved { session, .. } => {
@@ -146,15 +156,7 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
             true
         }
         AppEvent::TextMessageReceived(msg) => {
-            let excess = (state.chat_messages.len() + 1).saturating_sub(MAX_CHAT_MESSAGES);
-            if excess > 0 {
-                state.chat_messages.drain(0..excess);
-            }
-            let tab = phase6::classify_chat_tab(&msg);
-            if tab != state.chat.active_tab {
-                state.chat.record_incoming(&tab);
-            }
-            state.chat_messages.push_back(msg);
+            state.push_chat_message(msg);
             true
         }
         AppEvent::UserStatsReceived(stats) => {

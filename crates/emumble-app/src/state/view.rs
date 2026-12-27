@@ -18,6 +18,11 @@ use rune::{El, col, icon, row, text};
 
 use super::{AppState, PanelAxis, VideoFramePresenter};
 
+/// Installs the Rune waker used for inline chat image decoding.
+pub(crate) fn init_chat_images(waker: rune::Waker) {
+    chat::init_images(waker);
+}
+
 pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     let t = theme::current_theme();
     let mut root = col()

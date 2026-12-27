@@ -15,7 +15,11 @@ pub mod traits;
 pub mod voice;
 
 pub use client::{LiveMumbleClient, LiveMumbleConfig};
-pub use html::{parse_sanitized_to_blocks, sanitize_and_parse, sanitize_mumble_html};
+pub use html::{
+    MAX_CHAT_IMAGE_BYTES, SUPPORTED_IMAGE_MIMES, contains_image_message, decode_image_data_uri,
+    encode_image_data_uri, extract_image_sources, image_message_html, parse_sanitized_to_blocks,
+    sanitize_and_parse, sanitize_mumble_html, sniff_image_mime,
+};
 pub use identity::{
     ClientKeyAlgorithm, GeneratedClientIdentity, IdentityError, IdentityFormat,
     LoadedClientIdentity, export_pem_bundle, export_pkcs12_bundle, generate_self_signed_identity,

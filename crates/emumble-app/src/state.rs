@@ -39,6 +39,11 @@ pub use models::{
 };
 pub use render::{render, render_with_frames, view};
 
+/// Installs the Rune waker used for inline chat image decoding.
+pub fn init_chat_images(waker: rune::Waker) {
+    view::init_chat_images(waker);
+}
+
 /// Maximum number of recent notifications retained in [`AppState::notifications`].
 pub const MAX_NOTIFICATIONS: usize = 100;
 

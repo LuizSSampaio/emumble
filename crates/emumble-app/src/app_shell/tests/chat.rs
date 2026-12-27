@@ -98,3 +98,83 @@ fn incoming_chat_messages_render_in_the_active_conversation() {
     assert_eq!(message.text.as_deref(), Some("hello from server"));
     assert_eq!(rt.state.chat.unread_total(), 0);
 }
+
+#[test]
+fn sent_text_messages_echo_locally_and_render_with_sender() {
+    use emumble_app::state::UiAction;
+    use emumble_core::{AppEvent, MumbleServerConfig, MumbleServerSnapshot};
+
+    let mut state = AppState::default();
+    state.apply_event(AppEvent::ServerSynced(MumbleServerSnapshot {
+        own_session: 1,
+        config: MumbleServerConfig {
+            allow_html: true,
+            message_length: Some(500),
+            ..MumbleServerConfig::default()
+        },
+        channels: vec![emumble_core::MumbleChannel {
+            id: 4,
+            parent_id: Some(0),
+            name: "Lobby".to_owned(),
+            description_html: None,
+            description_spans: Vec::new(),
+            links: Vec::new(),
+            temporary: false,
+            position: 0,
+            max_users: 0,
+            is_enter_restricted: false,
+            can_enter: true,
+        }],
+        users: vec![emumble_core::MumbleUser {
+            session: 1,
+            user_id: None,
+            name: "alice".to_owned(),
+            channel_id: 4,
+            self_mute: false,
+            self_deaf: false,
+            mute: false,
+            deaf: false,
+            suppress: false,
+            priority_speaker: false,
+            recording: false,
+            comment_html: None,
+            comment_spans: Vec::new(),
+            cert_hash: None,
+        }],
+        permissions: vec![(0, 0x3ff)],
+    }));
+    let mut rt = shell_runtime(state);
+    rt.frame(0.0);
+    rt.update(|s, _| {
+        s.dispatch(UiAction::SetComposer("hello team".to_owned()));
+        s.dispatch(UiAction::SendChat);
+    });
+    rt.frame(DT);
+    let commands = rt.state.take_pending_commands();
+    assert!(commands.iter().any(|cmd| matches!(
+        cmd,
+        BackendCommand::SendTextMessage { target, html }
+            if target.channels == vec![4] && html == "hello team"
+    )));
+    let message = rt.state.chat_messages.back().expect("local echo");
+    assert_eq!(message.actor_session, Some(1));
+    assert_eq!(message.target.channels, vec![4]);
+    assert_eq!(message.spans[0].spans[0].text, "hello team");
+    let rendered = rt
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("chat-span-0-0-0"))
+        .expect("sent message should render");
+    assert_eq!(rendered.text.as_deref(), Some("hello team"));
+    let sender = rt
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("chat-message-sender-0"))
+        .expect("sender label");
+    assert!(
+        sender
+            .text
+            .as_deref()
+            .is_some_and(|t| t.starts_with("alice"))
+    );
+}

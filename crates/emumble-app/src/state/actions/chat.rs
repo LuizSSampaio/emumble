@@ -1,9 +1,9 @@
 //! Chat tab, composer, and interactive VDO.ninja stream card UI actions.
 
-use emumble_core::{BackendCommand, ChatTarget, VdoSubscribeArgsDto};
+use emumble_core::{BackendCommand, ChatTarget, SanitizedTextMessage, VdoSubscribeArgsDto};
 
 use super::super::models::{ChatTab, UiEffect, message_length_status};
-use super::{AppState, UiAction};
+use super::{AppState, UiAction, chat_image};
 
 const MAX_CHAT_HISTORY: usize = 50;
 
@@ -11,6 +11,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
     match action {
         UiAction::SwitchChatTab(tab) => state.chat.switch_tab(tab),
         UiAction::SendChat => send_chat(state),
+        UiAction::SendChatImage { bytes } => chat_image::send_chat_image(state, bytes),
         UiAction::SetComposer(text) => state.chat.set_composer(text),
         UiAction::RecallOlder => state.chat.recall_previous().is_some(),
         UiAction::RecallNewer => state.chat.recall_next().is_some(),
@@ -35,12 +36,11 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
 }
 
 impl AppState {
-    /// Updates the active channel chat tab after channel/user state changes.
+    /// Routes the open chat tab to the current connected channel after channel/user changes.
     pub fn apply_chat_route(&mut self) {
-        if let Some(channel_id) = self.current_channel_id()
-            && matches!(self.chat.active_tab, ChatTab::Channel(_))
-        {
-            self.chat.active_tab = ChatTab::Channel(channel_id);
+        if let Some(channel_id) = self.current_channel_id() {
+            self.channel_tree.active_channel = Some(channel_id);
+            self.chat.switch_tab(ChatTab::Channel(channel_id));
         }
     }
 
@@ -89,7 +89,22 @@ fn send_chat(state: &mut AppState) -> bool {
         );
         return false;
     }
-    let target = match &state.chat.active_tab {
+    let target = active_chat_target(state);
+    let html = text_to_mumble_html(&text);
+    let local_message = local_echo_message(state, target.clone(), html.clone());
+    state.queue_command(BackendCommand::SendTextMessage { target, html });
+    state.push_chat_message(local_message);
+    if state.chat.history.len() >= MAX_CHAT_HISTORY {
+        state.chat.history.remove(0);
+    }
+    state.chat.history.push(text);
+    state.chat.history_index = None;
+    state.chat.set_composer("");
+    true
+}
+
+pub(super) fn active_chat_target(state: &AppState) -> ChatTarget {
+    match &state.chat.active_tab {
         ChatTab::Channel(channel_id) => ChatTarget {
             channels: vec![*channel_id],
             ..ChatTarget::default()
@@ -102,16 +117,24 @@ fn send_chat(state: &mut AppState) -> bool {
             channels: state.current_channel_id().into_iter().collect(),
             ..ChatTarget::default()
         },
-    };
-    let html = text_to_mumble_html(&text);
-    state.queue_command(BackendCommand::SendTextMessage { target, html });
-    if state.chat.history.len() >= MAX_CHAT_HISTORY {
-        state.chat.history.remove(0);
     }
-    state.chat.history.push(text);
-    state.chat.history_index = None;
-    state.chat.set_composer("");
-    true
+}
+
+pub(super) fn local_echo_message(
+    state: &AppState,
+    target: ChatTarget,
+    html: String,
+) -> SanitizedTextMessage {
+    let spans = emumble_mumble::parse_sanitized_to_blocks(&html);
+    SanitizedTextMessage {
+        actor_session: state
+            .server_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.own_session),
+        target,
+        html,
+        spans,
+    }
 }
 
 fn text_to_mumble_html(text: &str) -> String {

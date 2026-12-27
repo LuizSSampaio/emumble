@@ -3,7 +3,12 @@
 use super::super::theme;
 mod cards;
 mod composer;
+mod images;
 mod messages;
+
+pub(super) fn init_images(waker: rune::Waker) {
+    images::init(waker);
+}
 
 use emumble_core::SanitizedTextMessage;
 use rune::tok::{self, type_};

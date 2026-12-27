@@ -1,10 +1,15 @@
 //! Chat composer with send/recall actions and server max-message-length warning.
 
-use super::super::super::theme;
+use std::path::PathBuf;
+
+use emumble_core::NoticeLevel;
+use emumble_mumble::MAX_CHAT_IMAGE_BYTES;
+use rune::file_dialog::FileDialogOptions;
 use rune::tok::{self, type_};
-use rune::{Align, Color, El, row, text_input};
+use rune::{Align, Color, El, Tx, row, text_input};
 
 use super::super::super::models::message_length_status;
+use super::super::super::theme;
 use super::super::super::{AppState, UiAction};
 use super::super::icons;
 use super::super::widgets::{icon_action, icon_button, line};
@@ -51,6 +56,7 @@ pub(super) fn render_composer(s: &AppState) -> El {
                     s.dispatch(UiAction::SendChat);
                 }),
         )
+        .child(attach_image_button())
         .child(icon_action(
             "chat-recall-older",
             "chat-recall-older-icon",
@@ -85,4 +91,58 @@ pub(super) fn render_composer(s: &AppState) -> El {
         ));
     }
     composer
+}
+
+fn attach_image_button() -> El {
+    let t = theme::current_theme();
+    rune::el()
+        .key("chat-attach-image-button")
+        .px(theme::current_space(tok::space::S2))
+        .py(theme::current_space(tok::space::S1))
+        .radius(tok::radius::SM)
+        .fill(t.control_track)
+        .border(1.0, t.card_border)
+        .label("Attach Image")
+        .help("Attach Image")
+        .child(
+            rune::icon(&icons::IMAGE, 14.0)
+                .key("chat-attach-image-button-icon")
+                .color(theme::current_accent(4)),
+        )
+        .on_press(|_s: &mut AppState, tx: &mut Tx| {
+            let options = FileDialogOptions {
+                title: "Send image to chat".to_owned(),
+                ..Default::default()
+            }
+            .filter("Images", &["png", "jpg", "jpeg", "gif", "webp"]);
+            tx.open_file(options, |s: &mut AppState, result, _| match result {
+                Ok(Some(path)) => send_image_path(s, path),
+                Ok(None) => {}
+                Err(err) => {
+                    s.push_notification(NoticeLevel::Warning, format!("Image picker failed: {err}"))
+                }
+            });
+        })
+}
+
+fn send_image_path(state: &mut AppState, path: PathBuf) {
+    let too_large = std::fs::metadata(&path)
+        .ok()
+        .is_some_and(|meta| meta.len() > MAX_CHAT_IMAGE_BYTES as u64);
+    if too_large {
+        state.push_notification(
+            NoticeLevel::Warning,
+            "Image is empty or exceeds the maximum supported size.".to_owned(),
+        );
+        return;
+    }
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            state.dispatch(UiAction::SendChatImage { bytes });
+        }
+        Err(err) => state.push_notification(
+            NoticeLevel::Error,
+            format!("Failed to read image {}: {err}", path.display()),
+        ),
+    }
 }

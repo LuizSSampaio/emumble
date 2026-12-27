@@ -39,10 +39,26 @@ pub fn query_user_list(handle: &Handle) -> Result<(), SessionError> {
     Ok(())
 }
 
-/// Sends a text message while enforcing the server's configured `message_length` limit (if > 0).
+/// Sends a text message while enforcing the server's configured length limit (if > 0).
+///
+/// Inline image messages use `image_message_length`; plain messages use `message_length`.
 pub fn send_text(handle: &Handle, target: &ChatTarget, message: &str) -> Result<(), SessionError> {
-    let max_length = handle.with_state(|s| s.server.message_length);
+    let (message_length, image_length) =
+        handle.with_state(|s| (s.server.message_length, s.server.image_message_length));
+    let max_length = max_message_length(message, message_length, image_length);
     send_text_with_limit(handle, target, message, max_length)
+}
+
+pub(crate) fn max_message_length(
+    message: &str,
+    message_length: Option<u32>,
+    image_message_length: Option<u32>,
+) -> Option<u32> {
+    if crate::html::contains_image_message(message) {
+        image_message_length.filter(|&limit| limit > 0)
+    } else {
+        message_length.filter(|&limit| limit > 0)
+    }
 }
 
 /// Sends a text message enforcing an explicit `max_length` limit (`Some(0)` or `None` = unlimited).
@@ -118,4 +134,20 @@ pub fn send_voice_target(
     };
     handle.send_voice_target(&msg)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::max_message_length;
+
+    #[test]
+    fn image_messages_use_image_length_limit() {
+        let png = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4];
+        let image = crate::html::image_message_html("image/png", &png).expect("image html");
+        assert_eq!(max_message_length("hello", Some(32), Some(512)), Some(32));
+        assert_eq!(max_message_length(&image, Some(32), Some(512)), Some(512));
+        assert_eq!(max_message_length(&image, Some(32), Some(0)), None);
+        assert_eq!(max_message_length(&image, Some(32), None), None);
+        assert_eq!(max_message_length("hello", Some(32), None), Some(32));
+    }
 }
