@@ -16,7 +16,7 @@ use rune::AppSpec;
 use app_shell::{
     install_runtime, on_close_request_shell, on_focus_shell, on_key_capture_shell,
     on_key_up_capture_shell, on_modifiers_shell, on_quit_shell, poll_shell, setup_shell,
-    view_shell,
+    shutdown_shell, view_shell,
 };
 use shell_init::{initial_ui_from_startup, install_tray};
 
@@ -59,7 +59,9 @@ fn main() -> ExitCode {
     let _ = app_handle_slot.set(app.handle());
     install_tray(&tray_slot, &app_handle_slot);
 
-    match app.try_run() {
+    let result = app.try_run();
+    shutdown_shell();
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             tracing::error!(error = %err, "application exited with error");
