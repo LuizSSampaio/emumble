@@ -3,13 +3,14 @@
 use super::super::theme;
 use emumble_core::NoticeLevel;
 use rune::tok::{self, type_};
-use rune::{El, col, row, text};
+use rune::{El, col, icon, row, text};
 
 use super::super::audio_views::render_audio_panel;
 use super::super::mumble_views::render_mumble_summary;
 use super::super::vdo_views::render_vdo_summary;
 use super::super::{AppState, PanelAxis, VideoFramePresenter};
 use super::chat as chat_view;
+use super::icons;
 use super::panels::resizable_panel;
 use super::stage as stage_view;
 
@@ -83,10 +84,10 @@ fn render_notifications(s: &AppState) -> El {
     } else {
         let start = s.notifications.len().saturating_sub(10);
         for (idx, (level, message)) in s.notifications.iter().enumerate().skip(start).rev() {
-            let level_color = match level {
-                NoticeLevel::Info => t.text_secondary,
-                NoticeLevel::Warning => theme::current_accent(3),
-                NoticeLevel::Error => theme::current_accent(2),
+            let (level_glyph, level_color) = match level {
+                NoticeLevel::Info => (&icons::INFO, t.text_secondary),
+                NoticeLevel::Warning => (&icons::WARNING, theme::current_accent(3)),
+                NoticeLevel::Error => (&icons::ERROR, theme::current_accent(2)),
             };
             let prefix = match level {
                 NoticeLevel::Info => "INFO",
@@ -99,6 +100,11 @@ fn render_notifications(s: &AppState) -> El {
                     .w_full()
                     .gap(theme::current_space(tok::space::S2))
                     .items_start()
+                    .child(
+                        icon(level_glyph, 12.0)
+                            .key(format!("notice-{idx}-icon"))
+                            .color(level_color),
+                    )
                     .child(
                         text(prefix)
                             .font(type_::MONO_CAPTION.mono())
@@ -124,9 +130,19 @@ fn render_notifications(s: &AppState) -> El {
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
-            text("Notifications")
-                .font(type_::SECTION)
-                .color(t.text_secondary),
+            row()
+                .gap(theme::current_space(tok::space::S1))
+                .items_center()
+                .child(
+                    icon(&icons::BELL, 14.0)
+                        .key("notifications-icon")
+                        .color(theme::current_accent(3)),
+                )
+                .child(
+                    text("Notifications")
+                        .font(type_::SECTION)
+                        .color(t.text_secondary),
+                ),
         )
         .child(list)
 }

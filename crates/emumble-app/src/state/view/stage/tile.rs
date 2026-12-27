@@ -7,7 +7,8 @@ use rune::{El, SurfaceFit, col, el, row, text};
 
 use super::super::super::models::StreamControl;
 use super::super::super::{AppState, UiAction, VideoFramePresenter};
-use super::super::widgets::{badge, button, line};
+use super::super::icons;
+use super::super::widgets::{badge, icon_action, icon_badge, icon_button, line};
 
 pub(super) fn render_tile(
     s: &AppState,
@@ -55,9 +56,10 @@ pub(super) fn render_tile(
                         .font(type_::LABEL)
                         .color(t.text),
                 )
-                .child(badge(
+                .child(icon_badge(
                     &format!("stream-state-{sid}"),
                     format!("{:?}", stream.state),
+                    &icons::BROADCAST,
                     theme::current_accent(4),
                     t.card,
                 )),
@@ -105,17 +107,30 @@ pub(super) fn render_tile(
         .gap(theme::current_space(tok::space::S1))
         .items_center()
         .w_full();
-    controls = controls.child(button(
+    controls = controls.child(icon_button(
         &format!("stream-mute-{sid}"),
+        &format!("stream-mute-{sid}-icon"),
         if control.muted { "Unmute" } else { "Mute" },
+        if control.muted {
+            &icons::MIC_OFF
+        } else {
+            &icons::MIC
+        },
+        if control.muted {
+            theme::current_accent(2)
+        } else {
+            theme::current_accent(4)
+        },
         UiAction::SetStreamMuted {
             stream_id: sid.clone(),
             muted: !control.muted,
         },
     ));
-    controls = controls.child(button(
+    controls = controls.child(icon_action(
         &format!("stream-volume-down-{sid}"),
-        "-",
+        &format!("stream-volume-down-{sid}-icon"),
+        &icons::MINUS,
+        t.text_secondary,
         UiAction::SetStreamGain {
             stream_id: sid.clone(),
             gain_millis: control.gain_millis.saturating_sub(100),
@@ -126,27 +141,38 @@ pub(super) fn render_tile(
         format!("{}%", u32::from(control.gain_millis) / 10),
         true,
     ));
-    controls = controls.child(button(
+    controls = controls.child(icon_action(
         &format!("stream-volume-up-{sid}"),
-        "+",
+        &format!("stream-volume-up-{sid}-icon"),
+        &icons::PLUS,
+        t.text_secondary,
         UiAction::SetStreamGain {
             stream_id: sid.clone(),
             gain_millis: control.gain_millis.saturating_add(100).min(2000),
         },
     ));
-    controls = controls.child(button(
+    controls = controls.child(icon_button(
         &format!("stream-stats-toggle-{sid}"),
+        &format!("stream-stats-toggle-{sid}-icon"),
         "Stats",
+        &icons::STATS,
+        theme::current_accent(0),
         UiAction::ToggleStreamStats(sid.clone()),
     ));
-    controls = controls.child(button(
+    controls = controls.child(icon_button(
         &format!("stream-focus-{sid}"),
+        &format!("stream-focus-{sid}-icon"),
         "Focus",
+        &icons::FOCUS,
+        theme::current_accent(0),
         UiAction::FocusStream(sid.clone()),
     ));
-    controls = controls.child(button(
+    controls = controls.child(icon_button(
         &format!("stream-stop-{sid}"),
+        &format!("stream-stop-{sid}-icon"),
         "Stop Watching",
+        &icons::CLOSE,
+        theme::current_accent(2),
         UiAction::StopWatchingStream(sid),
     ));
     tile.child(controls)
@@ -175,20 +201,26 @@ fn render_badges(stream: &VdoStreamInfoDto, metrics: Option<&VdoMetricsDto>, sid
             t.card,
         ));
     }
-    badges = badges.child(badge(
+    badges = badges.child(icon_badge(
         &format!("stream-audio-{sid}"),
         if stream.has_audio {
             "Desktop Audio"
         } else {
             "No Audio"
         },
+        if stream.has_audio {
+            &icons::VOLUME
+        } else {
+            &icons::VOLUME_OFF
+        },
         t.text_secondary,
         t.card,
     ));
     if stream.password_protected {
-        badges = badges.child(badge(
+        badges = badges.child(icon_badge(
             &format!("stream-lock-{sid}"),
             "Locked",
+            &icons::LOCK,
             theme::current_accent(3),
             t.card,
         ));

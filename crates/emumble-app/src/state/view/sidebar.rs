@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 
 use emumble_core::MumbleChannel;
 use rune::tok::{self, type_};
-use rune::{El, col, row, text};
+use rune::{El, col, icon, row, text};
 
 use super::super::{AppState, ContextTarget, UiAction};
 mod users;
-use super::widgets::{badge, button, line};
+use super::icons;
+use super::widgets::{icon_action, icon_badge, icon_button, line};
 
 pub(super) fn render(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -26,14 +27,27 @@ pub(super) fn render(s: &AppState) -> El {
                 .items_center()
                 .justify_between()
                 .child(
-                    text("Channel Tree")
-                        .key("channel-tree-title")
-                        .font(type_::SECTION)
-                        .color(t.text_secondary),
+                    row()
+                        .gap(theme::current_space(tok::space::S1))
+                        .items_center()
+                        .child(
+                            icon(&icons::USERS, 14.0)
+                                .key("channel-tree-icon")
+                                .color(theme::current_accent(4)),
+                        )
+                        .child(
+                            text("Channel Tree")
+                                .key("channel-tree-title")
+                                .font(type_::SECTION)
+                                .color(t.text_secondary),
+                        ),
                 )
-                .child(button(
+                .child(icon_button(
                     "channel-create-button",
+                    "channel-create-button-icon",
                     "New Channel",
+                    &icons::PLUS,
+                    theme::current_accent(4),
                     UiAction::OpenChannelEditor(None),
                 )),
         );
@@ -110,9 +124,15 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
                 )));
             },
         )
-        .child(button(
+        .child(icon_action(
             &format!("channel-toggle-{channel_id}"),
-            if expanded { "v" } else { ">" },
+            &format!("channel-toggle-{channel_id}-icon"),
+            if expanded {
+                &icons::CHEVRON_DOWN
+            } else {
+                &icons::CHEVRON_RIGHT
+            },
+            t.text_secondary,
             UiAction::ToggleChannelExpanded(channel_id),
         ))
         .child(
@@ -125,32 +145,38 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
                     t.text
                 }),
         )
-        .child(badge(
+        .child(icon_badge(
             &format!("channel-users-{channel_id}"),
             format!("{}", users_here.len()),
+            &icons::USERS,
             t.text_secondary,
             t.card,
         ));
 
     if channel.temporary {
-        header = header.child(badge(
+        header = header.child(icon_badge(
             &format!("channel-temp-{channel_id}"),
             "temporary",
+            &icons::CLOCK,
             theme::current_accent(3),
             t.card,
         ));
     }
     if channel.is_enter_restricted || !channel.can_enter {
-        header = header.child(badge(
+        header = header.child(icon_badge(
             &format!("channel-password-{channel_id}"),
             "password",
+            &icons::LOCK,
             theme::current_accent(3),
             t.card,
         ));
     }
-    header = header.child(button(
+    header = header.child(icon_button(
         &format!("channel-info-{channel_id}"),
+        &format!("channel-info-{channel_id}-icon"),
         "Info",
+        &icons::INFO,
+        theme::current_accent(0),
         UiAction::ShowChannelInfo(channel_id),
     ));
 
@@ -184,14 +210,20 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
                     },
                     true,
                 ))
-                .child(button(
+                .child(icon_button(
                     &format!("channel-edit-{channel_id}"),
+                    &format!("channel-edit-{channel_id}-icon"),
                     "Edit Channel",
+                    &icons::EDIT,
+                    theme::current_accent(0),
                     UiAction::OpenChannelEditor(Some(channel_id)),
                 ))
-                .child(button(
+                .child(icon_button(
                     &format!("channel-info-close-{channel_id}"),
+                    &format!("channel-info-close-{channel_id}-icon"),
                     "Close Info",
+                    &icons::CLOSE,
+                    theme::current_accent(2),
                     UiAction::CloseChannelInfo,
                 )),
         );

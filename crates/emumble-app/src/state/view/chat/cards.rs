@@ -4,10 +4,11 @@
 use super::super::super::theme;
 use emumble_core::VdoChannelStreamDto;
 use rune::tok::{self, type_};
-use rune::{El, row};
+use rune::{El, icon, row};
 
 use super::super::super::{AppState, UiAction};
-use super::super::widgets::{badge, button, card, line};
+use super::super::icons;
+use super::super::widgets::{badge, card, icon_badge, icon_button, line};
 
 pub(super) fn current_channel_streams(s: &AppState) -> Vec<&VdoChannelStreamDto> {
     let Some(channel_id) = s.current_channel_id() else {
@@ -34,14 +35,25 @@ pub(super) fn live_stream_strip(s: &AppState) -> Option<El> {
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .child(
-            rune::text("Live in Channel")
-                .font(type_::LABEL)
-                .color(theme::current_accent(4)),
+            row()
+                .gap(4.0)
+                .items_center()
+                .child(
+                    icon(&icons::BROADCAST, 12.0)
+                        .key("live-in-channel-icon")
+                        .color(theme::current_accent(4)),
+                )
+                .child(
+                    rune::text("Live in Channel")
+                        .font(type_::LABEL)
+                        .color(theme::current_accent(4)),
+                ),
         );
     for stream in streams {
-        strip = strip.child(badge(
+        strip = strip.child(icon_badge(
             &format!("live-badge-{}", stream.stream_id),
             stream.label.clone(),
+            &icons::BROADCAST,
             t.text,
             t.card,
         ));
@@ -90,20 +102,26 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
         ));
     }
     if stream.has_audio {
-        children.push(badge(
+        children.push(icon_badge(
             &format!("stream-card-audio-{sid}"),
             "Desktop Audio",
+            &icons::VOLUME,
             t.text_secondary,
             t.card,
         ));
     }
     if stream.password_protected {
-        children.push(badge(
+        children.push(icon_badge(
             &format!("stream-card-lock-{sid}"),
             if stream.unlocked {
                 "Unlocked"
             } else {
                 "Locked (password required)"
+            },
+            if stream.unlocked {
+                &icons::UNLOCK
+            } else {
+                &icons::LOCK
             },
             theme::current_accent(3),
             t.card,
@@ -113,7 +131,7 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
         .vdo_streams
         .get(&sid)
         .is_some_and(|info| info.state == emumble_core::VdoStreamStateDto::Stopped);
-    children.push(badge(
+    children.push(icon_badge(
         &format!("stream-card-state-{sid}"),
         if ended {
             "Ended"
@@ -124,16 +142,34 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
         } else {
             "Password required"
         },
-        theme::current_accent(4),
+        if ended {
+            &icons::CLOSE
+        } else if stream.subscribed || stream.unlocked || !stream.password_protected {
+            &icons::BROADCAST
+        } else {
+            &icons::LOCK
+        },
+        if ended {
+            theme::current_accent(2)
+        } else {
+            theme::current_accent(4)
+        },
         t.card,
     ));
 
     let mut actions = row()
         .key(format!("stream-card-actions-{sid}"))
         .gap(theme::current_space(tok::space::S1));
-    actions = actions.child(button(
+    actions = actions.child(icon_button(
         &format!("stream-card-watch-{sid}"),
+        &format!("stream-card-watch-{sid}-icon"),
         if watched { "Stop Watching" } else { "Watch" },
+        if watched { &icons::CLOSE } else { &icons::EYE },
+        if watched {
+            theme::current_accent(2)
+        } else {
+            theme::current_accent(4)
+        },
         if watched {
             UiAction::StopWatchingStream(sid.clone())
         } else {
@@ -143,9 +179,12 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
             }
         },
     ));
-    actions = actions.child(button(
+    actions = actions.child(icon_button(
         &format!("stream-card-copy-{sid}"),
+        &format!("stream-card-copy-{sid}-icon"),
         "Copy Browser Link",
+        &icons::LINK,
+        theme::current_accent(0),
         UiAction::CopyStreamLink(sid.clone()),
     ));
     if stream.password_protected && !stream.unlocked {
@@ -165,9 +204,12 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
                         .font(type_::LABEL)
                         .color(t.text_secondary),
                 )
-                .child(button(
+                .child(icon_button(
                     &format!("stream-card-password-submit-{sid}"),
+                    &format!("stream-card-password-submit-{sid}-icon"),
                     "Unlock",
+                    &icons::UNLOCK,
+                    theme::current_accent(4),
                     UiAction::SubmitStreamPassword {
                         stream_id: sid.clone(),
                         password: draft,

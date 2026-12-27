@@ -3,6 +3,7 @@
 use super::theme;
 mod chat;
 mod context_menu;
+mod icons;
 mod modals;
 mod panels;
 mod sidebar;
@@ -13,7 +14,7 @@ mod widgets;
 mod workspace;
 
 use rune::tok;
-use rune::{El, col, row, text};
+use rune::{El, col, icon, row, text};
 
 use super::{AppState, PanelAxis, VideoFramePresenter};
 
@@ -41,20 +42,31 @@ pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> E
                 .fill(t.card)
                 .border(1.0, theme::current_accent(4))
                 .child(
-                    text("Sharing Screen")
-                        .key("sharing-banner-label")
-                        .font(rune::tok::type_::LABEL)
-                        .color(theme::current_accent(4)),
-                )
-                .child(
                     row()
                         .gap(theme::current_space(tok::space::S1))
-                        .child(widgets::button(
-                            "sharing-banner-stop",
-                            "Stop Sharing",
-                            super::UiAction::StopSharing,
-                        )),
-                ),
+                        .items_center()
+                        .child(
+                            icon(&icons::BROADCAST, 14.0)
+                                .key("sharing-banner-icon")
+                                .color(theme::current_accent(4)),
+                        )
+                        .child(
+                            text("Sharing Screen")
+                                .key("sharing-banner-label")
+                                .font(rune::tok::type_::LABEL)
+                                .color(theme::current_accent(4)),
+                        ),
+                )
+                .child(row().gap(theme::current_space(tok::space::S1)).child(
+                    widgets::icon_button(
+                        "sharing-banner-stop",
+                        "sharing-banner-stop-icon",
+                        "Stop Sharing",
+                        &icons::CLOSE,
+                        theme::current_accent(2),
+                        super::UiAction::StopSharing,
+                    ),
+                )),
         );
     }
 

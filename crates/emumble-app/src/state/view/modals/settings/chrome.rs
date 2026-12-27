@@ -1,10 +1,11 @@
 //! Header, sidebar tabs, and footer chrome for the Settings popup.
 
 use rune::tok::{self, type_};
-use rune::{Align, Color, El, col, el, row, text, text_input};
+use rune::{Align, Color, El, col, el, icon, row, text, text_input};
 
 use super::super::super::super::theme;
 use super::super::super::super::{AppState, SettingsTab, UiAction};
+use super::super::super::icons;
 use super::controls::{primary_button, secondary_button, space};
 use super::tab_key;
 
@@ -82,6 +83,12 @@ pub(super) fn header_controls(s: &AppState) -> El {
 pub(super) fn tab_item(tab: SettingsTab, active: bool) -> El {
     let t = theme::current_theme();
     let accent = theme::current_accent(4);
+    let glyph = match tab {
+        SettingsTab::AudioDevices => &icons::VOLUME,
+        SettingsTab::VoiceTransmission => &icons::MIC,
+        SettingsTab::ScreenShare => &icons::SCREEN_SHARE,
+        SettingsTab::Interface => &icons::SETTINGS,
+    };
     el().key(format!("settings-tab-{}", tab_key(tab)))
         .role("tab")
         .label(tab.label())
@@ -108,6 +115,11 @@ pub(super) fn tab_item(tab: SettingsTab, active: bool) -> El {
                     t.text_secondary
                 }))
                 .child(
+                    icon(glyph, 14.0)
+                        .key(format!("settings-tab-{}-icon", tab_key(tab)))
+                        .color(if active { accent } else { t.text_secondary }),
+                )
+                .child(
                     text(tab.label().to_owned())
                         .font(type_::LABEL)
                         .color(if active { t.text } else { t.text_secondary }),
@@ -129,10 +141,20 @@ pub(super) fn render_footer(s: &AppState) -> El {
             .font(type_::LABEL)
             .color(theme::current_accent(3))
     } else {
-        text("All changes saved")
-            .key("settings-saved-status")
-            .font(type_::LABEL)
-            .color(t.text_secondary)
+        row()
+            .gap(space(tok::space::S1))
+            .items_center()
+            .child(
+                icon(&icons::CHECK, 12.0)
+                    .key("settings-saved-icon")
+                    .color(theme::current_accent(4)),
+            )
+            .child(
+                text("All changes saved")
+                    .key("settings-saved-status")
+                    .font(type_::LABEL)
+                    .color(t.text_secondary),
+            )
     };
     row()
         .key("settings-actions")
