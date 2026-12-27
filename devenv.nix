@@ -143,6 +143,11 @@ in
     CFLAGS_x86_64_pc_windows_gnu = "-I${mingwPkgs.windows.pthreads}/include";
     CXXFLAGS_x86_64_pc_windows_gnu = "-I${mingwPkgs.windows.pthreads}/include";
     CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-Lnative=${mingwPkgs.windows.pthreads}/lib -lpthread";
+
+    # Nix's default MinGW GCC uses mcfgthreads and does not search the separate
+    # Winpthreads package. Expose its DLL directory so Windows packaging bundles
+    # libwinpthread-1.dll (imported by emumble.exe) beside the executable.
+    MINGW_WINPTHREAD_DLL_DIR = "${mingwPkgs.windows.pthreads}/lib";
   };
 
   scripts = {
