@@ -5,14 +5,19 @@ use std::fmt;
 use std::time::Duration;
 
 mod audio_ops;
+mod bookmark_ops;
+mod capture_ops;
+mod fallback;
 mod handle;
 mod handler;
 mod identity_access;
 mod identity_ops;
+mod identity_remove;
 mod live_forwarder;
 mod live_handler;
 mod live_ops;
 mod runtime;
+mod settings_ops;
 mod vdo_ops;
 mod waker;
 

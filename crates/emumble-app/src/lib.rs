@@ -4,6 +4,7 @@ pub mod bridge;
 pub mod logging;
 pub mod services;
 pub mod state;
+pub mod tray;
 
 pub use bridge::{
     AppHandleWaker, BridgeConfig, BridgeError, BridgeHandle, LiveBackendHandler, RuneWaker,
@@ -14,7 +15,8 @@ pub use services::{
     ConfigClientIdentityProvider, ConfigTofuStore, LiveServices, Phase1Services, StartupConfig,
     init_tls_provider, load_startup_config,
 };
-pub use state::{AppState, MAX_NOTIFICATIONS, PendingTofuChallenge};
+pub use state::{AppState, MAX_NOTIFICATIONS, PendingTofuChallenge, UiAction};
+pub use tray::{TrayController, TrayStatus};
 
 #[cfg(test)]
 mod tests {

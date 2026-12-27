@@ -21,7 +21,7 @@ fn current_unix_timestamp() -> i64 {
         .as_secs() as i64
 }
 
-pub(super) fn identity_summaries(store: &ConfigStore) -> Vec<ClientIdentitySummary> {
+pub(in crate::bridge) fn identity_summaries(store: &ConfigStore) -> Vec<ClientIdentitySummary> {
     store
         .identities()
         .iter()

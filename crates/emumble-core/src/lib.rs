@@ -3,19 +3,21 @@ pub mod error;
 pub mod events;
 pub mod ids;
 pub mod paths;
+pub mod permissions;
 pub mod storage;
 pub mod store;
 
-pub use config::{AppConfig, CURRENT_SCHEMA_VERSION};
+pub use config::{AppConfig, CURRENT_SCHEMA_VERSION, ServerBookmark};
 pub use error::{EmumbleError, Result};
 pub use events::{
-    AdminUserAction, AppEvent, AudioDeviceDirectionDto, AudioDeviceDto, AudioEngineHealthDto,
-    AudioMeterDto, AudioMixerTelemetryDto, AudioSettingsUpdateDto, BackendCommand,
-    ChannelCreateSpec, ChannelEditSpec, ChatTarget, ClientCertAlgorithmDto, ClientIdentitySummary,
-    ConnectionPhase, IdentityFormatDto, MumbleBanEntry, MumbleChannel, MumblePermissionDenied,
-    MumbleRegisteredUser, MumbleServerConfig, MumbleServerSnapshot, MumbleUser, MumbleUserStats,
-    NoopUiWaker, NoticeLevel, PttRegistrationStatusDto, RichTextBlock, RichTextBlockKind,
-    RichTextSpan, RichTextStyle, SanitizedTextMessage, ServerPingSummary, SpeakerLevelDto,
+    AdminUserAction, AppEvent, AppSettingsSnapshot, AudioDeviceDirectionDto, AudioDeviceDto,
+    AudioEngineHealthDto, AudioMeterDto, AudioMixerTelemetryDto, AudioSettingsUpdateDto,
+    BackendCommand, CaptureSourceDto, CaptureSourceKindDto, CaptureThumbnailDto, ChannelCreateSpec,
+    ChannelEditSpec, ChatTarget, ClientCertAlgorithmDto, ClientIdentitySummary, ConnectionPhase,
+    IdentityFormatDto, MumbleBanEntry, MumbleChannel, MumblePermissionDenied, MumbleRegisteredUser,
+    MumbleServerConfig, MumbleServerSnapshot, MumbleUser, MumbleUserStats, NoopUiWaker,
+    NoticeLevel, PttRegistrationStatusDto, RichTextBlock, RichTextBlockKind, RichTextSpan,
+    RichTextStyle, SanitizedTextMessage, ServerPingSummary, SpeakerLevelDto,
     TrustedServerCertSummary, UiWaker, VdoChannelStreamDto, VdoChannelSwitchPolicy, VdoMetricsDto,
     VdoPublishStartDto, VdoRoleDto, VdoSignalingStateDto, VdoStreamInfoDto, VdoStreamStateDto,
     VdoSubscribeArgsDto, VdoVideoCodecDto, VoiceLinkMetrics, VoiceTargetChannelSpec,

@@ -8,6 +8,7 @@ mod identity_dto;
 mod models;
 mod mumble_actions;
 mod mumble_state;
+mod settings_dto;
 mod vdo_dto;
 
 #[cfg(test)]
@@ -36,6 +37,9 @@ pub use mumble_state::{
     MumbleServerConfig, MumbleServerSnapshot, MumbleUser, MumbleUserStats, RichTextBlock,
     RichTextBlockKind, RichTextSpan, RichTextStyle, ServerPingSummary, VoiceLinkMetrics,
     VoiceTransportKind,
+};
+pub use settings_dto::{
+    AppSettingsSnapshot, CaptureSourceDto, CaptureSourceKindDto, CaptureThumbnailDto,
 };
 pub use vdo_dto::{
     VdoChannelStreamDto, VdoChannelSwitchPolicy, VdoMetricsDto, VdoPublishStartDto, VdoRoleDto,

@@ -210,6 +210,29 @@ impl fmt::Debug for BackendCommand {
                 .field("stream_id", stream_id)
                 .field("muted", muted)
                 .finish(),
+            Self::AddBookmark(b) => f.debug_tuple("AddBookmark").field(b).finish(),
+            Self::UpdateBookmark(b) => f.debug_tuple("UpdateBookmark").field(b).finish(),
+            Self::RemoveBookmark { id } => {
+                f.debug_struct("RemoveBookmark").field("id", id).finish()
+            }
+            Self::ReorderBookmarks { ordered_ids } => f
+                .debug_struct("ReorderBookmarks")
+                .field("ordered_ids", ordered_ids)
+                .finish(),
+            Self::ApplySettings(settings) => {
+                f.debug_tuple("ApplySettings").field(settings).finish()
+            }
+            Self::ApplyVdoSettings(settings) => {
+                f.debug_tuple("ApplyVdoSettings").field(settings).finish()
+            }
+            Self::ApplyUiSettings(settings) => {
+                f.debug_tuple("ApplyUiSettings").field(settings).finish()
+            }
+            Self::RefreshCaptureSources => f.write_str("RefreshCaptureSources"),
+            Self::RemoveClientIdentity { id } => f
+                .debug_struct("RemoveClientIdentity")
+                .field("id", id)
+                .finish(),
         }
     }
 }

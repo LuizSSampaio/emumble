@@ -1,5 +1,7 @@
 //! Live backend command handler delegating asynchronously to [`LiveServices`].
 
+use std::sync::{Arc, Mutex};
+
 use emumble_core::BackendCommand;
 use tracing::debug;
 
@@ -10,14 +12,19 @@ use super::audio_ops::{
     handle_set_participant_muted, handle_set_ptt_active, spawn_refresh_audio_devices,
     spawn_start_audio_preview, spawn_stop_audio_preview,
 };
+use super::bookmark_ops::try_handle_bookmark_command;
+use super::capture_ops::spawn_refresh_capture_sources;
+use super::fallback::FallbackState;
 use super::handler::{BackendHandler, CoordinatorControl};
 use super::identity_access::{spawn_export_identity, spawn_unlock_identity};
 use super::identity_ops::{spawn_generate_identity, spawn_import_identity};
+use super::identity_remove::spawn_remove_identity;
 use super::live_forwarder::{handle_self_audio_flag, perform_live_shutdown, spawn_live_forwarders};
 use super::live_ops::{
     ConnectParams, LifecycleQueue, spawn_connect, spawn_disconnect, spawn_ping_server,
     spawn_session_command, spawn_tofu_decision,
 };
+use super::settings_ops::try_handle_settings_command;
 use super::vdo_ops::try_handle_vdo_command;
 use super::waker::EventEmitter;
 
@@ -31,6 +38,7 @@ pub struct LiveBackendHandler {
     forwarder_started: bool,
     shutdown_dispatched: bool,
     lifecycle: LifecycleQueue,
+    fallback: Arc<Mutex<FallbackState>>,
 }
 
 impl LiveBackendHandler {
@@ -41,6 +49,7 @@ impl LiveBackendHandler {
             forwarder_started: false,
             shutdown_dispatched: false,
             lifecycle: LifecycleQueue::default(),
+            fallback: Arc::new(Mutex::new(FallbackState::default())),
         }
     }
 
@@ -77,6 +86,15 @@ impl BackendHandler for LiveBackendHandler {
     fn handle_command(&mut self, cmd: BackendCommand, events: &EventEmitter) -> CoordinatorControl {
         debug!(command = ?cmd, "live backend received command");
         self.ensure_forwarder(events);
+
+        let cmd = match try_handle_bookmark_command(&self.services, &self.fallback, cmd, events) {
+            Some(cmd) => cmd,
+            None => return CoordinatorControl::Continue,
+        };
+        let cmd = match try_handle_settings_command(&self.services, &self.fallback, cmd, events) {
+            Some(cmd) => cmd,
+            None => return CoordinatorControl::Continue,
+        };
 
         match cmd {
             BackendCommand::Connect {
@@ -226,6 +244,19 @@ impl BackendHandler for LiveBackendHandler {
                     passphrase,
                     events.clone(),
                 );
+                CoordinatorControl::Continue
+            }
+            BackendCommand::RemoveClientIdentity { id } => {
+                spawn_remove_identity(
+                    self.services.config_store.clone(),
+                    self.services.passphrases.clone(),
+                    id,
+                    events.clone(),
+                );
+                CoordinatorControl::Continue
+            }
+            BackendCommand::RefreshCaptureSources => {
+                spawn_refresh_capture_sources(&self.services, events);
                 CoordinatorControl::Continue
             }
             other => {

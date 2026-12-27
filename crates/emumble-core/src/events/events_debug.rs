@@ -159,6 +159,22 @@ impl fmt::Debug for AppEvent {
                 .debug_struct("VdoPasswordRequired")
                 .field("stream_id", stream_id)
                 .finish(),
+            Self::BookmarksUpdated(list) => f.debug_tuple("BookmarksUpdated").field(list).finish(),
+            Self::SettingsUpdated(settings) => {
+                f.debug_tuple("SettingsUpdated").field(settings).finish()
+            }
+            Self::CaptureSourcesUpdated { sources } => f
+                .debug_struct("CaptureSourcesUpdated")
+                .field("sources", sources)
+                .finish(),
+            Self::CaptureThumbnailUpdated {
+                source_id,
+                thumbnail,
+            } => f
+                .debug_struct("CaptureThumbnailUpdated")
+                .field("source_id", source_id)
+                .field("thumbnail", thumbnail)
+                .finish(),
         }
     }
 }

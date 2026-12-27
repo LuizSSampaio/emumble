@@ -1,0 +1,194 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (leave empty to only build artifacts)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+
+jobs:
+  linux-release:
+    name: Linux x86_64 release archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux toolchain and runtime libraries
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config cmake nasm protobuf-compiler libclang-dev \
+            libopus-dev libasound2-dev libpipewire-0.3-dev libpulse-dev \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+            libswresample-dev libavdevice-dev libavfilter-dev libdbus-1-dev \
+            libx11-dev libxext-dev libxfixes-dev libxcomposite-dev \
+            libxdamage-dev libxrandr-dev libxi-dev libxcursor-dev libxcb1-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev \
+            libfreetype-dev libwayland-dev libssl-dev libvulkan-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Build release binary
+        run: cargo build --release -p emumble-app --bin emumble --locked --target x86_64-unknown-linux-gnu
+
+      - name: Package Linux archive
+        run: |
+          set -euo pipefail
+          pkg="dist/emumble-linux-x86_64"
+          mkdir -p "${pkg}"
+          cp target/x86_64-unknown-linux-gnu/release/emumble "${pkg}/emumble"
+          strip "${pkg}/emumble" || true
+          cp packaging/linux/emumble.desktop "${pkg}/emumble.desktop"
+          cp packaging/linux/emumble.svg "${pkg}/emumble.svg"
+          cp packaging/README.md README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
+          tar -C dist -czf dist/emumble-linux-x86_64.tar.gz emumble-linux-x86_64
+          ls -lh dist/emumble-linux-x86_64.tar.gz
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: emumble-linux-x86_64
+          path: dist/emumble-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  windows-release:
+    name: Windows x86_64 GNU release archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PKG_CONFIG_ALLOW_CROSS: "1"
+      AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
+      LIBOPUS_NO_PKG: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install MinGW-w64 POSIX toolchain
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix \
+            binutils-mingw-w64-x86-64 libclang-dev nasm cmake pkg-config unzip
+          sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix || true
+          sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix || true
+
+      - name: Cache FFmpeg Windows SDK
+        id: cache-ffmpeg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ffmpeg-win64
+          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-v1
+
+      - name: Download and configure FFmpeg Windows SDK
+        env:
+          FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
+          FFMPEG_CACHE_DIR: ${{ runner.temp }}/ffmpeg-win64
+          FFMPEG_CACHE_HIT: ${{ steps.cache-ffmpeg.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [[ "${FFMPEG_CACHE_HIT}" != "true" ]]; then
+            archive="$(mktemp --suffix=.zip)"
+            trap 'rm -f "${archive}"' EXIT
+            curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused -o "${archive}" "${FFMPEG_URL}"
+            rm -rf "${FFMPEG_CACHE_DIR}"
+            mkdir -p "${FFMPEG_CACHE_DIR}"
+            unzip -q "${archive}" -d "${FFMPEG_CACHE_DIR}"
+          fi
+          ffmpeg_dir="$(find "${FFMPEG_CACHE_DIR}" -mindepth 1 -maxdepth 2 -type d -exec test -d '{}/include/libavutil' -a -d '{}/lib' ';' -print -quit)"
+          if [[ -z "${ffmpeg_dir}" ]]; then
+            echo "error: FFmpeg SDK not found" >&2
+            exit 1
+          fi
+          echo "FFMPEG_DIR=${ffmpeg_dir}" >> "${GITHUB_ENV}"
+          echo "PKG_CONFIG_PATH_x86_64_pc_windows_gnu=${ffmpeg_dir}/lib/pkgconfig" >> "${GITHUB_ENV}"
+          clang_args="--target=x86_64-w64-mingw32 -D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H -idirafter/usr/x86_64-w64-mingw32/include"
+          if [[ ! -f /usr/x86_64-w64-mingw32/include/d3d12video.h ]]; then
+            shim_dir="${{ runner.temp }}/mingw-shims"
+            mkdir -p "${shim_dir}"
+            : > "${shim_dir}/d3d12video.h"
+            clang_args="${clang_args} -idirafter${shim_dir}"
+          fi
+          echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu=${clang_args}" >> "${GITHUB_ENV}"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Build Windows GNU release binary
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+          CC_x86_64_pc_windows_gnu: x86_64-w64-mingw32-gcc
+          CXX_x86_64_pc_windows_gnu: x86_64-w64-mingw32-g++
+          AR_x86_64_pc_windows_gnu: x86_64-w64-mingw32-ar
+          AWS_LC_SYS_PREBUILT_NASM: "1"
+        run: cargo build --release -p emumble-app --bin emumble --target x86_64-pc-windows-gnu --locked
+
+      - name: Package Windows archive with FFmpeg runtime DLLs
+        run: |
+          set -euo pipefail
+          pkg="dist/emumble-windows-x86_64"
+          mkdir -p "${pkg}"
+          cp target/x86_64-pc-windows-gnu/release/emumble.exe "${pkg}/emumble.exe"
+          if [[ -n "${FFMPEG_DIR:-}" && -d "${FFMPEG_DIR}/bin" ]]; then
+            find "${FFMPEG_DIR}/bin" -maxdepth 1 -type f \( -iname 'av*.dll' -o -iname 'sw*.dll' \) -exec cp {} "${pkg}/" \;
+          fi
+          cp packaging/README.md README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
+          (cd dist && zip -r emumble-windows-x86_64.zip emumble-windows-x86_64)
+          ls -lh dist/emumble-windows-x86_64.zip
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: emumble-windows-x86_64
+          path: dist/emumble-windows-x86_64.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: [linux-release, windows-release]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: emumble-linux-x86_64
+          path: dist
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: emumble-windows-x86_64
+          path: dist
+      - name: Create or update GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/emumble-linux-x86_64.tar.gz
+            dist/emumble-windows-x86_64.zip

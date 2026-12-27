@@ -1,0 +1,218 @@
+//! Channel & user tree sidebar with speaking/status/share badges and context menus.
+
+use std::collections::BTreeSet;
+
+use emumble_core::MumbleChannel;
+use rune::tok::{self, type_};
+use rune::{El, col, row, text};
+
+use super::super::{AppState, ContextTarget, UiAction};
+mod users;
+use super::widgets::{badge, button, line};
+
+pub(super) fn render(s: &AppState) -> El {
+    let t = tok::theme(true);
+    let mut tree = col()
+        .key("channel-tree-sidebar")
+        .min_w(240.0)
+        .max_w(360.0)
+        .grow(1.0)
+        .gap(tok::space::S1)
+        .padding(tok::space::S2)
+        .radius(tok::radius::MD)
+        .fill(t.card)
+        .border(1.0, t.card_border)
+        .child(
+            row()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .child(
+                    text("Channel Tree")
+                        .key("channel-tree-title")
+                        .font(type_::SECTION)
+                        .color(t.text_secondary),
+                )
+                .child(button(
+                    "channel-create-button",
+                    "New Channel",
+                    UiAction::OpenChannelEditor(None),
+                )),
+        );
+
+    if s.channels.is_empty() {
+        return tree.child(
+            text("No channels joined")
+                .key("channel-tree-empty")
+                .font(type_::LABEL)
+                .color(t.text_secondary),
+        );
+    }
+
+    let mut visited = BTreeSet::new();
+    let roots: Vec<&MumbleChannel> = s
+        .channels
+        .values()
+        .filter(|ch| {
+            ch.parent_id.is_none()
+                || ch
+                    .parent_id
+                    .is_some_and(|parent| !s.channels.contains_key(&parent))
+        })
+        .collect();
+    for channel in roots {
+        tree = tree.child(render_channel(s, channel.id, 0, &mut visited));
+    }
+    tree
+}
+
+fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTreeSet<u32>) -> El {
+    let Some(channel) = s.channels.get(&channel_id) else {
+        return col().key(format!("channel-missing-{channel_id}"));
+    };
+    if !visited.insert(channel_id) {
+        return col().key(format!("channel-cycle-{channel_id}"));
+    }
+    let t = tok::theme(true);
+    let expanded = s.channel_tree.is_expanded(channel_id) || depth == 0;
+    let users_here: Vec<_> = s
+        .users
+        .values()
+        .filter(|user| user.channel_id == channel_id)
+        .collect();
+    let is_active = s.channel_tree.active_channel == Some(channel_id);
+    let is_selected = s.channel_tree.selected_channel == Some(channel_id);
+    let border = if is_active {
+        tok::accent(4, true)
+    } else if is_selected {
+        tok::accent(0, true)
+    } else {
+        t.card_border
+    };
+
+    let mut header = row()
+        .key(format!("channel-row-{channel_id}"))
+        .w_full()
+        .gap(tok::space::S1)
+        .items_center()
+        .padding(tok::space::S1)
+        .radius(tok::radius::SM)
+        .fill(t.control_track)
+        .border(1.0, border)
+        .on_press(move |s: &mut AppState| {
+            s.dispatch(UiAction::SelectChannel(channel_id));
+        })
+        .on_double_press(move |s: &mut AppState| {
+            s.dispatch(UiAction::JoinChannel(channel_id));
+        })
+        .on_secondary_press(
+            move |s: &mut AppState, _press: rune::PointerPress, _tx: &mut rune::Tx| {
+                s.dispatch(UiAction::OpenContextMenu(ContextTarget::Channel(
+                    channel_id,
+                )));
+            },
+        )
+        .child(button(
+            &format!("channel-toggle-{channel_id}"),
+            if expanded { "v" } else { ">" },
+            UiAction::ToggleChannelExpanded(channel_id),
+        ))
+        .child(
+            text(format!("{}{}", "  ".repeat(depth), channel.name))
+                .key(format!("channel-name-{channel_id}"))
+                .font(type_::LABEL)
+                .color(if is_active {
+                    tok::accent(4, true)
+                } else {
+                    t.text
+                }),
+        )
+        .child(badge(
+            &format!("channel-users-{channel_id}"),
+            format!("{}", users_here.len()),
+            t.text_secondary,
+            t.card,
+        ));
+
+    if channel.temporary {
+        header = header.child(badge(
+            &format!("channel-temp-{channel_id}"),
+            "temporary",
+            tok::accent(3, true),
+            t.card,
+        ));
+    }
+    if channel.is_enter_restricted || !channel.can_enter {
+        header = header.child(badge(
+            &format!("channel-password-{channel_id}"),
+            "password",
+            tok::accent(3, true),
+            t.card,
+        ));
+    }
+    header = header.child(button(
+        &format!("channel-info-{channel_id}"),
+        "Info",
+        UiAction::ShowChannelInfo(channel_id),
+    ));
+
+    let mut section = col()
+        .key(format!("channel-node-{channel_id}"))
+        .w_full()
+        .gap(2.0)
+        .child(header);
+
+    if s.channel_tree.info_channel == Some(channel_id) {
+        let description = channel
+            .description_spans
+            .iter()
+            .flat_map(|block| block.spans.iter())
+            .map(|span| span.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        section = section.child(
+            col()
+                .key(format!("channel-info-card-{channel_id}"))
+                .padding(tok::space::S2)
+                .gap(2.0)
+                .radius(tok::radius::SM)
+                .fill(t.control_track)
+                .child(line(
+                    &format!("channel-description-{channel_id}"),
+                    if description.is_empty() {
+                        "No channel description"
+                    } else {
+                        &description
+                    },
+                    true,
+                ))
+                .child(button(
+                    &format!("channel-edit-{channel_id}"),
+                    "Edit Channel",
+                    UiAction::OpenChannelEditor(Some(channel_id)),
+                ))
+                .child(button(
+                    &format!("channel-info-close-{channel_id}"),
+                    "Close Info",
+                    UiAction::CloseChannelInfo,
+                )),
+        );
+    }
+
+    for user in users_here {
+        section = section.child(users::render_user(s, user.session));
+    }
+
+    if expanded {
+        let children: Vec<u32> = s
+            .channels
+            .values()
+            .filter(|child| child.parent_id == Some(channel_id))
+            .map(|child| child.id)
+            .collect();
+        for child in children {
+            section = section.child(render_channel(s, child, depth + 1, visited));
+        }
+    }
+    section
+}
