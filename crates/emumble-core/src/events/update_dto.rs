@@ -1,7 +1,13 @@
 use serde::{Deserialize, Serialize};
 
 /// Compile-time version of the running application.
-pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+///
+/// Release CI/CD sets `EMUMBLE_RELEASE_VERSION` from the release tag; local
+/// builds fall back to the workspace package version.
+pub const APP_VERSION: &str = match option_env!("EMUMBLE_RELEASE_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
 
 /// Lifecycle phase of an update check or installation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
