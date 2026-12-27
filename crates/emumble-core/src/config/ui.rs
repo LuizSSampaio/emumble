@@ -36,6 +36,9 @@ pub struct UiSettings {
     pub deafen_shortcut: Option<String>,
     #[serde(default)]
     pub minimize_to_tray_on_close: bool,
+    /// Opt-in automatic update checks against GitHub Releases (disabled by default).
+    #[serde(default)]
+    pub auto_update: bool,
 }
 
 #[derive(Default, Deserialize)]
@@ -46,6 +49,7 @@ struct RawUiSettings {
     mute_shortcut: Option<String>,
     deafen_shortcut: Option<String>,
     minimize_to_tray_on_close: bool,
+    auto_update: bool,
 }
 
 impl TryFrom<RawUiSettings> for UiSettings {
@@ -58,6 +62,7 @@ impl TryFrom<RawUiSettings> for UiSettings {
             mute_shortcut: raw.mute_shortcut,
             deafen_shortcut: raw.deafen_shortcut,
             minimize_to_tray_on_close: raw.minimize_to_tray_on_close,
+            auto_update: raw.auto_update,
         };
         settings.validate()?;
         Ok(settings)
@@ -84,6 +89,7 @@ mod tests {
         assert_eq!(def.mute_shortcut, None);
         assert_eq!(def.deafen_shortcut, None);
         assert!(!def.minimize_to_tray_on_close);
+        assert!(!def.auto_update);
         def.validate().expect("default ui valid");
 
         let full = UiSettings {
@@ -92,6 +98,7 @@ mod tests {
             mute_shortcut: Some("Ctrl+M".to_owned()),
             deafen_shortcut: Some("Ctrl+D".to_owned()),
             minimize_to_tray_on_close: true,
+            auto_update: true,
         };
         let toml_text = toml::to_string_pretty(&full).expect("toml ser");
         assert_eq!(
@@ -110,6 +117,13 @@ mod tests {
         assert_eq!(partial.theme, UiTheme::Light);
         assert_eq!(partial.density, UiDensity::Standard);
         assert!(!partial.minimize_to_tray_on_close);
+        assert!(!partial.auto_update);
+
+        let legacy: UiSettings =
+            toml::from_str("minimize_to_tray_on_close = true\n").expect("legacy ui");
+        assert!(!legacy.auto_update);
+        let opt_in: UiSettings = toml::from_str("auto_update = true\n").expect("opt in ui");
+        assert!(opt_in.auto_update);
 
         for bad in ["", "   ", "Ctrl\nM", "Ctrl\0D"] {
             let s1 = UiSettings {

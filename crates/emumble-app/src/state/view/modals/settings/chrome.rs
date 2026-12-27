@@ -29,7 +29,7 @@ pub(super) fn header(s: &AppState) -> El {
                         .color(t.text),
                 )
                 .child(
-                    text("Audio, voice, screen share, and interface preferences")
+                    text("Audio, voice, screen share, interface, and update preferences")
                         .font(type_::LABEL)
                         .color(t.text_secondary),
                 ),
@@ -88,6 +88,7 @@ pub(super) fn tab_item(tab: SettingsTab, active: bool) -> El {
         SettingsTab::VoiceTransmission => &icons::MIC,
         SettingsTab::ScreenShare => &icons::SCREEN_SHARE,
         SettingsTab::Interface => &icons::SETTINGS,
+        SettingsTab::Updates => &icons::REFRESH,
     };
     el().key(format!("settings-tab-{}", tab_key(tab)))
         .role("tab")

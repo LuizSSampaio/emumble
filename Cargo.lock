@@ -879,13 +879,20 @@ dependencies = [
  "emumble-media",
  "emumble-mumble",
  "emumble-vdo",
+ "hex",
  "opus",
  "rtrb",
  "rune",
  "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "tracing-subscriber",
+ "url",
+ "webpki-roots",
 ]
 
 [[package]]

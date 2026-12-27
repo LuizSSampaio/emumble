@@ -229,6 +229,11 @@ impl fmt::Debug for BackendCommand {
                 f.debug_tuple("ApplyUiSettings").field(settings).finish()
             }
             Self::RefreshCaptureSources => f.write_str("RefreshCaptureSources"),
+            Self::CheckForUpdates { auto_install } => f
+                .debug_struct("CheckForUpdates")
+                .field("auto_install", auto_install)
+                .finish(),
+            Self::InstallUpdate => f.write_str("InstallUpdate"),
             Self::RemoveClientIdentity { id } => f
                 .debug_struct("RemoveClientIdentity")
                 .field("id", id)

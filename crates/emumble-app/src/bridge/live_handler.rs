@@ -25,6 +25,7 @@ use super::live_ops::{
     spawn_session_command, spawn_tofu_decision,
 };
 use super::settings_ops::try_handle_settings_command;
+use super::update_ops::try_handle_update_command;
 use super::vdo_ops::try_handle_vdo_command;
 use super::waker::EventEmitter;
 
@@ -92,6 +93,10 @@ impl BackendHandler for LiveBackendHandler {
             None => return CoordinatorControl::Continue,
         };
         let cmd = match try_handle_settings_command(&self.services, &self.fallback, cmd, events) {
+            Some(cmd) => cmd,
+            None => return CoordinatorControl::Continue,
+        };
+        let cmd = match try_handle_update_command(&self.services, cmd, events) {
             Some(cmd) => cmd,
             None => return CoordinatorControl::Continue,
         };

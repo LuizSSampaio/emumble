@@ -106,6 +106,7 @@ pub enum AppEvent {
     },
     BookmarksUpdated(Vec<ServerBookmark>),
     SettingsUpdated(super::settings_dto::AppSettingsSnapshot),
+    UpdateStatusChanged(super::update_dto::UpdateStatusDto),
     CaptureSourcesUpdated {
         sources: Vec<super::settings_dto::CaptureSourceDto>,
     },

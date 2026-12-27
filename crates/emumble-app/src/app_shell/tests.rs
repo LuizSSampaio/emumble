@@ -6,3 +6,4 @@ mod helpers;
 mod icons;
 mod popup;
 mod shortcuts;
+mod updates;

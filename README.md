@@ -13,6 +13,7 @@ A cross-platform native **Mumble** and **VDO.ninja** desktop client for **Linux*
 - **Server queries, state sync, and chat** — Supports UDP server ping queries, channel/user state synchronization, and sanitized HTML chat message parsing.
 - **Encrypted voice transport** — Implements OCB2-AES128 UDP voice framing and an Opus codec pipeline with jitter buffering.
 - **Atomic, versioned configuration** — Persists server bookmarks, trusted server certificates, client identity metadata, audio settings, per-user volume/mute overrides, VDO.ninja settings, and UI preferences as TOML with atomic writes and owner-only (`0600`) Unix permissions for sensitive files.
+- **Opt-in updates on Linux and Windows** — Checks GitHub Releases for newer versions when enabled in the Settings → Updates tab, or manually on demand with one-click in-app replacement.
 - **Responsive async architecture & logging** — Runs networking and backend tasks on a background `tokio` runtime bridged to the `rune` UI without blocking frames, with structured `tracing` logs.
 
 ### In Progress

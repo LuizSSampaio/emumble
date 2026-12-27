@@ -154,4 +154,8 @@ pub enum BackendCommand {
     RemoveClientIdentity {
         id: IdentityId,
     },
+    CheckForUpdates {
+        auto_install: bool,
+    },
+    InstallUpdate,
 }

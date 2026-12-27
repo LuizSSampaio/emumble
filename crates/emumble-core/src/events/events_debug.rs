@@ -163,6 +163,9 @@ impl fmt::Debug for AppEvent {
             Self::SettingsUpdated(settings) => {
                 f.debug_tuple("SettingsUpdated").field(settings).finish()
             }
+            Self::UpdateStatusChanged(status) => {
+                f.debug_tuple("UpdateStatusChanged").field(status).finish()
+            }
             Self::CaptureSourcesUpdated { sources } => f
                 .debug_struct("CaptureSourcesUpdated")
                 .field("sources", sources)

@@ -4,8 +4,16 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use emumble_app::state::AppState;
 use emumble_app::tray::{self, TrayController};
-use emumble_core::{AppSettingsSnapshot, ClientIdentitySummary};
+use emumble_core::{AppSettingsSnapshot, BackendCommand, ClientIdentitySummary};
 use rune::{AppHandle, Tx};
+
+pub(crate) fn startup_commands(auto_update: bool) -> Vec<BackendCommand> {
+    let mut commands = vec![BackendCommand::RefreshAudioDevices];
+    if auto_update {
+        commands.push(BackendCommand::CheckForUpdates { auto_install: true });
+    }
+    commands
+}
 
 pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupConfig) -> AppState {
     let mut ui = AppState::default();

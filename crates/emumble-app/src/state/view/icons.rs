@@ -73,6 +73,11 @@ stroke_icon!(
     r#"<path d="M6.25 4.25L10 8l-3.75 3.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#
 );
 stroke_icon!(
+    REFRESH,
+    "shell-refresh",
+    r#"<path d="M13.25 8a5.25 5.25 0 1 1-1.55-3.7M13.25 2.75v2.75H10.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
+);
+stroke_icon!(
     INFO,
     "shell-info",
     r#"<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.25v4M8 4.75v.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#
