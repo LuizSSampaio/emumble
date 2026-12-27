@@ -2,7 +2,7 @@
 
 use super::super::super::theme;
 use rune::tok::{self, type_};
-use rune::{El, row, text};
+use rune::{Align, Color, El, row, text_input};
 
 use super::super::super::models::message_length_status;
 use super::super::super::{AppState, UiAction};
@@ -33,15 +33,23 @@ pub(super) fn render_composer(s: &AppState) -> El {
             },
         )
         .child(
-            text(if s.chat.composer.is_empty() {
-                "Type a message...".to_owned()
-            } else {
-                s.chat.composer.clone()
-            })
-            .key("chat-composer-text")
-            .grow(1.0)
-            .font(type_::BODY)
-            .color(t.text),
+            text_input(s.chat.composer_edit(), type_::BODY)
+                .key("chat-composer-text")
+                .placeholder("Type a message...", t.text_secondary)
+                .single_line()
+                .grow(1.0)
+                .min_w(0.0)
+                .h(28.0)
+                .align_y(Align::Center)
+                .fill(Color::TRANSPARENT)
+                .color(t.text)
+                .on_edit(|s: &mut AppState| s.chat.composer_edit_mut())
+                .on_input_change(|s: &mut AppState, _tx| {
+                    s.chat.sync_composer_from_edit();
+                })
+                .on_submit(|s: &mut AppState, _tx| {
+                    s.dispatch(UiAction::SendChat);
+                }),
         )
         .child(icon_action(
             "chat-recall-older",

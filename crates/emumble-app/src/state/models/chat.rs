@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use emumble_core::SanitizedTextMessage;
+use rune::TextEdit;
 
 /// Chat tab identity: a channel conversation, the server log, or a private DM.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -27,18 +28,50 @@ impl ChatTab {
 }
 
 /// Chat tabs, unread badges, composer draft/history, and stream card inputs.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChatState {
     pub active_tab: ChatTab,
     pub unread: BTreeMap<ChatTab, usize>,
     pub composer: String,
+    pub composer_edit: TextEdit,
     pub history: Vec<String>,
     pub history_index: Option<usize>,
     pub password_drafts: BTreeMap<String, String>,
     pub watched_streams: BTreeSet<String>,
 }
 
+impl Eq for ChatState {}
+
 impl ChatState {
+    /// Editable Rune text model backing the chat composer input.
+    pub fn composer_edit(&self) -> &TextEdit {
+        &self.composer_edit
+    }
+
+    pub fn composer_edit_mut(&mut self) -> &mut TextEdit {
+        &mut self.composer_edit
+    }
+
+    /// Replaces the composer draft and its Rune edit buffer together.
+    pub fn set_composer(&mut self, value: impl Into<String>) -> bool {
+        let value = value.into();
+        if self.composer == value && self.composer_edit.text == value {
+            return false;
+        }
+        self.composer = value.clone();
+        self.composer_edit.replace_text(value);
+        true
+    }
+
+    /// Copies edits from the Rune text model back into the plain composer draft string.
+    pub fn sync_composer_from_edit(&mut self) -> bool {
+        if self.composer == self.composer_edit.text {
+            return false;
+        }
+        self.composer = self.composer_edit.text.clone();
+        true
+    }
+
     /// Marks messages for `tab` as read by clearing its unread counter.
     pub fn mark_read(&mut self, tab: &ChatTab) {
         self.unread.remove(tab);
@@ -80,7 +113,7 @@ impl ChatState {
         };
         self.history_index = Some(next);
         let recalled = self.history[next].clone();
-        self.composer = recalled.clone();
+        self.set_composer(recalled.clone());
         Some(recalled)
     }
 
@@ -94,7 +127,7 @@ impl ChatState {
         let next = idx + 1;
         self.history_index = Some(next);
         let recalled = self.history[next].clone();
-        self.composer = recalled.clone();
+        self.set_composer(recalled.clone());
         Some(recalled)
     }
 }
