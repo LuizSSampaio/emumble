@@ -19,6 +19,7 @@ pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupCo
     let mut ui = AppState::default();
     if let Some(store) = &startup.store {
         ui.bookmarks = store.bookmarks().to_vec();
+        ui.custom_themes = store.custom_themes().to_vec();
         if let Ok(snapshot) = AppSettingsSnapshot::from_config(store.app_config()) {
             ui.settings = snapshot.clone();
             ui.settings_panel.draft = snapshot;

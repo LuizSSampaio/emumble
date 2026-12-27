@@ -54,6 +54,7 @@ fn full_settings() -> AppSettingsSnapshot {
     };
     let ui = UiSettings {
         theme: UiTheme::Light,
+        custom_theme: None,
         density: UiDensity::Compact,
         mute_shortcut: Some("Ctrl+M".to_owned()),
         deafen_shortcut: Some("Ctrl+D".to_owned()),

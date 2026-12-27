@@ -1,6 +1,6 @@
 //! UI action enum dispatched into [`AppState`](super::AppState).
 
-use emumble_core::config::{VdoEncoderPreference, VdoPreset};
+use emumble_core::config::{ThemeAppearance, ThemeChoice, VdoEncoderPreference, VdoPreset};
 use emumble_core::{
     AppSettingsSnapshot, AudioDeviceDirectionDto, CaptureSourceDto, ClientCertAlgorithmDto,
     IdentityFormatDto, IdentityId, MumbleBanEntry, ServerId,
@@ -182,9 +182,17 @@ pub enum UiAction {
     CloseSettings,
     SelectSettingsTab(SettingsTab),
     ClearSettingsSearch,
-    UpdateSettingsDraft(AppSettingsSnapshot),
+    UpdateSettingsDraft(Box<AppSettingsSnapshot>),
     SaveSettings,
     ResetSettingsDraft,
+    PreviewTheme(ThemeChoice),
+    ClearThemePreview(ThemeChoice),
+    OpenNewThemeEditor,
+    OpenThemeEditor(String),
+    CloseThemeEditor,
+    SetThemeEditorAppearance(ThemeAppearance),
+    SaveCustomTheme,
+    DeleteCustomTheme(String),
     CheckForUpdates,
     InstallUpdate,
     TogglePttCapture,

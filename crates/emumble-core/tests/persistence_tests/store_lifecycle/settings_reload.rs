@@ -102,6 +102,7 @@ pub(super) fn exercise_settings_and_reload(
 
     let ui = UiSettings {
         theme: UiTheme::System,
+        custom_theme: Some("ocean".to_owned()),
         density: UiDensity::Compact,
         mute_shortcut: Some("Ctrl+M".to_owned()),
         deafen_shortcut: Some("Ctrl+D".to_owned()),

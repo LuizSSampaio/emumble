@@ -99,7 +99,7 @@ fn bookmark_editor_quick_connect_and_settings_validation_errors() {
     assert!(state.dispatch(UiAction::OpenSettings));
     let mut draft = state.settings_panel.draft.clone();
     draft.audio.ptt_shortcut = Some("   ".to_owned());
-    assert!(state.dispatch(UiAction::UpdateSettingsDraft(draft)));
+    assert!(state.dispatch(UiAction::UpdateSettingsDraft(Box::new(draft))));
     assert!(!state.dispatch(UiAction::SaveSettings));
     assert!(
         state

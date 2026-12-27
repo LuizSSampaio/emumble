@@ -5,6 +5,8 @@ use emumble_core::{BackendCommand, NoticeLevel, UpdatePhaseDto, UpdateStatusDto}
 use super::super::models::UiEffect;
 use super::{AppState, UiAction};
 
+mod themes;
+
 pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
     match action {
         UiAction::OpenSettings => {
@@ -19,19 +21,24 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.settings_panel.search.clear();
             state.settings_panel.audio_picker = None;
             state.settings_panel.save_error = None;
+            state.theme_editor = None;
+            state.theme_preview = None;
             state.queue_command(BackendCommand::RefreshAudioDevices);
             true
         }
         UiAction::CloseSettings => {
             let had = state.settings_panel.open
                 || state.settings_panel.ptt_capture_active
-                || state.settings_panel.dirty;
+                || state.settings_panel.dirty
+                || state.theme_editor.is_some();
             state.settings_panel.open = false;
             state.settings_panel.ptt_capture_active = false;
             state.settings_panel.dirty = false;
             state.settings_panel.search.clear();
             state.settings_panel.audio_picker = None;
             state.settings_panel.draft = state.settings.clone();
+            state.theme_editor = None;
+            state.theme_preview = None;
             had
         }
         UiAction::SelectSettingsTab(tab) => {
@@ -50,6 +57,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             had
         }
         UiAction::UpdateSettingsDraft(snapshot) => {
+            let snapshot = *snapshot;
             let dirty = snapshot != state.settings;
             let changed =
                 state.settings_panel.draft != snapshot || state.settings_panel.dirty != dirty;
@@ -70,6 +78,14 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.settings_panel.save_error = None;
             had
         }
+        action @ (UiAction::PreviewTheme(_)
+        | UiAction::ClearThemePreview(_)
+        | UiAction::OpenNewThemeEditor
+        | UiAction::OpenThemeEditor(_)
+        | UiAction::CloseThemeEditor
+        | UiAction::SetThemeEditorAppearance(_)
+        | UiAction::SaveCustomTheme
+        | UiAction::DeleteCustomTheme(_)) => themes::dispatch(state, action),
         UiAction::CheckForUpdates => {
             state.update_status = UpdateStatusDto::checking();
             state.queue_command(BackendCommand::CheckForUpdates {

@@ -74,6 +74,11 @@ impl AppPaths {
         self.data_dir.join("user_overrides.toml")
     }
 
+    /// Directory holding user-created custom theme JSON files (`<config_dir>/themes`).
+    pub fn themes_dir(&self) -> PathBuf {
+        self.config_dir.join("themes")
+    }
+
     /// Builds a validated managed identity file path inside [`Self::certs_dir`].
     ///
     /// Prefer this method over [`Self::managed_identity_path`] for persistence paths

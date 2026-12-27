@@ -41,8 +41,95 @@ pub(super) fn try_handle_settings_command(
             finish_snapshot(services, res, events);
             None
         }
+        BackendCommand::SaveCustomTheme(theme) => {
+            handle_save_theme(services, fallback, theme, events);
+            None
+        }
+        BackendCommand::DeleteCustomTheme { id } => {
+            handle_delete_theme(services, fallback, &id, events);
+            None
+        }
         other => Some(other),
     }
+}
+
+fn handle_save_theme(
+    services: &LiveServices,
+    fallback: &Arc<Mutex<FallbackState>>,
+    theme: emumble_core::config::CustomTheme,
+    events: &EventEmitter,
+) {
+    let res = if let Some(store) = &services.config_store {
+        let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
+        guard.save_custom_theme(theme)
+    } else {
+        let mut guard = fallback.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(existing) = guard.themes.iter_mut().find(|item| item.id == theme.id) {
+            *existing = theme;
+        } else {
+            guard.themes.push(theme);
+        }
+        sort_themes(&mut guard.themes);
+        Ok(())
+    };
+    match res {
+        Ok(()) => emit_themes(services, fallback, events),
+        Err(err) => {
+            events.emit(AppEvent::Notification {
+                level: NoticeLevel::Error,
+                message: format!("Failed to save custom theme: {err}"),
+            });
+        }
+    }
+}
+
+fn handle_delete_theme(
+    services: &LiveServices,
+    fallback: &Arc<Mutex<FallbackState>>,
+    id: &str,
+    events: &EventEmitter,
+) {
+    let res = if let Some(store) = &services.config_store {
+        let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
+        guard.delete_custom_theme(id).map(|_| ())
+    } else {
+        let mut guard = fallback.lock().unwrap_or_else(|e| e.into_inner());
+        guard.themes.retain(|theme| theme.id != id);
+        Ok(())
+    };
+    match res {
+        Ok(()) => emit_themes(services, fallback, events),
+        Err(err) => {
+            events.emit(AppEvent::Notification {
+                level: NoticeLevel::Error,
+                message: format!("Failed to delete custom theme: {err}"),
+            });
+        }
+    }
+}
+
+fn emit_themes(
+    services: &LiveServices,
+    fallback: &Arc<Mutex<FallbackState>>,
+    events: &EventEmitter,
+) {
+    let themes = if let Some(store) = &services.config_store {
+        let guard = store.lock().unwrap_or_else(|e| e.into_inner());
+        guard.custom_themes().to_vec()
+    } else {
+        let guard = fallback.lock().unwrap_or_else(|e| e.into_inner());
+        guard.themes.clone()
+    };
+    events.emit(AppEvent::CustomThemesUpdated(themes));
+}
+
+fn sort_themes(themes: &mut [emumble_core::config::CustomTheme]) {
+    themes.sort_by(|a, b| {
+        a.name
+            .to_lowercase()
+            .cmp(&b.name.to_lowercase())
+            .then_with(|| a.id.cmp(&b.id))
+    });
 }
 
 fn apply_settings(

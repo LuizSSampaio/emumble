@@ -12,6 +12,8 @@ mod chrome;
 mod controls;
 mod interface;
 mod notifications;
+mod theme_editor;
+mod themes;
 mod updates;
 mod video;
 mod voice;

@@ -222,6 +222,8 @@ fn notification_settings_control_toasts_and_notification_collection() {
     assert!(rt.state.notification_center.toasts.is_empty());
 
     rt.update(|state, _| {
-        state.dispatch(UiAction::UpdateSettingsDraft(state.settings.clone()));
+        state.dispatch(UiAction::UpdateSettingsDraft(Box::new(
+            state.settings.clone(),
+        )));
     });
 }

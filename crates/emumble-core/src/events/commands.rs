@@ -150,6 +150,10 @@ pub enum BackendCommand {
     ApplySettings(super::settings_dto::AppSettingsSnapshot),
     ApplyVdoSettings(crate::config::VdoSettings),
     ApplyUiSettings(crate::config::UiSettings),
+    SaveCustomTheme(crate::config::CustomTheme),
+    DeleteCustomTheme {
+        id: String,
+    },
     RefreshCaptureSources,
     RemoveClientIdentity {
         id: IdentityId,

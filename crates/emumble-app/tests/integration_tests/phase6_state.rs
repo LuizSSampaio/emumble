@@ -189,7 +189,7 @@ fn phase6_state_actions_render_tray_and_frames() {
     draft.ui.theme = UiTheme::Light;
     draft.ui.minimize_to_tray_on_close = true;
     draft.audio.ptt_shortcut = Some("ctrl+shift+t".to_owned());
-    ui.dispatch(UiAction::UpdateSettingsDraft(draft.clone()));
+    ui.dispatch(UiAction::UpdateSettingsDraft(Box::new(draft.clone())));
     assert!(ui.dispatch(UiAction::SaveSettings));
     assert_eq!(ui.settings, draft);
     assert!(

@@ -1,7 +1,7 @@
 //! Interface theme, density, shortcuts, and tray sections for the Settings popup.
 
 use emumble_core::AppSettingsSnapshot;
-use emumble_core::config::{UiDensity, UiTheme};
+use emumble_core::config::UiDensity;
 use rune::tok::{self, type_};
 use rune::{El, row, text};
 
@@ -17,9 +17,12 @@ pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     if let Some(appearance) = section(
         "settings-appearance-section",
         "Appearance",
-        appearance_rows(&draft, filter),
+        appearance_rows(s, &draft, filter),
     ) {
         out.push(appearance);
+    }
+    if let Some(editor) = super::theme_editor::section(s, filter) {
+        out.push(editor);
     }
     if let Some(shortcuts) = section(
         "settings-shortcuts-section",
@@ -55,24 +58,8 @@ pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     out
 }
 
-fn appearance_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
-    let mut themes = row()
-        .key("settings-theme-options")
-        .gap(space(tok::space::S1));
-    for (theme_value, label, key) in [
-        (UiTheme::Dark, "Dark", "dark"),
-        (UiTheme::Light, "Light", "light"),
-        (UiTheme::System, "System", "system"),
-    ] {
-        let mut next = draft.clone();
-        next.ui.theme = theme_value;
-        themes = themes.child(update_choice(
-            &format!("settings-theme-{key}"),
-            label,
-            draft.ui.theme == theme_value,
-            next,
-        ));
-    }
+fn appearance_rows(s: &AppState, draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
+    let themes = super::themes::picker(s, draft);
     let mut densities = row()
         .key("settings-density-options")
         .gap(space(tok::space::S1));
@@ -89,16 +76,34 @@ fn appearance_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<E
             next,
         ));
     }
+    let current = draft
+        .ui
+        .custom_theme
+        .as_deref()
+        .and_then(|id| s.custom_themes.iter().find(|theme| theme.id == id))
+        .map(|theme| format!("{} (custom)", theme.name))
+        .unwrap_or_else(|| format!("{:?}", draft.ui.theme));
     vec![
         setting_row(
             "settings-ui-theme",
             filter,
             "Theme",
             &format!(
-                "Current: {:?}. Applies to the shell and native window chrome after saving.",
-                draft.ui.theme
+                "Current: {current}. Hover a theme to preview it live; save to apply. Custom themes are stored as JSON."
             ),
-            &["theme", "appearance", "dark", "light", "system", "color"],
+            &[
+                "theme",
+                "themes",
+                "appearance",
+                "dark",
+                "light",
+                "system",
+                "color",
+                "custom",
+                "json",
+                "hover",
+                "preview",
+            ],
             themes,
         ),
         setting_row(
@@ -153,7 +158,7 @@ fn shortcut_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>
                 .child(secondary_button(
                     "settings-ui-mute-shortcut-clear",
                     "Clear",
-                    super::super::super::super::UiAction::UpdateSettingsDraft(clear_mute),
+                    super::super::super::super::UiAction::UpdateSettingsDraft(Box::new(clear_mute)),
                 )),
         ),
         setting_row(
@@ -183,7 +188,9 @@ fn shortcut_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>
                 .child(secondary_button(
                     "settings-ui-deafen-shortcut-clear",
                     "Clear",
-                    super::super::super::super::UiAction::UpdateSettingsDraft(clear_deafen),
+                    super::super::super::super::UiAction::UpdateSettingsDraft(Box::new(
+                        clear_deafen,
+                    )),
                 )),
         ),
     ]

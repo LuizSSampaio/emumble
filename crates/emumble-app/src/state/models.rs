@@ -6,6 +6,7 @@ mod panels;
 mod shell;
 mod shell_fields;
 mod stage;
+mod theme_editor;
 mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
@@ -20,6 +21,7 @@ pub use shell::{
     SettingsPanelState, SettingsSearch, SettingsTab, UiEffect,
 };
 pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};
+pub use theme_editor::{ThemeEditorState, unique_theme_id};
 pub use tree::{
     ChannelEditorState, ChannelTreeState, ContextMenuState, ContextTarget, KickBanDialog,
     LocalUserControl, ModerationState,

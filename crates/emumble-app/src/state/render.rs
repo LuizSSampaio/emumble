@@ -11,7 +11,7 @@ pub fn render(s: &AppState) -> El {
 
 /// Renders [`AppState`] and optional latest-frame shared pixel handles into a `rune` tree.
 pub fn render_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
-    super::theme::activate(s.settings.ui.theme, s.settings.ui.density);
+    super::theme::activate(s);
     super::view::view_with_frames(s, frames)
 }
 

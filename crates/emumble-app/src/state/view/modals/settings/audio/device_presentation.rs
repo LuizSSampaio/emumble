@@ -137,7 +137,7 @@ pub(super) fn picker_option(
         .hover(t.hover)
         .press(t.press)
         .on_press(move |s: &mut AppState| {
-            s.dispatch(UiAction::UpdateSettingsDraft(next.clone()));
+            s.dispatch(UiAction::UpdateSettingsDraft(Box::new(next.clone())));
         })
         .child(
             col()
