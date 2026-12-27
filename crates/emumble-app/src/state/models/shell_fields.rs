@@ -49,6 +49,19 @@ impl FieldBuffer {
             *value = self.synced.clone();
         }
     }
+
+    pub(crate) fn reconcile(&mut self, value: &mut String) {
+        if self.edit.text != self.synced {
+            self.synced = self.edit.text.clone();
+            *value = self.synced.clone();
+        } else if self.synced != *value {
+            *self = if self.secure {
+                Self::secure(value.clone())
+            } else {
+                Self::new(value.clone())
+            };
+        }
+    }
 }
 
 impl fmt::Debug for FieldBuffer {

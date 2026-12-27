@@ -91,6 +91,14 @@ impl QuickConnectForm {
     pub(crate) fn sync_password(&mut self) {
         self.password_buf.sync_to(&mut self.password);
     }
+
+    pub(crate) fn collect_fields(&mut self) {
+        self.host_buf.reconcile(&mut self.host);
+        self.port_buf.sync_from_port(self.port);
+        self.port_buf.sync_to_port(&mut self.port);
+        self.username_buf.reconcile(&mut self.username);
+        self.password_buf.reconcile(&mut self.password);
+    }
 }
 
 /// Editable saved username/password pair for the bookmark editor.
@@ -131,6 +139,11 @@ impl BookmarkCredentialDraft {
 
     pub(crate) fn sync_password(&mut self) {
         self.password_buf.sync_to(&mut self.password);
+    }
+
+    pub(crate) fn collect_fields(&mut self) {
+        self.username_buf.reconcile(&mut self.username);
+        self.password_buf.reconcile(&mut self.password);
     }
 }
 
@@ -263,5 +276,17 @@ impl BookmarkEditor {
 
     pub(crate) fn sync_password(&mut self) {
         self.password_buf.sync_to(&mut self.password);
+    }
+
+    pub(crate) fn collect_fields(&mut self) {
+        self.label_buf.reconcile(&mut self.label);
+        self.host_buf.reconcile(&mut self.host);
+        self.port_buf.sync_from_port(self.port);
+        self.port_buf.sync_to_port(&mut self.port);
+        self.username_buf.reconcile(&mut self.username);
+        self.password_buf.reconcile(&mut self.password);
+        for credential in &mut self.saved_credentials {
+            credential.collect_fields();
+        }
     }
 }

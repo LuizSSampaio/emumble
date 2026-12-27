@@ -11,6 +11,7 @@ use mumble_client_protocol::{
     ConnectConfig, ConnectError, Connection, PacketTap, connect_with_tap,
 };
 use tokio::sync::mpsc;
+use tracing::warn;
 
 use super::config::{ActiveSession, CancelSignal, LiveClientCore};
 use super::voice_bridge::start_voice_for_session;
@@ -106,6 +107,7 @@ impl LiveClientCore {
             guard.state.last_error = Some(message.clone());
         }
         self.voice_pipeline.detach_transport();
+        warn!(error = %message, "mumble connection failed");
         self.emit_for_gen(gen_id, AppEvent::Notification { level, message });
         self.emit_for_gen(
             gen_id,

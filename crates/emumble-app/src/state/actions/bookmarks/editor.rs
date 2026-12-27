@@ -49,7 +49,7 @@ pub(super) fn save(state: &mut AppState) -> bool {
     let Some(mut editor) = state.bookmark_editor.take() else {
         return false;
     };
-    editor.sync_from_fields();
+    editor.collect_fields();
     let bookmark = match build_bookmark(&mut editor) {
         Ok(bookmark) => bookmark,
         Err(message) => {
@@ -146,4 +146,39 @@ pub(super) fn toggle_auto_connect(state: &mut AppState) -> bool {
     };
     editor.auto_connect = !editor.auto_connect;
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::UiAction;
+
+    #[test]
+    fn save_collects_live_editor_and_credential_buffer_edits() {
+        let mut state = AppState::default();
+        assert!(state.dispatch(UiAction::OpenBookmarkEditor(None)));
+        assert!(state.dispatch(UiAction::AddBookmarkCredential));
+        {
+            let editor = state.bookmark_editor.as_mut().expect("editor");
+            editor.label_buf.edit.text = "Guild".to_owned();
+            editor.host_buf.edit.text = "voice.example.org".to_owned();
+            editor.port_buf.edit.text = "64740".to_owned();
+            editor.username_buf.edit.text = "alice".to_owned();
+            editor.password_buf.edit.text = "alice-pw".to_owned();
+            editor.saved_credentials[0].username_buf.edit.text = "SuperUser".to_owned();
+            editor.saved_credentials[0].password_buf.edit.text = "super-pw".to_owned();
+        }
+        assert!(state.dispatch(UiAction::SaveBookmarkEditor));
+        let bookmark = &state.bookmarks[0];
+        assert_eq!(bookmark.label, "Guild");
+        assert_eq!(bookmark.host, "voice.example.org");
+        assert_eq!(bookmark.port, 64740);
+        assert_eq!(bookmark.username, "alice");
+        assert_eq!(bookmark.password.as_deref(), Some("alice-pw"));
+        assert_eq!(bookmark.saved_credentials[0].username, "SuperUser");
+        assert_eq!(
+            bookmark.saved_credentials[0].password.as_deref(),
+            Some("super-pw")
+        );
+    }
 }

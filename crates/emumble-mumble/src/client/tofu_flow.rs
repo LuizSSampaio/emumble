@@ -6,6 +6,7 @@ use emumble_core::error::EmumbleError;
 use emumble_core::events::{AppEvent, ConnectionPhase, NoticeLevel, TrustedServerCertSummary};
 use emumble_core::ids::ServerEndpointKey;
 use mumble_client_protocol::ServerCert;
+use tracing::warn;
 
 use super::config::LiveClientCore;
 use crate::tls::cert_parse::extract_cert_details;
@@ -141,6 +142,7 @@ impl LiveClientCore {
                 msg,
                 endpoint,
             } => {
+                warn!(error = %msg, "mumble connection rejected");
                 if self.current_generation() == gen_id {
                     self.emit_notice(NoticeLevel::Info, msg);
                     self.emit(AppEvent::ConnectionStateChanged(
