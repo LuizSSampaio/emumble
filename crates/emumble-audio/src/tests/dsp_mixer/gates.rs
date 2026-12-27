@@ -85,3 +85,43 @@ fn transmission_gate_respects_continuous_and_self_mute_deafen() {
     params.vad_attack_ms = AudioDspParams::MAX_VAD_ATTACK_MS + 1;
     assert!(gate.apply_params(&params).is_err());
 }
+
+#[test]
+fn gates_handle_dynamic_reconfigure_and_invalid_values_preserving_state() {
+    let mut ptt = PttGate::new(50).unwrap();
+    assert!(ptt.step_10ms(true));
+    ptt.set_release_delay_ms(200).unwrap();
+    assert!(ptt.is_key_held());
+    ptt.set_key_held(false);
+    assert_eq!(ptt.tail_remaining_frames(), 20);
+    for remaining in (0..20).rev() {
+        assert!(ptt.tick_10ms());
+        assert_eq!(ptt.tail_remaining_frames(), remaining);
+    }
+    assert!(!ptt.tick_10ms());
+    assert!(ptt.set_release_delay_ms(5_001).is_err());
+    assert_eq!(ptt.release_delay_ms(), 200);
+
+    let mut clamped = PttGate::new(100).unwrap();
+    assert!(clamped.step_10ms(true));
+    assert!(clamped.step_10ms(false));
+    assert!(clamped.step_10ms(false));
+    assert_eq!(clamped.tail_remaining_frames(), 8);
+    clamped.set_release_delay_ms(30).unwrap();
+    assert_eq!(clamped.tail_remaining_frames(), 3);
+    assert_eq!(clamped.release_delay_ms(), 30);
+
+    let mut vad = VadGate::new(-30.0, 20, 50).unwrap();
+    let loud = [0.25_f32; INTERNAL_FRAME_SAMPLES_MONO];
+    let quiet = [1e-5_f32; INTERNAL_FRAME_SAMPLES_MONO];
+    assert!(!vad.process_frame(&loud));
+    assert!(vad.process_frame(&loud));
+    assert!(vad.is_open());
+
+    vad.configure(-10.0, 0, 0).unwrap();
+    assert!(vad.is_open());
+    assert!(!vad.process_frame(&quiet));
+    assert!(!vad.is_open());
+    assert!(vad.configure(0.1, 20, 50).is_err());
+    assert_eq!(vad.threshold_db(), -10.0);
+}

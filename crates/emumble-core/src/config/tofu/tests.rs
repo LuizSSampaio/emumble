@@ -1,3 +1,5 @@
+use super::TofuCertStore;
+
 mod fingerprint_and_toml;
 mod store_ops;
 
@@ -15,4 +17,14 @@ fn colon_format(hex: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(":")
+}
+
+#[test]
+fn json_versioned_deserialization_rejects_null_and_normalizes_v0() {
+    assert!(serde_json::from_str::<TofuCertStore>(r#"{"schema_version":null}"#).is_err());
+    assert!(serde_json::from_str::<TofuCertStore>(r#"{"schema_version":2}"#).is_err());
+
+    let v0 = serde_json::from_str::<TofuCertStore>(r#"{"schema_version":0}"#)
+        .expect("explicit v0 JSON should migrate");
+    assert_eq!(v0.schema_version(), crate::config::CURRENT_SCHEMA_VERSION);
 }

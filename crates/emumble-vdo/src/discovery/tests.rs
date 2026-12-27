@@ -3,6 +3,7 @@
 mod coordinator_tests;
 mod edge_cases_tests;
 mod markup_tests;
+mod parse_edge_tests;
 mod switch_and_password_tests;
 
 use emumble_core::events::{

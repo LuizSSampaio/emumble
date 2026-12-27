@@ -152,3 +152,46 @@ fn validates_urls_and_bitrate_bounds() {
     bad_bitrate.custom_bitrate_kbps = Some(MAX_CUSTOM_BITRATE_KBPS + 1);
     assert!(bad_bitrate.validate().is_err());
 }
+
+#[test]
+fn signaling_url_validation_rejects_userinfo_malformed_hosts_and_ports() {
+    for ok in [
+        "ws://localhost:8080",
+        "wss://[::1]:443",
+        "WSS://Signal.Example.ORG:8443/ws?x=1",
+    ] {
+        let settings = VdoSettings {
+            signaling_url: ok.to_owned(),
+            ..VdoSettings::default()
+        };
+        settings
+            .validate()
+            .unwrap_or_else(|err| panic!("expected valid signaling URL {ok:?}: {err}"));
+    }
+
+    for bad in [
+        "wss://user:pass@signal.example.org",
+        "wss://user@signal.example.org",
+        "wss://signal.example.org:99999",
+        "wss://signal.example.org:0",
+        "wss://signal.example.org:abc",
+        "wss://2001:db8::1",
+        "wss://[::1",
+        "wss://[::1]suffix",
+        "wss://[1.2.3.4]:443",
+        "wss://bad_host.example.org",
+        "wss://.example.org",
+        "wss://example.org.",
+        "wss://example..org",
+        "wss://[::1]:",
+    ] {
+        let settings = VdoSettings {
+            signaling_url: bad.to_owned(),
+            ..VdoSettings::default()
+        };
+        assert!(
+            settings.validate().is_err(),
+            "expected invalid signaling URL {bad:?} to be rejected"
+        );
+    }
+}

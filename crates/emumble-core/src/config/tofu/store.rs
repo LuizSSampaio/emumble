@@ -6,8 +6,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use super::fingerprint::{canonical_endpoint, normalize_sha256_hex};
 use super::model::{TofuLookup, TrustedServerCert};
 use crate::config::migration::{
-    LoadedVersioned, deserialize_unique_keyed_map, load_toml_versioned, noop_toml_migration,
-    parse_toml_versioned, serialize_toml_pretty, serialize_versioned_map,
+    LoadedVersioned, deserialize_non_null_schema_version, deserialize_unique_keyed_map,
+    load_toml_versioned, noop_toml_migration, parse_toml_versioned, serialize_toml_pretty,
+    serialize_versioned_map,
 };
 use crate::config::{CURRENT_SCHEMA_VERSION, ensure_supported_schema_version};
 use crate::error::{EmumbleError, Result};
@@ -44,7 +45,7 @@ impl Serialize for TofuCertStore {
 
 #[derive(Deserialize)]
 struct RawTofuCertStore {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_non_null_schema_version")]
     schema_version: Option<u32>,
     #[serde(default, deserialize_with = "deserialize_unique_endpoints")]
     entries: BTreeMap<ServerEndpointKey, TrustedServerCert>,

@@ -107,3 +107,34 @@ fn logging_redacts_secrets_and_urls_and_pem() {
         );
     }
 }
+
+#[test]
+fn redaction_handles_semicolon_queries_fragments_and_multiple_pem_blocks() {
+    let url =
+        "https://example.org:8443/path?room=studio;PASSWORD=abc;view=1#section?auth=xyz&ok=true";
+    let redacted = redact_url(url);
+    assert!(redacted.contains("room=studio"), "url={redacted}");
+    assert!(redacted.contains("view=1"), "url={redacted}");
+    assert!(redacted.contains("PASSWORD=[REDACTED]"), "url={redacted}");
+    assert!(
+        redacted.contains("#section?auth=[REDACTED]&ok=true"),
+        "url={redacted}"
+    );
+    assert!(!redacted.contains("abc"), "url={redacted}");
+    assert!(!redacted.contains("xyz"), "url={redacted}");
+
+    let relative = redact_url("/relative/path?token=topsecret&user=bob");
+    assert_eq!(relative, "/relative/path?token=[REDACTED]&user=bob");
+    assert_eq!(
+        redact_url("https://example.org/?email=a@b"),
+        "https://example.org/?email=a@b"
+    );
+
+    let pem = "x-----BEGIN PRIVATE KEY-----\nONE\n-----END PRIVATE KEY----- y\n-----BEGIN CERTIFICATE-----\nTWO\n-----END CERTIFICATE----- z -----BEGIN OPENSSH PRIVATE KEY-----\nTAIL";
+    let out = redact_pem(pem);
+    assert!(out.contains('x') && out.contains("y") && out.contains('z'));
+    assert!(!out.contains("ONE"));
+    assert!(!out.contains("TWO"));
+    assert!(!out.contains("TAIL"));
+    assert_eq!(out.matches("[REDACTED PEM BLOCK]").count(), 3);
+}

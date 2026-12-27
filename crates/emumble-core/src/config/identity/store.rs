@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use super::model::ClientIdentityMeta;
 use super::validation::{path_collision_key, validate_identity_relative_path, validate_label};
 use crate::config::migration::{
-    LoadedVersioned, noop_toml_migration, parse_toml_versioned, serialize_toml_pretty,
+    LoadedVersioned, deserialize_non_null_schema_version, noop_toml_migration,
+    parse_toml_versioned, serialize_toml_pretty,
 };
 use crate::config::{CURRENT_SCHEMA_VERSION, ensure_supported_schema_version};
 use crate::error::{EmumbleError, Result};
@@ -29,7 +30,7 @@ pub type IdentitiesFile = IdentitiesStore;
 
 #[derive(Deserialize)]
 struct RawIdentitiesStore {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_non_null_schema_version")]
     schema_version: Option<u32>,
     #[serde(default)]
     identities: Vec<ClientIdentityMeta>,
