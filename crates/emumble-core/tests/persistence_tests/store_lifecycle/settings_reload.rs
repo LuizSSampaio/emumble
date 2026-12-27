@@ -107,6 +107,8 @@ pub(super) fn exercise_settings_and_reload(
         deafen_shortcut: Some("Ctrl+D".to_owned()),
         minimize_to_tray_on_close: true,
         auto_update: true,
+        notifications_enabled: true,
+        toast_notifications: true,
     };
     store.set_ui_settings(ui).expect("set ui");
 

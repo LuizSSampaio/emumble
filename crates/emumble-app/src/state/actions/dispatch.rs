@@ -3,6 +3,7 @@
 use super::UiAction;
 use super::bookmarks::dispatch as bookmarks_dispatch;
 use super::chat::dispatch as chat_dispatch;
+use super::notifications::dispatch as notifications_dispatch;
 use super::panels::dispatch as panels_dispatch;
 use super::settings::dispatch as settings_dispatch;
 use super::stage::dispatch as stage_dispatch;
@@ -98,6 +99,11 @@ impl AppState {
             | UiAction::StopSharing
             | UiAction::ToggleShareAudioMute
             | UiAction::CaptureSourcesLoaded(_)) => stage_dispatch(self, action),
+            action @ (UiAction::ToggleNotificationCenter
+            | UiAction::CloseNotificationCenter
+            | UiAction::DismissNotification(_)
+            | UiAction::ClearNotifications
+            | UiAction::DismissToast(_)) => notifications_dispatch(self, action),
             action @ (UiAction::OpenSettings
             | UiAction::CloseSettings
             | UiAction::SelectSettingsTab(_)

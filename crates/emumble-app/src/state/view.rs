@@ -5,6 +5,7 @@ mod chat;
 mod context_menu;
 mod icons;
 mod modals;
+mod notifications;
 mod panels;
 mod sidebar;
 mod stage;
@@ -93,6 +94,12 @@ pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> E
     root = root.child(status::render(s));
     for modal in modals::render(s) {
         root = root.child(modal);
+    }
+    if let Some(center) = notifications::render_center(s) {
+        root = root.child(center);
+    }
+    if let Some(toasts) = notifications::render_toasts(s) {
+        root = root.child(toasts);
     }
     root
 }

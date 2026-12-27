@@ -11,6 +11,7 @@ mod audio;
 mod chrome;
 mod controls;
 mod interface;
+mod notifications;
 mod updates;
 mod video;
 mod voice;

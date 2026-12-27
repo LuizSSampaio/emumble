@@ -4,27 +4,24 @@ use emumble_app::state::{
     AppState, DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, MIN_PANEL_SIZE, PanelAxis,
     panel_resize_handle_key,
 };
-use emumble_core::{ConnectionPhase, NoticeLevel, VdoSignalingStateDto};
+use emumble_core::{ConnectionPhase, VdoSignalingStateDto};
 use rune::{Env, Runtime};
 
-const LAYOUT_PANELS: [(&str, PanelAxis); 7] = [
+const LAYOUT_PANELS: [(&str, PanelAxis); 6] = [
     ("channel-tree-sidebar", PanelAxis::Width),
     ("video-stage", PanelAxis::Height),
     ("chat-panel", PanelAxis::Height),
-    ("notifications-card", PanelAxis::Height),
     ("audio-panel-card", PanelAxis::Height),
     ("mumble-summary-card", PanelAxis::Height),
     ("vdo-summary-card", PanelAxis::Height),
 ];
 
 fn populated_state() -> AppState {
-    let mut state = AppState {
+    AppState {
         connection_phase: ConnectionPhase::Connected,
         vdo_signaling_state: VdoSignalingStateDto::Connected,
         ..AppState::default()
-    };
-    state.push_notification(NoticeLevel::Info, "panel resize test".to_owned());
-    state
+    }
 }
 
 fn runtime(state: AppState) -> Runtime<AppState> {

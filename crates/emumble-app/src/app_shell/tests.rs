@@ -8,6 +8,7 @@ mod chat_images;
 mod chat_support;
 mod helpers;
 mod icons;
+mod notifications;
 mod popup;
 mod shortcuts;
 mod top_bar;
