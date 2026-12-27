@@ -161,3 +161,13 @@ fn identities_store_serde_duplicates_crud_and_resolve_path() {
     assert_eq!(store.list().len(), 1);
     assert!(store.remove(&id1).is_none());
 }
+
+#[test]
+fn identities_store_json_rejects_explicit_null_schema_version() {
+    assert!(serde_json::from_str::<IdentitiesStore>(r#"{"schema_version":null}"#).is_err());
+    assert!(serde_json::from_str::<IdentitiesStore>(r#"{"schema_version":2}"#).is_err());
+
+    let v0 = serde_json::from_str::<IdentitiesStore>(r#"{"schema_version":0}"#)
+        .expect("explicit v0 JSON should migrate");
+    assert_eq!(v0.schema_version, CURRENT_SCHEMA_VERSION);
+}
