@@ -3,7 +3,7 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 
 use super::{LoadedVersioned, SCHEMA_VERSION_KEY};
-use crate::config::CURRENT_SCHEMA_VERSION;
+use crate::config::{CURRENT_SCHEMA_VERSION, ensure_supported_schema_version};
 use crate::error::{EmumbleError, Result};
 use crate::storage;
 
@@ -55,12 +55,7 @@ where
         }
     };
 
-    if source_version > CURRENT_SCHEMA_VERSION {
-        return Err(EmumbleError::UnsupportedSchemaVersion {
-            found: source_version,
-            max_supported: CURRENT_SCHEMA_VERSION,
-        });
-    }
+    ensure_supported_schema_version(source_version)?;
 
     let migrated = source_version < CURRENT_SCHEMA_VERSION;
     if migrated {

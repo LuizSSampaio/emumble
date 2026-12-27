@@ -1,25 +1,17 @@
 //! Non-blocking client TLS identity generation and import handlers.
 
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use emumble_core::config::{IdentityFormat, IdentityImportRequest, IdentityMaterial};
 use emumble_core::events::{
     AppEvent, ClientCertAlgorithmDto, ClientIdentitySummary, IdentityFormatDto, NoticeLevel,
 };
-use emumble_core::{ConfigStore, EmumbleError, IdentityId};
+use emumble_core::{ConfigStore, EmumbleError, IdentityId, current_unix_timestamp};
 use emumble_mumble::{generate_self_signed_identity, load_identity_for_tls};
 
 use crate::services::IdentityPassphraseCache;
 
 use super::waker::EventEmitter;
-
-fn current_unix_timestamp() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64
-}
 
 pub(in crate::bridge) fn identity_summaries(store: &ConfigStore) -> Vec<ClientIdentitySummary> {
     store

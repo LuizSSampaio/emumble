@@ -6,6 +6,7 @@ pub mod paths;
 pub mod permissions;
 pub mod storage;
 pub mod store;
+mod time;
 
 pub use config::{AppConfig, CURRENT_SCHEMA_VERSION, ServerBookmark};
 pub use error::{EmumbleError, Result};
@@ -27,3 +28,4 @@ pub use ids::{IdentityId, ServerEndpointKey, ServerId, UserKey, UserOverrideKey}
 pub use paths::{AppPaths, TargetPlatform};
 pub use storage::{FileSensitivity, read_optional_bytes, read_optional_string, write_atomic};
 pub use store::ConfigStore;
+pub use time::current_unix_timestamp;

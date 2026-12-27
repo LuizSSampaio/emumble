@@ -18,7 +18,7 @@ use webrtc::peer_connection::PeerConnection;
 use super::config::{WebRtcPeerConfig, opus_codec_spec, video_codec_spec};
 use super::metrics::{MediaStatsState, StatsDirection, spawn_metrics_sampler};
 use super::peer_common::{
-    RemoteIceBuffer, create_peer_connection, send_dc_bye_and_close, send_sdp_description,
+    RemoteIceBuffer, close_peer, create_peer_connection, send_sdp_description,
     spawn_data_channel_loop,
 };
 use super::publisher::PublisherObserver;
@@ -248,19 +248,6 @@ impl PublisherPeer {
         }
         let _ = self.cancel_tx.send(true);
         self.ready.notify_waiters();
-        let dc = self
-            .dc_slot
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
-        send_dc_bye_and_close(dc, Arc::clone(&self.pc)).await;
-        for h in self
-            .tasks
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .drain(..)
-        {
-            h.abort();
-        }
+        close_peer(&self.pc, &self.dc_slot, &self.tasks).await;
     }
 }

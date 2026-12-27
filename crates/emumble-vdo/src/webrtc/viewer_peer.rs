@@ -13,7 +13,7 @@ use webrtc::peer_connection::PeerConnection;
 use super::config::WebRtcPeerConfig;
 use super::metrics::{MediaStatsState, StatsDirection, spawn_metrics_sampler};
 use super::peer_common::{
-    RemoteIceBuffer, create_peer_connection, send_dc_bye_and_close, send_sdp_description,
+    RemoteIceBuffer, close_peer, create_peer_connection, send_sdp_description,
 };
 use super::viewer::ViewerObserver;
 use super::viewer_media::ViewPeerCallbacks;
@@ -133,19 +133,6 @@ impl ViewerPeer {
             return;
         }
         let _ = self.cancel_tx.send(true);
-        let dc = self
-            .dc_slot
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
-        send_dc_bye_and_close(dc, Arc::clone(&self.pc)).await;
-        for h in self
-            .tasks
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .drain(..)
-        {
-            h.abort();
-        }
+        close_peer(&self.pc, &self.dc_slot, &self.tasks).await;
     }
 }

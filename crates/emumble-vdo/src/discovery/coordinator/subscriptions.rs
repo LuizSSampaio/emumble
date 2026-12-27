@@ -55,36 +55,25 @@ impl ChannelStreamLifecycle {
         let Some(entry) = self.streams.get(stream_id).cloned() else {
             return Err(VdoError::StreamNotFound(stream_id.to_owned()).into());
         };
+        let ready = |password_mode| {
+            (
+                SubscribeResolution::Ready {
+                    stream_id: stream_id.to_owned(),
+                    room_id: entry.room_id.clone(),
+                    password_mode,
+                },
+                Vec::new(),
+            )
+        };
         if let PasswordMode::Custom(ref pw) = mode {
             self.passwords.insert(stream_id.to_owned(), pw.clone());
-            return Ok((
-                SubscribeResolution::Ready {
-                    stream_id: stream_id.to_owned(),
-                    room_id: entry.room_id,
-                    password_mode: mode,
-                },
-                Vec::new(),
-            ));
+            return Ok(ready(mode));
         }
         if no_password {
-            return Ok((
-                SubscribeResolution::Ready {
-                    stream_id: stream_id.to_owned(),
-                    room_id: entry.room_id,
-                    password_mode: PasswordMode::Disabled,
-                },
-                Vec::new(),
-            ));
+            return Ok(ready(PasswordMode::Disabled));
         }
         if let Some(cached) = self.passwords.get(stream_id) {
-            return Ok((
-                SubscribeResolution::Ready {
-                    stream_id: stream_id.to_owned(),
-                    room_id: entry.room_id,
-                    password_mode: PasswordMode::Custom(cached.clone()),
-                },
-                Vec::new(),
-            ));
+            return Ok(ready(PasswordMode::Custom(cached.clone())));
         }
         if entry.password_protected && !entry.unlocked {
             return Ok((
@@ -94,14 +83,7 @@ impl ChannelStreamLifecycle {
                 vec![LifecycleAction::RequestPassword(stream_id.to_owned())],
             ));
         }
-        Ok((
-            SubscribeResolution::Ready {
-                stream_id: stream_id.to_owned(),
-                room_id: entry.room_id,
-                password_mode: entry.password_mode.unwrap_or(PasswordMode::Default),
-            },
-            Vec::new(),
-        ))
+        Ok(ready(entry.password_mode.unwrap_or(PasswordMode::Default)))
     }
 
     /// Updates subscription status and marks password-protected streams unlocked once active.
@@ -113,9 +95,7 @@ impl ChannelStreamLifecycle {
         if subscribed && entry.password_protected && self.passwords.contains_key(stream_id) {
             entry.unlocked = true;
         }
-        vec![LifecycleAction::EmitDiscoveredChannels(vec![
-            entry.channel_id,
-        ])]
+        channel_update(entry.channel_id)
     }
 
     /// Clears cached credentials and prompts for a new password after decryption/auth failure.
@@ -125,9 +105,7 @@ impl ChannelStreamLifecycle {
         if let Some(entry) = self.streams.get_mut(stream_id) {
             entry.subscribed = false;
             entry.unlocked = false;
-            actions.push(LifecycleAction::EmitDiscoveredChannels(vec![
-                entry.channel_id,
-            ]));
+            actions.extend(channel_update(entry.channel_id));
         }
         actions
     }
@@ -142,9 +120,7 @@ impl ChannelStreamLifecycle {
             return Vec::new();
         };
         entry.audio_gain_millis = gain_millis;
-        vec![LifecycleAction::EmitDiscoveredChannels(vec![
-            entry.channel_id,
-        ])]
+        channel_update(entry.channel_id)
     }
 
     /// Updates per-stream auxiliary audio mute flag.
@@ -153,8 +129,10 @@ impl ChannelStreamLifecycle {
             return Vec::new();
         };
         entry.audio_muted = muted;
-        vec![LifecycleAction::EmitDiscoveredChannels(vec![
-            entry.channel_id,
-        ])]
+        channel_update(entry.channel_id)
     }
+}
+
+fn channel_update(channel_id: u32) -> Vec<LifecycleAction> {
+    vec![LifecycleAction::EmitDiscoveredChannels(vec![channel_id])]
 }

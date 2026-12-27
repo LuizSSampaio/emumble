@@ -8,6 +8,11 @@ use rune::{
 use super::PttController;
 
 impl PttController {
+    fn release_fallback_ptt(&self, guard: &mut super::PttInner) {
+        guard.fallback_held = false;
+        let _ = self.audio.set_ptt_active(guard.global_held);
+    }
+
     /// Deterministic key-down handler usable directly from unit tests without a `Tx`.
     pub fn handle_key_event_down(
         &self,
@@ -57,16 +62,14 @@ impl PttController {
             return false;
         }
         let Some(shortcut) = &guard.parsed_shortcut else {
-            guard.fallback_held = false;
-            let _ = self.audio.set_ptt_active(guard.global_held);
+            self.release_fallback_ptt(&mut guard);
             return false;
         };
         let chord = shortcut.to_chord();
         let exact_match = chord.matches_with(ev, base, physical, ext, platform);
         let key_only_match = key_matches_chord_key(ev, chord.key(), base, physical, platform);
         if exact_match || key_only_match {
-            guard.fallback_held = false;
-            let _ = self.audio.set_ptt_active(guard.global_held);
+            self.release_fallback_ptt(&mut guard);
             return true;
         }
         false
@@ -79,8 +82,7 @@ impl PttController {
             return false;
         }
         let Some(shortcut) = &guard.parsed_shortcut else {
-            guard.fallback_held = false;
-            let _ = self.audio.set_ptt_active(guard.global_held);
+            self.release_fallback_ptt(&mut guard);
             return true;
         };
         let required = shortcut.to_chord().mods_on(KeyPlatform::current());
@@ -93,8 +95,7 @@ impl PttController {
             ChordMod::Hyper => false,
         });
         if missing_required {
-            guard.fallback_held = false;
-            let _ = self.audio.set_ptt_active(guard.global_held);
+            self.release_fallback_ptt(&mut guard);
             return true;
         }
         false
@@ -109,8 +110,7 @@ impl PttController {
         if !guard.fallback_held {
             return false;
         }
-        guard.fallback_held = false;
-        let _ = self.audio.set_ptt_active(guard.global_held);
+        self.release_fallback_ptt(&mut guard);
         true
     }
 }

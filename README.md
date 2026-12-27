@@ -28,7 +28,7 @@ A cross-platform native **Mumble** and **VDO.ninja** desktop client for **Linux*
 
 ## Getting Started
 
-Prebuilt Linux (`emumble`) and Windows (`emumble.exe`) executables are attached as single-file release assets to [GitHub Releases](https://github.com/LuizSSampaio/emumble/releases) whenever a `v*` tag is pushed. You can also build and run `emumble` from source.
+Prebuilt x64 packages and executables are attached to [GitHub Releases](https://github.com/LuizSSampaio/emumble/releases) whenever a `v*` tag is pushed: a raw Linux executable, AppImage, `.deb`, and `.rpm` for Linux, plus a Windows portable archive, NSIS installer, and raw executable. You can also build and run `emumble` from source.
 
 ### Prerequisites
 

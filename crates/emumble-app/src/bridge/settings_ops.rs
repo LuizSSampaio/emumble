@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use emumble_core::config::{AppConfig, UiSettings, VdoSettings};
+use emumble_core::config::AppConfig;
 use emumble_core::events::{AppEvent, AppSettingsSnapshot, NoticeLevel};
 use emumble_core::{AudioSettingsUpdateDto, BackendCommand, EmumbleError};
 
@@ -29,7 +29,7 @@ pub(super) fn try_handle_settings_command(
                 snapshot.vdo = vdo;
                 Ok(())
             });
-            finish_snapshot(services, fallback, res, events);
+            finish_snapshot(services, res, events);
             None
         }
         BackendCommand::ApplyUiSettings(ui) => {
@@ -38,7 +38,7 @@ pub(super) fn try_handle_settings_command(
                 snapshot.ui = ui;
                 Ok(())
             });
-            finish_snapshot(services, fallback, res, events);
+            finish_snapshot(services, res, events);
             None
         }
         other => Some(other),
@@ -89,13 +89,7 @@ fn apply_settings(
         });
         return;
     }
-    services
-        .vdo_lifecycle
-        .set_vdo_settings_override(if services.config_store.is_some() {
-            None
-        } else {
-            Some(snapshot.vdo.clone())
-        });
+    sync_vdo_settings_override(services, &snapshot);
     handle_apply_audio_settings(services, snapshot.audio.clone(), events);
     events.emit(AppEvent::SettingsUpdated(snapshot));
 }
@@ -126,19 +120,12 @@ fn update_snapshot(
 
 fn finish_snapshot(
     services: &LiveServices,
-    _fallback: &Arc<Mutex<FallbackState>>,
     res: Result<AppSettingsSnapshot, EmumbleError>,
     events: &EventEmitter,
 ) {
     match res {
         Ok(snapshot) => {
-            services
-                .vdo_lifecycle
-                .set_vdo_settings_override(if services.config_store.is_some() {
-                    None
-                } else {
-                    Some(snapshot.vdo.clone())
-                });
+            sync_vdo_settings_override(services, &snapshot);
             events.emit(AppEvent::SettingsUpdated(snapshot));
         }
         Err(err) => {
@@ -148,6 +135,16 @@ fn finish_snapshot(
             });
         }
     }
+}
+
+fn sync_vdo_settings_override(services: &LiveServices, snapshot: &AppSettingsSnapshot) {
+    services
+        .vdo_lifecycle
+        .set_vdo_settings_override(if services.config_store.is_some() {
+            None
+        } else {
+            Some(snapshot.vdo.clone())
+        });
 }
 
 fn current_snapshot(
@@ -171,6 +168,3 @@ fn current_snapshot(
         ui: config.ui,
     })
 }
-
-#[allow(dead_code)]
-fn _bounds(_: UiSettings, _: VdoSettings) {}

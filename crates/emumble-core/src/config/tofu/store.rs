@@ -1,18 +1,16 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::Path;
 
-use serde::de::{self, MapAccess, Visitor};
-use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::fingerprint::{canonical_endpoint, normalize_sha256_hex};
 use super::model::{TofuLookup, TrustedServerCert};
-use crate::config::CURRENT_SCHEMA_VERSION;
 use crate::config::migration::{
-    LoadedVersioned, deserialize_non_null_schema_version, load_toml_versioned, noop_toml_migration,
-    parse_toml_versioned, serialize_toml_pretty,
+    LoadedVersioned, deserialize_non_null_schema_version, deserialize_unique_keyed_map,
+    load_toml_versioned, noop_toml_migration, parse_toml_versioned, serialize_toml_pretty,
+    serialize_versioned_map,
 };
+use crate::config::{CURRENT_SCHEMA_VERSION, ensure_supported_schema_version};
 use crate::error::{EmumbleError, Result};
 use crate::ids::ServerEndpointKey;
 use crate::storage::{self, FileSensitivity};
@@ -36,16 +34,12 @@ impl Default for TofuCertStore {
 
 impl Serialize for TofuCertStore {
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
-        // Serialize scalar `schema_version` before `entries` to satisfy TOML 0.8 ordering rules.
-        let wire_entries: BTreeMap<String, &TrustedServerCert> = self
-            .entries
-            .iter()
-            .map(|(endpoint, cert)| (endpoint.to_string(), cert))
-            .collect();
-        let mut state = serializer.serialize_struct("TofuCertStore", 2)?;
-        state.serialize_field("schema_version", &self.schema_version)?;
-        state.serialize_field("entries", &wire_entries)?;
-        state.end()
+        serialize_versioned_map(
+            serializer,
+            "TofuCertStore",
+            self.schema_version,
+            &self.entries,
+        )
     }
 }
 
@@ -61,13 +55,7 @@ impl TryFrom<RawTofuCertStore> for TofuCertStore {
     type Error = EmumbleError;
 
     fn try_from(raw: RawTofuCertStore) -> Result<Self> {
-        let version = raw.schema_version.unwrap_or(0);
-        if version > CURRENT_SCHEMA_VERSION {
-            return Err(EmumbleError::UnsupportedSchemaVersion {
-                found: version,
-                max_supported: CURRENT_SCHEMA_VERSION,
-            });
-        }
+        ensure_supported_schema_version(raw.schema_version.unwrap_or(0))?;
         Ok(Self {
             schema_version: CURRENT_SCHEMA_VERSION,
             entries: raw.entries,
@@ -81,36 +69,11 @@ fn deserialize_unique_endpoints<'de, D>(
 where
     D: Deserializer<'de>,
 {
-    struct UniqueEndpointsVisitor;
-
-    impl<'de> Visitor<'de> for UniqueEndpointsVisitor {
-        type Value = BTreeMap<ServerEndpointKey, TrustedServerCert>;
-
-        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("a map of server endpoint keys to trusted certificate records")
-        }
-
-        fn visit_map<A>(self, mut access: A) -> std::result::Result<Self::Value, A::Error>
-        where
-            A: MapAccess<'de>,
-        {
-            let mut map = BTreeMap::new();
-            while let Some((raw_key, cert)) = access.next_entry::<String, TrustedServerCert>()? {
-                let key = raw_key
-                    .parse::<ServerEndpointKey>()
-                    .map_err(de::Error::custom)?;
-                if map.contains_key(&key) {
-                    return Err(de::Error::custom(format!(
-                        "duplicate normalized TOFU endpoint key '{key}' (from {raw_key:?})"
-                    )));
-                }
-                map.insert(key, cert);
-            }
-            Ok(map)
-        }
-    }
-
-    deserializer.deserialize_map(UniqueEndpointsVisitor)
+    deserialize_unique_keyed_map(
+        deserializer,
+        "TOFU endpoint",
+        "a map of server endpoint keys to trusted certificate records",
+    )
 }
 
 impl TofuCertStore {

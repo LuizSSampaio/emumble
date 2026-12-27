@@ -12,11 +12,14 @@ use webrtc::media_stream::track_remote::TrackRemote;
 
 use super::config::{codec_from_mime, ice_state_to_string};
 use super::metrics::MediaStatsState;
-use super::peer_common::{PeerCallbacks, send_ice_candidate, spawn_data_channel_loop};
+use super::peer_common::{
+    PeerCallbacks, is_terminal_ice_state, is_terminal_peer_state, send_local_ice_candidate,
+    spawn_data_channel_loop,
+};
 use super::viewer::ViewerObserver;
 use super::viewer_depacketize::{VideoTrackPumpArgs, pump_audio_track, pump_video_track};
 use crate::protocol::sanitize::PasswordMode;
-use crate::protocol::wire::{PeerRoute, WireIceCandidate};
+use crate::protocol::wire::WireIceCandidate;
 use crate::signaling::SignalingClient;
 use crate::traits::VdoVideoCodec;
 
@@ -40,25 +43,18 @@ pub(crate) struct ViewPeerCallbacks {
 
 impl PeerCallbacks for ViewPeerCallbacks {
     fn on_ice_candidate(&self, candidate: WireIceCandidate) {
-        let _ = send_ice_candidate(
+        send_local_ice_candidate(
             &self.signaling,
-            PeerRoute {
-                peer_uuid: self.peer_uuid.clone(),
-                stream_id: Some(self.hashed_stream_id.clone()),
-                session: None,
-            },
-            &candidate,
+            &self.peer_uuid,
+            &self.hashed_stream_id,
             &self.password_mode,
-            "local",
+            &candidate,
         );
     }
 
     fn on_ice_state(&self, state: RTCIceConnectionState) {
         let _ = self.ice_tx.send(state);
-        if matches!(
-            state,
-            RTCIceConnectionState::Failed | RTCIceConnectionState::Closed
-        ) {
+        if is_terminal_ice_state(state) {
             (self.observer.on_peer_closed)(
                 &self.raw_stream_id,
                 format!("ice {}", ice_state_to_string(state)),
@@ -73,10 +69,7 @@ impl PeerCallbacks for ViewPeerCallbacks {
             let codec = *self.video_codec.lock().unwrap_or_else(|e| e.into_inner());
             let audio = self.has_audio.load(Ordering::Acquire);
             (self.observer.on_active)(&self.raw_stream_id, &self.peer_uuid, codec, audio);
-        } else if matches!(
-            state,
-            RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
-        ) {
+        } else if is_terminal_peer_state(state) {
             (self.observer.on_peer_closed)(&self.raw_stream_id, format!("peer connection {state}"));
         }
     }

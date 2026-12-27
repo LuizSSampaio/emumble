@@ -158,28 +158,17 @@ pub(super) fn preset_quality_summary(
     preset: &VdoPreset,
     custom_bitrate_kbps: Option<u32>,
 ) -> String {
-    match preset {
-        VdoPreset::P720_30 => match custom_bitrate_kbps {
-            Some(kbps) => format!("720p30 ({kbps} kbps)"),
-            None => "720p30".to_owned(),
-        },
-        VdoPreset::P720_60 => match custom_bitrate_kbps {
-            Some(kbps) => format!("720p60 ({kbps} kbps)"),
-            None => "720p60".to_owned(),
-        },
-        VdoPreset::P1080_30 => match custom_bitrate_kbps {
-            Some(kbps) => format!("1080p30 ({kbps} kbps)"),
-            None => "1080p30".to_owned(),
-        },
-        VdoPreset::P1080_60 => match custom_bitrate_kbps {
-            Some(kbps) => format!("1080p60 ({kbps} kbps)"),
-            None => "1080p60".to_owned(),
-        },
-        VdoPreset::Source => match custom_bitrate_kbps {
-            Some(kbps) => format!("Source ({kbps} kbps)"),
-            None => "Source".to_owned(),
-        },
-        VdoPreset::Custom { bitrate_kbps } => format!("{bitrate_kbps} kbps"),
+    let base = match preset {
+        VdoPreset::P720_30 => "720p30",
+        VdoPreset::P720_60 => "720p60",
+        VdoPreset::P1080_30 => "1080p30",
+        VdoPreset::P1080_60 => "1080p60",
+        VdoPreset::Source => "Source",
+        VdoPreset::Custom { bitrate_kbps } => return format!("{bitrate_kbps} kbps"),
+    };
+    match custom_bitrate_kbps {
+        Some(kbps) => format!("{base} ({kbps} kbps)"),
+        None => base.to_owned(),
     }
 }
 
