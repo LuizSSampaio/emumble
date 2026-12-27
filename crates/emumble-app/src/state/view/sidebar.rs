@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use emumble_core::MumbleChannel;
 use rune::tok::{self, type_};
-use rune::{El, col, icon, row, text};
+use rune::{El, col, icon, row, spacer, text};
 
 use super::super::{AppState, ContextTarget, UiAction};
 mod users;
@@ -144,14 +144,7 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
                 } else {
                     t.text
                 }),
-        )
-        .child(icon_badge(
-            &format!("channel-users-{channel_id}"),
-            format!("{}", users_here.len()),
-            &icons::USERS,
-            t.text_secondary,
-            t.card,
-        ));
+        );
 
     if channel.temporary {
         header = header.child(icon_badge(
@@ -171,13 +164,12 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
             t.card,
         ));
     }
-    header = header.child(icon_button(
-        &format!("channel-info-{channel_id}"),
-        &format!("channel-info-{channel_id}-icon"),
-        "Info",
-        &icons::INFO,
-        theme::current_accent(0),
-        UiAction::ShowChannelInfo(channel_id),
+    header = header.child(spacer()).child(icon_badge(
+        &format!("channel-users-{channel_id}"),
+        format!("{}", users_here.len()),
+        &icons::USERS,
+        t.text_secondary,
+        t.card,
     ));
 
     let mut section = col()
