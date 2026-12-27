@@ -2,6 +2,7 @@
 
 mod appearance;
 mod bookmarks;
+mod channel_tree;
 mod chat;
 mod chat_channel;
 mod chat_images;
