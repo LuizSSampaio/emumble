@@ -2,6 +2,7 @@
 
 mod advanced_settings;
 mod appearance;
+mod audio_picker;
 mod bookmarks;
 mod channel_tree;
 mod chat;
