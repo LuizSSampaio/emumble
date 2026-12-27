@@ -1,6 +1,7 @@
 //! Non-blocking Phase 2/3 connect, TOFU decision, UDP ping, and session command helpers.
 
 mod lifecycle;
+mod request;
 
 use std::sync::Arc;
 
@@ -8,12 +9,13 @@ use emumble_core::{
     AppEvent, BackendCommand, IdentityId, NoticeLevel, ServerEndpointKey, ServerId,
     ServerPingSummary,
 };
-use emumble_mumble::{LiveMumbleClient, MumbleClient, MumbleConnectRequest, TofuResolution};
+use emumble_mumble::{LiveMumbleClient, MumbleClient, TofuResolution};
 
 use crate::services::LiveServices;
 
 use self::lifecycle::LifecycleJob;
 pub(super) use self::lifecycle::LifecycleQueue;
+use self::request::build_connect_request;
 use super::handler::is_valid_even_hex;
 use super::waker::EventEmitter;
 
@@ -35,8 +37,8 @@ pub(super) fn spawn_connect(
         bookmark_id,
         endpoint,
         username,
-        mut password,
-        mut identity_id,
+        password,
+        identity_id,
     } = params;
     let normalized_endpoint = match ServerEndpointKey::new(endpoint.host(), endpoint.port()) {
         Ok(valid) => valid,
@@ -49,30 +51,21 @@ pub(super) fn spawn_connect(
         }
     };
 
-    let mut access_tokens = Vec::new();
-    if let (Some(id), Some(store)) = (bookmark_id.as_ref(), services.config_store.as_ref()) {
-        let guard = store.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(bm) = guard.bookmark(id) {
-            if password.is_none() {
-                password = bm.password.clone();
-            }
-            access_tokens = bm.access_tokens.clone();
-            if identity_id.is_none() {
-                identity_id = bm.identity_id.clone();
-            }
+    let bookmark = match (bookmark_id.as_ref(), services.config_store.as_ref()) {
+        (Some(id), Some(store)) => {
+            let guard = store.lock().unwrap_or_else(|e| e.into_inner());
+            guard.bookmark(id).cloned()
         }
-    }
-
-    let mut req = MumbleConnectRequest::new(normalized_endpoint, username);
-    if let Some(pw) = password {
-        req = req.with_password(pw);
-    }
-    if !access_tokens.is_empty() {
-        req = req.with_access_tokens(access_tokens);
-    }
-    if let Some(id) = identity_id {
-        req = req.with_identity(id);
-    }
+        _ => None,
+    };
+    let req = build_connect_request(
+        normalized_endpoint,
+        username,
+        password,
+        identity_id,
+        bookmark_id.as_ref(),
+        bookmark.as_ref(),
+    );
 
     if let Err(err) = req.validate() {
         events.emit(AppEvent::Notification {
