@@ -1,5 +1,6 @@
-//! Application shell state, Rune view wiring, bridge polling, and tray integration.
+//! Application shell runtime, Rune view wiring, bridge polling, and tray integration.
 
+use std::cell::RefCell;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use emumble_app::bridge::{BridgeConfig, LiveBackendHandler, RuneWaker, UiBridge};
@@ -8,27 +9,33 @@ use emumble_app::state::{self, AppState, VideoFramePresenter};
 use emumble_app::tray::TrayController;
 use emumble_core::{BackendCommand, ConfigStore, NoticeLevel, UiWaker};
 use emumble_mumble::LiveMumbleConfig;
-use rune::{AppHandle, CloseResponse, Cx, El, KeyEvent, Mods, Tx, Waker};
+use rune::{AppHandle, Tx, Waker};
 
-pub(crate) struct AppShell {
-    pub(crate) ui: AppState,
+mod callbacks;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use callbacks::{
+    on_close_request_shell, on_focus_shell, on_key_capture_shell, on_key_up_capture_shell,
+    on_modifiers_shell, on_quit_shell, view_shell,
+};
+
+struct ShellRuntime {
     config_store: Option<Arc<Mutex<ConfigStore>>>,
     services: Option<LiveServices>,
     bridge: Option<UiBridge>,
     frames: VideoFramePresenter,
     tray: Arc<Mutex<TrayController>>,
-    app_handle_slot: Arc<OnceLock<AppHandle<AppShell>>>,
+    app_handle_slot: Arc<OnceLock<AppHandle<AppState>>>,
 }
 
-impl AppShell {
-    pub(crate) fn new(
-        ui: AppState,
+impl ShellRuntime {
+    fn new(
         config_store: Option<ConfigStore>,
         tray: Arc<Mutex<TrayController>>,
-        app_handle_slot: Arc<OnceLock<AppHandle<AppShell>>>,
+        app_handle_slot: Arc<OnceLock<AppHandle<AppState>>>,
     ) -> Self {
         Self {
-            ui,
             config_store: config_store.map(|store| Arc::new(Mutex::new(store))),
             services: None,
             bridge: None,
@@ -39,13 +46,42 @@ impl AppShell {
     }
 }
 
-pub(crate) fn setup_shell(shell: &mut AppShell, waker: Waker) {
+thread_local! {
+    static SHELL_RUNTIME: RefCell<Option<ShellRuntime>> = const { RefCell::new(None) };
+}
+
+pub(crate) fn install_runtime(
+    config_store: Option<ConfigStore>,
+    tray: Arc<Mutex<TrayController>>,
+    app_handle_slot: Arc<OnceLock<AppHandle<AppState>>>,
+) {
+    let runtime = ShellRuntime::new(config_store, tray, app_handle_slot);
+    SHELL_RUNTIME.with(|cell| *cell.borrow_mut() = Some(runtime));
+}
+
+fn with_runtime<R>(f: impl FnOnce(&mut ShellRuntime) -> R) -> Option<R> {
+    SHELL_RUNTIME.with(|cell| cell.borrow_mut().as_mut().map(f))
+}
+
+fn with_runtime_ref<R>(f: impl FnOnce(&ShellRuntime) -> R) -> Option<R> {
+    SHELL_RUNTIME.with(|cell| cell.borrow().as_ref().map(f))
+}
+
+fn take_runtime() -> Option<ShellRuntime> {
+    SHELL_RUNTIME.with(|cell| cell.borrow_mut().take())
+}
+
+pub(crate) fn setup_shell(ui: &mut AppState, waker: Waker) {
+    with_runtime(|runtime| initialize_shell(runtime, ui, waker));
+}
+
+fn initialize_shell(runtime: &mut ShellRuntime, ui: &mut AppState, waker: Waker) {
     let ui_waker: Arc<dyn UiWaker> = Arc::new(RuneWaker(waker));
     let mumble_cfg = LiveMumbleConfig::default();
     let shortcut_host: Arc<dyn ShortcutHost> =
-        Arc::new(RuneShortcutHost::new(Arc::clone(&shell.app_handle_slot)));
+        Arc::new(RuneShortcutHost::new(Arc::clone(&runtime.app_handle_slot)));
 
-    let services_res = match &shell.config_store {
+    let services_res = match &runtime.config_store {
         Some(store) => {
             let guard = store.lock().unwrap_or_else(|e| e.into_inner());
             tracing::debug!(
@@ -78,7 +114,7 @@ pub(crate) fn setup_shell(shell: &mut AppShell, waker: Waker) {
         Ok(services) => {
             services.log_summary();
             services.apply_startup_ptt();
-            shell.services = Some(services.clone());
+            runtime.services = Some(services.clone());
             UiBridge::start_with_handler(
                 ui_waker,
                 BridgeConfig::default(),
@@ -87,7 +123,7 @@ pub(crate) fn setup_shell(shell: &mut AppShell, waker: Waker) {
         }
         Err(err) => {
             tracing::error!(error = %err, "failed to initialize live Mumble + Audio services");
-            shell.ui.push_notification(
+            ui.push_notification(
                 NoticeLevel::Error,
                 format!("Live services failed to initialize: {err}"),
             );
@@ -100,12 +136,12 @@ pub(crate) fn setup_shell(shell: &mut AppShell, waker: Waker) {
             let _ = bridge
                 .handle()
                 .send_command(BackendCommand::RefreshAudioDevices);
-            shell.bridge = Some(bridge);
+            runtime.bridge = Some(bridge);
         }
         Err(err) => {
             tracing::error!(error = %err, "failed to start async UI bridge");
-            shell.services = None;
-            shell.ui.push_notification(
+            runtime.services = None;
+            ui.push_notification(
                 NoticeLevel::Error,
                 format!("Backend failed to start: {err}"),
             );
@@ -113,7 +149,7 @@ pub(crate) fn setup_shell(shell: &mut AppShell, waker: Waker) {
     }
 }
 
-fn execute_effect(shell: &mut AppShell, tx: &mut Tx, effect: state::UiEffect) -> bool {
+fn execute_effect(runtime: &ShellRuntime, tx: &mut Tx, effect: state::UiEffect) -> bool {
     match effect {
         state::UiEffect::CopyText(text) => {
             tx.copy(text);
@@ -128,19 +164,19 @@ fn execute_effect(shell: &mut AppShell, tx: &mut Tx, effect: state::UiEffect) ->
             false
         }
         state::UiEffect::ShowWindow => {
-            if let Some(handle) = shell.app_handle_slot.get() {
+            if let Some(handle) = runtime.app_handle_slot.get() {
                 handle.open();
             }
             false
         }
         state::UiEffect::HideWindow => {
-            if let Some(handle) = shell.app_handle_slot.get() {
+            if let Some(handle) = runtime.app_handle_slot.get() {
                 handle.hide();
             }
             false
         }
         state::UiEffect::Quit => {
-            if let Some(handle) = shell.app_handle_slot.get() {
+            if let Some(handle) = runtime.app_handle_slot.get() {
                 handle.quit();
             }
             false
@@ -148,123 +184,58 @@ fn execute_effect(shell: &mut AppShell, tx: &mut Tx, effect: state::UiEffect) ->
     }
 }
 
-fn maybe_write_identity_export(shell: &mut AppShell) -> bool {
-    let Some(path) = shell.ui.pending_identity_export_path.clone() else {
+fn maybe_write_identity_export(ui: &mut AppState) -> bool {
+    let Some(path) = ui.pending_identity_export_path.clone() else {
         return false;
     };
-    let Some((id, format, bytes)) = shell.ui.last_exported_identity.clone() else {
+    let Some((id, format, bytes)) = ui.last_exported_identity.clone() else {
         return false;
     };
-    shell.ui.pending_identity_export_path = None;
+    ui.pending_identity_export_path = None;
     match std::fs::write(&path, &bytes) {
         Ok(()) => {
             let message = format!(
                 "Exported certificate {id} ({format:?}) to {}",
                 path.display()
             );
-            shell.ui.identity_manager.status_message = Some(message.clone());
-            shell.ui.push_notification(NoticeLevel::Info, message);
+            ui.identity_manager.status_message = Some(message.clone());
+            ui.push_notification(NoticeLevel::Info, message);
         }
         Err(err) => {
             let message = format!("Failed to write exported certificate: {err}");
-            shell.ui.identity_manager.status_message = Some(message.clone());
-            shell.ui.push_notification(NoticeLevel::Error, message);
+            ui.identity_manager.status_message = Some(message.clone());
+            ui.push_notification(NoticeLevel::Error, message);
         }
     }
     true
 }
 
-pub(crate) fn poll_shell(shell: &mut AppShell, _t: f64, tx: &mut Tx) -> bool {
+pub(crate) fn poll_shell(ui: &mut AppState, _t: f64, tx: &mut Tx) -> bool {
+    with_runtime(|runtime| poll_runtime(runtime, ui, tx)).unwrap_or(false)
+}
+
+fn poll_runtime(runtime: &mut ShellRuntime, ui: &mut AppState, tx: &mut Tx) -> bool {
     let mut changed = false;
-    if let Some(bridge) = &shell.bridge {
-        changed |= bridge.handle().drain_events(&mut shell.ui);
+    if let Some(bridge) = &runtime.bridge {
+        changed |= bridge.handle().drain_events(ui);
     }
-    if let Some(services) = &shell.services {
-        changed |= shell.frames.sync_from_store(&services.vdo_frames);
+    if let Some(services) = &runtime.services {
+        changed |= runtime.frames.sync_from_store(&services.vdo_frames);
     }
-    let effects = shell.ui.take_pending_effects();
+    let effects = ui.take_pending_effects();
     for effect in effects {
-        changed |= execute_effect(shell, tx, effect);
+        changed |= execute_effect(runtime, tx, effect);
     }
-    let commands = shell.ui.take_pending_commands();
-    if let Some(bridge) = &shell.bridge {
+    let commands = ui.take_pending_commands();
+    if let Some(bridge) = &runtime.bridge {
         for cmd in commands {
             let _ = bridge.handle().send_command(cmd);
             changed = true;
         }
     }
-    changed |= maybe_write_identity_export(shell);
-    if let Ok(mut tray) = shell.tray.lock() {
-        changed |= tray.sync(&shell.ui);
+    changed |= maybe_write_identity_export(ui);
+    if let Ok(mut tray) = runtime.tray.lock() {
+        changed |= tray.sync(ui);
     }
     changed
-}
-
-pub(crate) fn on_key_capture_shell(shell: &mut AppShell, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if let Some(services) = &shell.services
-        && services.ptt.handle_key_down(ev, tx)
-    {
-        tx.live_only();
-        return true;
-    }
-    false
-}
-
-pub(crate) fn on_key_up_capture_shell(shell: &mut AppShell, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if let Some(services) = &shell.services
-        && services.ptt.handle_key_up(ev, tx)
-    {
-        tx.live_only();
-        return true;
-    }
-    false
-}
-
-pub(crate) fn on_modifiers_shell(shell: &mut AppShell, mods: Mods, tx: &mut Tx) {
-    if let Some(services) = &shell.services
-        && services.ptt.handle_modifiers(mods)
-    {
-        tx.live_only();
-    }
-}
-
-pub(crate) fn on_focus_shell(shell: &mut AppShell, focused: bool, tx: &mut Tx) {
-    if let Some(services) = &shell.services
-        && services.ptt.handle_focus_change(focused)
-    {
-        tx.live_only();
-    }
-}
-
-pub(crate) fn on_close_request_shell(shell: &mut AppShell, _tx: &mut Tx) -> CloseResponse {
-    let tray_installed = shell
-        .tray
-        .lock()
-        .map(|tray| tray.is_installed())
-        .unwrap_or(false);
-    if shell.ui.settings.ui.minimize_to_tray_on_close && tray_installed {
-        if let Some(handle) = shell.app_handle_slot.get() {
-            handle.hide();
-        }
-        CloseResponse::Defer
-    } else {
-        CloseResponse::Close
-    }
-}
-
-pub(crate) fn on_quit_shell(shell: &mut AppShell, _tx: &mut Tx) {
-    if let Some(services) = &shell.services {
-        services.ptt.shutdown();
-    }
-    if let Ok(mut tray) = shell.tray.lock() {
-        tray.detach();
-    }
-    if let Some(mut bridge) = shell.bridge.take() {
-        bridge.shutdown();
-    }
-    shell.services = None;
-}
-
-pub(crate) fn view_shell(shell: &AppShell, _cx: &mut Cx<AppShell>) -> El {
-    state::render_with_frames(&shell.ui, Some(&shell.frames))
 }
