@@ -41,15 +41,19 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
             "notifications-card",
             PanelAxis::Height,
             render_notifications(s),
-        ))
-        .children(resizable_panel(
+        ));
+
+    if s.settings.ui.show_audio_voice_panel {
+        workspace = workspace.children(resizable_panel(
             s,
             "audio-panel-card",
             PanelAxis::Height,
             render_audio_panel(s),
         ));
-
-    if let Some(summary) = render_mumble_summary(s) {
+    }
+    if s.settings.ui.show_mumble_session_summary
+        && let Some(summary) = render_mumble_summary(s)
+    {
         workspace = workspace.children(resizable_panel(
             s,
             "mumble-summary-card",
