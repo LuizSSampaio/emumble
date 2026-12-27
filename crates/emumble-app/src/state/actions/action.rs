@@ -2,8 +2,8 @@
 
 use emumble_core::config::{VdoEncoderPreference, VdoPreset};
 use emumble_core::{
-    AppSettingsSnapshot, CaptureSourceDto, ClientCertAlgorithmDto, IdentityFormatDto, IdentityId,
-    MumbleBanEntry, ServerId,
+    AppSettingsSnapshot, AudioDeviceDirectionDto, CaptureSourceDto, ClientCertAlgorithmDto,
+    IdentityFormatDto, IdentityId, MumbleBanEntry, ServerId,
 };
 
 use super::super::models::{ChatTab, ContextTarget, SettingsTab, StageLayout};
@@ -187,6 +187,7 @@ pub enum UiAction {
     StartAudioPreview,
     StopAudioPreview,
     RefreshAudioDevices,
+    ToggleAudioDevicePicker(AudioDeviceDirectionDto),
     SetSelfMute(bool),
     SetSelfDeaf(bool),
     ToggleSelfMute,

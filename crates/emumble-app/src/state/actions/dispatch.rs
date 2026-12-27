@@ -112,6 +112,7 @@ impl AppState {
             | UiAction::StartAudioPreview
             | UiAction::StopAudioPreview
             | UiAction::RefreshAudioDevices
+            | UiAction::ToggleAudioDevicePicker(_)
             | UiAction::SetSelfMute(_)
             | UiAction::SetSelfDeaf(_)
             | UiAction::ToggleSelfMute

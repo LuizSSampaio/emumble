@@ -1,6 +1,7 @@
 //! Regression tests for the shell's Rune application state and view handlers.
 
 mod appearance;
+mod audio_picker;
 mod bookmarks;
 mod chat;
 mod chat_channel;

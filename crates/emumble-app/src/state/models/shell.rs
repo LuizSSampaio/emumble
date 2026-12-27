@@ -2,7 +2,10 @@ mod forms;
 
 pub use forms::{BookmarkCredentialDraft, BookmarkEditor, QuickConnectForm};
 
-use emumble_core::{AppSettingsSnapshot, ClientCertAlgorithmDto, IdentityFormatDto, IdentityId};
+use emumble_core::{
+    AppSettingsSnapshot, AudioDeviceDirectionDto, ClientCertAlgorithmDto, IdentityFormatDto,
+    IdentityId,
+};
 use rune::TextEdit;
 
 /// Tabs in the Settings modal/window.
@@ -88,6 +91,7 @@ pub struct SettingsPanelState {
     pub dirty: bool,
     pub ptt_capture_active: bool,
     pub ptt_capture_value: Option<String>,
+    pub audio_picker: Option<AudioDeviceDirectionDto>,
     pub save_error: Option<String>,
 }
 
