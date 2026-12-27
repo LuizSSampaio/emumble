@@ -1,5 +1,6 @@
 //! TOFU server certificate verification dialog.
 
+use super::super::super::theme;
 use rune::tok::{self, type_};
 use rune::{El, col, row, text};
 
@@ -8,7 +9,7 @@ use super::super::widgets::{button, line};
 
 pub(super) fn render(s: &AppState) -> Option<El> {
     let tofu = s.pending_tofu.as_ref()?;
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut children = vec![line(
         "tofu-endpoint",
         format!("Server: {}", tofu.endpoint),
@@ -46,14 +47,14 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             ))
             .key("tofu-mismatch")
             .font(type_::LABEL)
-            .color(tok::accent(2, true))
+            .color(theme::current_accent(2))
             .wrap(),
         );
     }
     children.push(
         row()
             .key("tofu-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "tofu-trust-remember",
                 "Trust & Remember",
@@ -75,15 +76,15 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         col()
             .key("tofu-card")
             .w_full()
-            .padding(tok::space::S3)
-            .gap(tok::space::S1)
+            .padding(theme::current_space(tok::space::S3))
+            .gap(theme::current_space(tok::space::S1))
             .radius(tok::radius::MD)
             .fill(t.card)
-            .border(1.0, tok::accent(3, true))
+            .border(1.0, theme::current_accent(3))
             .child(
                 text("Server Certificate Verification")
                     .font(type_::SECTION)
-                    .color(tok::accent(3, true)),
+                    .color(theme::current_accent(3)),
             )
             .children(children),
     )

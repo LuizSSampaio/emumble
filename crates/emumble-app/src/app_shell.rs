@@ -7,6 +7,7 @@ use emumble_app::bridge::{BridgeConfig, LiveBackendHandler, RuneWaker, UiBridge}
 use emumble_app::services::{LiveServices, RuneShortcutHost, ShortcutHost};
 use emumble_app::state::{self, AppState, VideoFramePresenter};
 use emumble_app::tray::TrayController;
+use emumble_core::config::UiTheme;
 use emumble_core::{BackendCommand, ConfigStore, NoticeLevel, UiWaker};
 use emumble_mumble::LiveMumbleConfig;
 use rune::{AppHandle, Tx, Waker};
@@ -27,6 +28,7 @@ struct ShellRuntime {
     frames: VideoFramePresenter,
     tray: Arc<Mutex<TrayController>>,
     app_handle_slot: Arc<OnceLock<AppHandle<AppState>>>,
+    applied_theme: Option<UiTheme>,
 }
 
 impl ShellRuntime {
@@ -42,6 +44,7 @@ impl ShellRuntime {
             frames: VideoFramePresenter::new(),
             tray,
             app_handle_slot,
+            applied_theme: None,
         }
     }
 }
@@ -216,6 +219,12 @@ pub(crate) fn poll_shell(ui: &mut AppState, _t: f64, tx: &mut Tx) -> bool {
 
 fn poll_runtime(runtime: &mut ShellRuntime, ui: &mut AppState, tx: &mut Tx) -> bool {
     let mut changed = false;
+    let theme = ui.settings.ui.theme;
+    if runtime.applied_theme != Some(theme) {
+        tx.set_color_scheme(state::theme::color_scheme_for(theme));
+        runtime.applied_theme = Some(theme);
+        changed = true;
+    }
     if let Some(bridge) = &runtime.bridge {
         changed |= bridge.handle().drain_events(ui);
     }

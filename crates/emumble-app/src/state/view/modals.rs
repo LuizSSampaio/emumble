@@ -13,14 +13,14 @@ use super::super::AppState;
 use super::context_menu;
 
 pub(super) fn render(s: &AppState) -> El {
+    if let Some(settings) = settings::render(s) {
+        return settings;
+    }
     let mut modals = col().key("modals-root").w_full().gap(8.0);
     if let Some(el) = tofu::render(s) {
         modals = modals.child(el);
     }
     if let Some(el) = bookmarks::render(s) {
-        modals = modals.child(el);
-    }
-    if let Some(el) = settings::render(s) {
         modals = modals.child(el);
     }
     if let Some(el) = identity::render(s) {

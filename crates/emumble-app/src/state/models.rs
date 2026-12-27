@@ -7,8 +7,8 @@ mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
 pub use shell::{
-    BookmarkEditor, IdentityManagerState, QuickConnectForm, SettingsPanelState, SettingsTab,
-    UiEffect,
+    BookmarkEditor, IdentityManagerState, QuickConnectForm, SettingsPanelState, SettingsSearch,
+    SettingsTab, UiEffect,
 };
 pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};
 pub use tree::{

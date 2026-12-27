@@ -6,6 +6,7 @@ mod mumble_state_ping;
 mod phase6_fixture;
 mod phase6_live;
 mod phase6_state;
+mod settings_live;
 mod vdo_live;
 
 use std::fs;

@@ -75,6 +75,9 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.share_picker.open = true;
             state.share_picker.loading = true;
             state.share_picker.error = None;
+            state.share_picker.preset = state.settings.vdo.default_preset.clone();
+            state.share_picker.encoder = state.settings.vdo.preferred_encoder;
+            state.share_picker.include_system_audio = state.settings.vdo.include_system_audio;
             state.queue_command(BackendCommand::RefreshCaptureSources);
             true
         }
