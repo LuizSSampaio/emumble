@@ -8,16 +8,25 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use emumble_app::logging::init_logging;
 use emumble_app::services::{init_tls_provider, load_startup_config};
+use emumble_app::state::AppState;
 use emumble_app::tray::TrayController;
 use emumble_core::AppPaths;
 use rune::AppSpec;
 
 use app_shell::{
-    AppShell, on_close_request_shell, on_focus_shell, on_key_capture_shell,
+    install_runtime, on_close_request_shell, on_focus_shell, on_key_capture_shell,
     on_key_up_capture_shell, on_modifiers_shell, on_quit_shell, poll_shell, setup_shell,
     view_shell,
 };
 use shell_init::{initial_ui_from_startup, install_tray};
+
+pub(crate) fn shell_app_spec() -> AppSpec<AppState> {
+    AppSpec {
+        setup: Some(setup_shell),
+        poll: Some(poll_shell),
+        ..AppSpec::<AppState>::without_init("emumble", (1120.0, 720.0), view_shell)
+    }
+}
 
 fn main() -> ExitCode {
     let paths_result = AppPaths::resolve();
@@ -34,14 +43,11 @@ fn main() -> ExitCode {
     let tray_slot = Arc::new(Mutex::new(TrayController::new()));
     let tray_for_init = Arc::clone(&tray_slot);
 
-    let spec = AppSpec {
-        setup: Some(setup_shell),
-        poll: Some(poll_shell),
-        ..AppSpec::<AppShell>::without_init("emumble", (1120.0, 720.0), view_shell)
-    };
+    install_runtime(initial_store, tray_for_init, slot_for_init);
+    let spec = shell_app_spec();
 
     let app = spec
-        .with_init(move || AppShell::new(initial_ui, initial_store, tray_for_init, slot_for_init))
+        .with_init(move || initial_ui)
         .on_quit(on_quit_shell)
         .on_close_request(on_close_request_shell)
         .allow_unmodified_shortcuts()

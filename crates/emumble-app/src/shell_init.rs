@@ -7,8 +7,6 @@ use emumble_app::tray::{self, TrayController};
 use emumble_core::{AppSettingsSnapshot, ClientIdentitySummary};
 use rune::{AppHandle, Tx};
 
-use crate::app_shell::AppShell;
-
 pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupConfig) -> AppState {
     let mut ui = AppState::default();
     for (level, message) in &startup.notices {
@@ -39,7 +37,7 @@ pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupCo
 
 pub(crate) fn install_tray(
     tray: &Arc<Mutex<TrayController>>,
-    app_handle_slot: &Arc<OnceLock<AppHandle<AppShell>>>,
+    app_handle_slot: &Arc<OnceLock<AppHandle<AppState>>>,
 ) {
     let slot = Arc::clone(app_handle_slot);
     let res = tray.lock().map(|mut controller| {
@@ -47,8 +45,8 @@ pub(crate) fn install_tray(
             if let Some(action) = tray::action_for_tray_event(&event)
                 && let Some(handle) = slot.get()
             {
-                handle.update(move |shell: &mut AppShell, _tx: &mut Tx| {
-                    shell.ui.dispatch(action.clone());
+                handle.update(move |ui: &mut AppState, _tx: &mut Tx| {
+                    ui.dispatch(action.clone());
                 });
             }
         })
