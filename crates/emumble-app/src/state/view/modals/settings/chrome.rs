@@ -87,7 +87,7 @@ pub(super) fn tab_item(tab: SettingsTab, active: bool) -> El {
         SettingsTab::AudioDevices => &icons::VOLUME,
         SettingsTab::VoiceTransmission => &icons::MIC,
         SettingsTab::ScreenShare => &icons::SCREEN_SHARE,
-        SettingsTab::Interface => &icons::SETTINGS,
+        SettingsTab::Interface => &icons::COG,
     };
     el().key(format!("settings-tab-{}", tab_key(tab)))
         .role("tab")
