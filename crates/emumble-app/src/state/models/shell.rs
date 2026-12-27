@@ -1,62 +1,9 @@
-use emumble_core::config::DEFAULT_MUMBLE_PORT;
-use emumble_core::{
-    AppSettingsSnapshot, ClientCertAlgorithmDto, IdentityFormatDto, IdentityId, ServerId,
-};
+mod forms;
+
+pub use forms::{BookmarkCredentialDraft, BookmarkEditor, QuickConnectForm};
+
+use emumble_core::{AppSettingsSnapshot, ClientCertAlgorithmDto, IdentityFormatDto, IdentityId};
 use rune::TextEdit;
-
-/// Inline or modal form for ad-hoc server connections.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct QuickConnectForm {
-    pub host: String,
-    pub port: u16,
-    pub username: String,
-    pub password: String,
-    pub identity_id: Option<IdentityId>,
-    pub error: Option<String>,
-}
-
-impl Default for QuickConnectForm {
-    fn default() -> Self {
-        Self {
-            host: String::new(),
-            port: DEFAULT_MUMBLE_PORT,
-            username: String::new(),
-            password: String::new(),
-            identity_id: None,
-            error: None,
-        }
-    }
-}
-
-/// Form state for adding or editing a saved server bookmark.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BookmarkEditor {
-    pub editing: Option<ServerId>,
-    pub label: String,
-    pub host: String,
-    pub port: u16,
-    pub username: String,
-    pub password: String,
-    pub identity_id: Option<IdentityId>,
-    pub auto_connect: bool,
-    pub error: Option<String>,
-}
-
-impl Default for BookmarkEditor {
-    fn default() -> Self {
-        Self {
-            editing: None,
-            label: String::new(),
-            host: String::new(),
-            port: DEFAULT_MUMBLE_PORT,
-            username: String::new(),
-            password: String::new(),
-            identity_id: None,
-            auto_connect: false,
-            error: None,
-        }
-    }
-}
 
 /// Tabs in the Settings modal/window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

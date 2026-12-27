@@ -36,7 +36,9 @@ pub use audio::{
     MAX_VAD_THRESHOLD_DB, MIN_MASTER_OUTPUT_GAIN, MIN_OPUS_BITRATE_BPS, MIN_VAD_THRESHOLD_DB,
     SUPPORTED_OPUS_FRAME_MS, TransmissionMode, clamp_master_output_gain,
 };
-pub use bookmarks::{BookmarksFile, BookmarksStore, DEFAULT_MUMBLE_PORT, ServerBookmark};
+pub use bookmarks::{
+    BookmarksFile, BookmarksStore, DEFAULT_MUMBLE_PORT, ServerBookmark, ServerCredential,
+};
 pub use identity::{
     ClientIdentityMeta, IdentitiesFile, IdentitiesStore, IdentityFormat, IdentityImportRequest,
     IdentityMaterial, compute_fingerprints, managed_relative_path, validate_identity_relative_path,

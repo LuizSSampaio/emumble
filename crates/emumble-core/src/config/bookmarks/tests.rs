@@ -12,6 +12,7 @@ fn make_bookmark(id: &str, label: &str, host: &str) -> ServerBookmark {
         port: DEFAULT_MUMBLE_PORT,
         username: "alice".to_owned(),
         password: None,
+        saved_credentials: Vec::new(),
         access_tokens: Vec::new(),
         identity_id: None,
         auto_connect: false,

@@ -29,12 +29,13 @@ mod view;
 pub use actions::UiAction;
 pub use frames::VideoFramePresenter;
 pub use models::{
-    BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState, ChatTab, ContextMenuState,
-    ContextTarget, DEFAULT_PANEL_SIZE, IdentityManagerState, KickBanDialog, LocalUserControl,
-    MAX_PANEL_SIZE, MIN_PANEL_SIZE, ModerationState, PANEL_RESIZE_HANDLE_SUFFIX,
-    PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, QuickConnectForm,
-    SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState, StageLayout, StreamControl,
-    UiEffect, VideoStageState, panel_resize_handle_key, sanitize_panel_size,
+    BookmarkCredentialDraft, BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState,
+    ChatTab, ContextMenuState, ContextTarget, DEFAULT_PANEL_SIZE, IdentityManagerState,
+    KickBanDialog, LocalUserControl, MAX_PANEL_SIZE, MIN_PANEL_SIZE, ModerationState,
+    PANEL_RESIZE_HANDLE_SUFFIX, PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState,
+    QuickConnectForm, SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState,
+    StageLayout, StreamControl, UiEffect, VideoStageState, panel_resize_handle_key,
+    sanitize_panel_size,
 };
 pub use render::{render, render_with_frames, view};
 

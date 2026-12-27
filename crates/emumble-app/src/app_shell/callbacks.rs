@@ -107,19 +107,9 @@ pub(crate) fn on_close_request_shell(ui: &mut AppState, _tx: &mut Tx) -> CloseRe
 }
 
 pub(crate) fn shutdown_shell() {
-    let Some(mut runtime) = take_runtime() else {
-        return;
-    };
-    if let Some(services) = &runtime.services {
-        services.ptt.shutdown();
+    if let Some(runtime) = take_runtime() {
+        runtime.shutdown();
     }
-    if let Ok(mut tray) = runtime.tray.lock() {
-        tray.detach();
-    }
-    if let Some(mut bridge) = runtime.bridge.take() {
-        bridge.shutdown();
-    }
-    runtime.services = None;
 }
 
 pub(crate) fn on_quit_shell(_ui: &mut AppState, _tx: &mut Tx) {

@@ -3,6 +3,7 @@
 mod chat;
 mod panels;
 mod shell;
+mod shell_fields;
 mod stage;
 mod tree;
 
@@ -13,8 +14,8 @@ pub use panels::{
     sanitize_panel_size,
 };
 pub use shell::{
-    BookmarkEditor, IdentityManagerState, QuickConnectForm, SettingsPanelState, SettingsSearch,
-    SettingsTab, UiEffect,
+    BookmarkCredentialDraft, BookmarkEditor, IdentityManagerState, QuickConnectForm,
+    SettingsPanelState, SettingsSearch, SettingsTab, UiEffect,
 };
 pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};
 pub use tree::{

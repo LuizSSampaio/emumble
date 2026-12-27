@@ -51,8 +51,34 @@ impl ShellRuntime {
     }
 }
 
+impl ShellRuntime {
+    fn shutdown(mut self) {
+        if let Some(services) = &self.services {
+            services.ptt.shutdown();
+        }
+        if let Ok(mut tray) = self.tray.lock() {
+            tray.detach();
+        }
+        if let Some(mut bridge) = self.bridge.take() {
+            bridge.shutdown();
+        }
+        self.services = None;
+    }
+}
+
+struct ShellExitGuard;
+
+impl Drop for ShellExitGuard {
+    fn drop(&mut self) {
+        if let Some(runtime) = take_runtime() {
+            runtime.shutdown();
+        }
+    }
+}
+
 thread_local! {
     static SHELL_RUNTIME: RefCell<Option<ShellRuntime>> = const { RefCell::new(None) };
+    static SHELL_EXIT_GUARD: RefCell<Option<ShellExitGuard>> = const { RefCell::new(None) };
 }
 
 pub(crate) fn install_runtime(
@@ -78,6 +104,12 @@ fn take_runtime() -> Option<ShellRuntime> {
 
 pub(crate) fn setup_shell(ui: &mut AppState, waker: Waker) {
     with_runtime(|runtime| initialize_shell(runtime, ui, waker));
+    // Register after the tokio runtime used by UiBridge so this TLS destructor runs first.
+    SHELL_EXIT_GUARD.with(|guard| {
+        if guard.borrow().is_none() {
+            *guard.borrow_mut() = Some(ShellExitGuard);
+        }
+    });
 }
 
 fn initialize_shell(runtime: &mut ShellRuntime, ui: &mut AppState, waker: Waker) {

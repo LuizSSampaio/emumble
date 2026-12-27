@@ -175,3 +175,55 @@ fn debug_redacts_password_and_access_tokens() {
     assert!(no_pw_fmt.contains("password: None"));
     assert!(!no_pw_fmt.contains("[REDACTED]"));
 }
+
+#[test]
+fn saved_credentials_roundtrip_alias_validation_and_redaction() {
+    use super::super::ServerCredential;
+
+    let mut store = BookmarksStore::new();
+    let mut bm = make_bookmark("srv-multi", "Guild", "voice.example.org");
+    bm.username = "alice".to_owned();
+    bm.password = Some("alice-secret".to_owned());
+    bm.saved_credentials = vec![
+        ServerCredential::new("bob", Some("bob-secret".to_owned())),
+        ServerCredential::new("carol", None),
+    ];
+    store
+        .add(bm.clone())
+        .expect("add multi-credential bookmark");
+
+    let toml_text = store
+        .to_toml_string(Path::new("bookmarks.toml"))
+        .expect("serialize toml");
+    assert!(toml_text.contains("saved_credentials"), "toml={toml_text}");
+    let loaded = BookmarksStore::from_toml_str(&toml_text, Path::new("bookmarks.toml"))
+        .expect("reload toml");
+    assert_eq!(loaded.value, store);
+
+    let json = serde_json::to_string(store.as_file()).expect("serialize json");
+    let loaded_json: BookmarksFile = serde_json::from_str(&json).expect("reload json");
+    assert_eq!(loaded_json, *store.as_file());
+
+    let alias_toml = "schema_version = 1\n[[bookmarks]]\nid = \"srv-alias\"\nhost = \"a.test\"\nusername = \"alice\"\n[[bookmarks.credentials]]\nusername = \"bob\"\npassword = \"pw\"\n";
+    let aliased = BookmarksStore::from_toml_str(alias_toml, Path::new("bookmarks.toml"))
+        .expect("credentials alias loads");
+    let alias_bm = aliased.value.list().first().expect("bookmark");
+    assert_eq!(alias_bm.saved_credentials.len(), 1);
+    assert_eq!(alias_bm.saved_credentials[0].username, "bob");
+    assert_eq!(
+        alias_bm.saved_credentials[0].password.as_deref(),
+        Some("pw")
+    );
+
+    let debug = format!("{bm:?}");
+    assert!(!debug.contains("alice-secret"), "debug={debug}");
+    assert!(!debug.contains("bob-secret"), "debug={debug}");
+    assert!(debug.contains("REDACTED"), "debug={debug}");
+
+    let mut invalid = bm.clone();
+    invalid.saved_credentials[0].username = "bad\nname".to_owned();
+    assert!(matches!(
+        invalid.validate(),
+        Err(EmumbleError::Validation(_))
+    ));
+}

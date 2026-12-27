@@ -8,7 +8,7 @@ pub mod storage;
 pub mod store;
 mod time;
 
-pub use config::{AppConfig, CURRENT_SCHEMA_VERSION, ServerBookmark};
+pub use config::{AppConfig, CURRENT_SCHEMA_VERSION, ServerBookmark, ServerCredential};
 pub use error::{EmumbleError, Result};
 pub use events::{
     AdminUserAction, AppEvent, AppSettingsSnapshot, AudioDeviceDirectionDto, AudioDeviceDto,
