@@ -3,5 +3,6 @@
 mod appearance;
 mod bookmarks;
 mod helpers;
+mod icons;
 mod popup;
 mod shortcuts;

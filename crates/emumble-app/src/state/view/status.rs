@@ -3,10 +3,11 @@
 use super::super::theme;
 use emumble_core::{NoticeLevel, VoiceTransportKind};
 use rune::tok::{self, type_};
-use rune::{El, col, el, row, text};
+use rune::{El, col, el, icon, row, text};
 
 use super::super::AppState;
-use super::widgets::badge;
+use super::icons;
+use super::widgets::icon_badge;
 
 pub(super) fn render(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -66,15 +67,39 @@ pub(super) fn render(s: &AppState) -> El {
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
-            text(format!("Mic {:.1} dBFS", meter.input_dbfs()))
-                .key("status-mic-label")
-                .font(type_::MONO_CAPTION.mono())
-                .color(t.text_secondary),
+            row()
+                .gap(theme::current_space(tok::space::S1))
+                .items_center()
+                .child(
+                    icon(
+                        if s.self_muted {
+                            &icons::MIC_OFF
+                        } else {
+                            &icons::MIC
+                        },
+                        14.0,
+                    )
+                    .key("status-mic-icon")
+                    .color(if s.self_muted {
+                        theme::current_accent(2)
+                    } else if meter.transmitting {
+                        theme::current_accent(4)
+                    } else {
+                        t.text_secondary
+                    }),
+                )
+                .child(
+                    text(format!("Mic {:.1} dBFS", meter.input_dbfs()))
+                        .key("status-mic-label")
+                        .font(type_::MONO_CAPTION.mono())
+                        .color(t.text_secondary),
+                ),
         )
         .child(vu)
-        .child(badge(
+        .child(icon_badge(
             "status-ptt-vad-badge",
             ptt_vad_label,
+            &icons::SPEAKING,
             if meter.transmitting {
                 theme::current_accent(4)
             } else {
@@ -82,29 +107,32 @@ pub(super) fn render(s: &AppState) -> El {
             },
             t.control_track,
         ))
-        .child(badge(
+        .child(icon_badge(
             "status-transport-rtt",
             format!("{transport} | {rtt}"),
+            &icons::GLOBE,
             t.text_secondary,
             t.control_track,
         ));
     if s.self_muted {
-        bar = bar.child(badge(
+        bar = bar.child(icon_badge(
             "status-self-muted",
             "Self Muted",
-            theme::current_accent(3),
+            &icons::MIC_OFF,
+            theme::current_accent(2),
             t.control_track,
         ));
     }
     if s.self_deafened {
-        bar = bar.child(badge(
+        bar = bar.child(icon_badge(
             "status-self-deafened",
             "Self Deafened",
-            theme::current_accent(3),
+            &icons::HEADPHONES_OFF,
+            theme::current_accent(2),
             t.control_track,
         ));
     }
-    let latest = s
+    let (latest, level) = s
         .notifications
         .last()
         .map(|(level, message)| {
@@ -113,13 +141,25 @@ pub(super) fn render(s: &AppState) -> El {
                 NoticeLevel::Warning => "WARN",
                 NoticeLevel::Error => "ERROR",
             };
-            format!("{prefix}: {message}")
+            (format!("{prefix}: {message}"), *level)
         })
-        .unwrap_or_else(|| "Ready".to_owned());
+        .unwrap_or_else(|| ("Ready".to_owned(), NoticeLevel::Info));
+    let (notice_glyph, notice_color) = match level {
+        NoticeLevel::Info => (&icons::INFO, t.text_secondary),
+        NoticeLevel::Warning => (&icons::WARNING, theme::current_accent(3)),
+        NoticeLevel::Error => (&icons::ERROR, theme::current_accent(2)),
+    };
     bar.child(
-        col()
-            .key("status-latest-notice")
-            .gap(2.0)
-            .child(text(latest).font(type_::LABEL).color(t.text_secondary)),
+        col().key("status-latest-notice").gap(2.0).child(
+            row()
+                .gap(4.0)
+                .items_center()
+                .child(
+                    icon(notice_glyph, 12.0)
+                        .key("status-notice-icon")
+                        .color(notice_color),
+                )
+                .child(text(latest).font(type_::LABEL).color(t.text_secondary)),
+        ),
     )
 }

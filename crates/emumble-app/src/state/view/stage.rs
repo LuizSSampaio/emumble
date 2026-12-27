@@ -11,7 +11,8 @@ use rune::{El, col, row, text};
 
 use super::super::models::grid_dimensions;
 use super::super::{AppState, StageLayout, UiAction, VideoFramePresenter};
-use super::widgets::{button, line};
+use super::icons;
+use super::widgets::{icon_button, line};
 
 pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     let t = theme::current_theme();
@@ -30,25 +31,41 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
             row()
                 .gap(theme::current_space(tok::space::S1))
                 .items_center()
-                .child(button(
+                .child(icon_button(
                     "stage-layout-grid",
+                    "stage-layout-grid-icon",
                     "Grid View",
+                    &icons::GRID,
+                    theme::current_accent(4),
                     UiAction::SetStageLayout(StageLayout::Grid),
                 ))
-                .child(button(
+                .child(icon_button(
                     "stage-layout-focus",
+                    "stage-layout-focus-icon",
                     "Focus View",
+                    &icons::FOCUS,
+                    theme::current_accent(0),
                     UiAction::SetStageLayout(StageLayout::Focus),
                 ))
-                .child(button(
-                    "stage-fullscreen-toggle",
-                    if s.stage.layout == StageLayout::Fullscreen {
-                        "Exit Fullscreen"
-                    } else {
-                        "Fullscreen"
-                    },
-                    UiAction::ToggleStageFullscreen,
-                )),
+                .child(if s.stage.layout == StageLayout::Fullscreen {
+                    icon_button(
+                        "stage-fullscreen-toggle",
+                        "stage-fullscreen-toggle-icon",
+                        "Exit Fullscreen",
+                        &icons::COLLAPSE,
+                        theme::current_accent(2),
+                        UiAction::ToggleStageFullscreen,
+                    )
+                } else {
+                    icon_button(
+                        "stage-fullscreen-toggle",
+                        "stage-fullscreen-toggle-icon",
+                        "Fullscreen",
+                        &icons::FULLSCREEN,
+                        theme::current_accent(0),
+                        UiAction::ToggleStageFullscreen,
+                    )
+                }),
         );
 
     let body = if streams.is_empty() {
@@ -160,9 +177,12 @@ fn render_focus(
         .w_full()
         .gap(theme::current_space(tok::space::S1));
     for stream in streams {
-        strip = strip.child(button(
+        strip = strip.child(icon_button(
             &format!("stage-focus-chip-{}", stream.stream_id),
+            &format!("stage-focus-chip-{}-icon", stream.stream_id),
             stream.label.clone(),
+            &icons::FOCUS,
+            theme::current_accent(0),
             UiAction::FocusStream(stream.stream_id.clone()),
         ));
     }

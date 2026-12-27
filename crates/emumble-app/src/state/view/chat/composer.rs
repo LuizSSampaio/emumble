@@ -6,7 +6,8 @@ use rune::{El, row, text};
 
 use super::super::super::models::message_length_status;
 use super::super::super::{AppState, UiAction};
-use super::super::widgets::{button, line};
+use super::super::icons;
+use super::super::widgets::{icon_action, icon_button, line};
 
 pub(super) fn render_composer(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -42,9 +43,28 @@ pub(super) fn render_composer(s: &AppState) -> El {
             .font(type_::BODY)
             .color(t.text),
         )
-        .child(button("chat-recall-older", "Up", UiAction::RecallOlder))
-        .child(button("chat-recall-newer", "Down", UiAction::RecallNewer))
-        .child(button("chat-send-button", "Send", UiAction::SendChat));
+        .child(icon_action(
+            "chat-recall-older",
+            "chat-recall-older-icon",
+            &icons::ARROW_UP,
+            t.text_secondary,
+            UiAction::RecallOlder,
+        ))
+        .child(icon_action(
+            "chat-recall-newer",
+            "chat-recall-newer-icon",
+            &icons::ARROW_DOWN,
+            t.text_secondary,
+            UiAction::RecallNewer,
+        ))
+        .child(icon_button(
+            "chat-send-button",
+            "chat-send-button-icon",
+            "Send",
+            &icons::SEND,
+            theme::current_accent(4),
+            UiAction::SendChat,
+        ));
 
     if let Some(limit) = max_length.filter(|&limit| limit > 0) {
         composer = composer.child(line(

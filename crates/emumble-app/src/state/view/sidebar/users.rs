@@ -5,7 +5,8 @@ use rune::tok::{self, type_};
 use rune::{El, row, text};
 
 use super::super::super::{AppState, UiAction};
-use super::super::widgets::badge;
+use super::super::icons;
+use super::super::widgets::icon_badge;
 
 pub(super) fn render_user(s: &AppState, session: u32) -> El {
     let Some(user) = s.users.get(&session) else {
@@ -60,65 +61,73 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         );
 
     if speaking {
-        row_el = row_el.child(badge(
+        row_el = row_el.child(icon_badge(
             &format!("user-speaking-{session}"),
             "Speaking",
+            &icons::SPEAKING,
             theme::current_accent(4),
             t.card,
         ));
     }
     if user.self_mute || user.mute {
-        row_el = row_el.child(badge(
+        row_el = row_el.child(icon_badge(
             &format!("user-muted-{session}"),
             if user.mute { "Server Muted" } else { "Muted" },
-            theme::current_accent(3),
+            &icons::MIC_OFF,
+            theme::current_accent(2),
             t.card,
         ));
     }
     if user.self_deaf || user.deaf {
-        row_el = row_el.child(badge(
+        row_el = row_el.child(icon_badge(
             &format!("user-deafened-{session}"),
             "Deafened",
-            theme::current_accent(3),
+            &icons::HEADPHONES_OFF,
+            theme::current_accent(2),
             t.card,
         ));
     }
     if user.suppress {
-        row_el = row_el.child(badge(
+        row_el = row_el.child(icon_badge(
             &format!("user-suppressed-{session}"),
             "Suppressed",
+            &icons::VOLUME_OFF,
             theme::current_accent(2),
             t.card,
         ));
     }
     if user.priority_speaker {
-        row_el = row_el.child(badge(
+        row_el = row_el.child(icon_badge(
             &format!("user-priority-{session}"),
             "Priority",
+            &icons::STAR,
             theme::current_accent(0),
             t.card,
         ));
     }
     if user.user_id.is_some() {
-        row_el = row_el.child(badge(
+        row_el = row_el.child(icon_badge(
             &format!("user-registered-{session}"),
             "Registered",
+            &icons::CERTIFICATE,
             theme::current_accent(4),
             t.card,
         ));
     }
     if local.muted {
-        row_el = row_el.child(badge(
+        row_el = row_el.child(icon_badge(
             &format!("user-local-muted-{session}"),
             "Local Muted",
+            &icons::VOLUME_OFF,
             theme::current_accent(2),
             t.card,
         ));
     }
     if sharing {
-        row_el = row_el.child(badge(
+        row_el = row_el.child(icon_badge(
             &format!("user-sharing-{session}"),
             "Sharing Screen",
+            &icons::SCREEN_SHARE,
             theme::current_accent(4),
             t.card,
         ));

@@ -1,29 +1,66 @@
 //! Shared small builders for the Rune shell views.
 
 use super::super::theme;
+use super::icons;
 use rune::tok::{self, type_};
-use rune::{Color, El, TextEdit, Tx, col, el, row, text, text_input};
+use rune::{Color, El, Icon, TextEdit, Tx, col, el, icon, row, text, text_input};
 
 use crate::state::{AppState, UiAction};
 
-pub(super) fn button(key: &str, label: impl Into<String>, action: UiAction) -> El {
+fn button_shell(key: &str, action: UiAction) -> El {
+    let t = theme::current_theme();
     el().key(key.to_owned())
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
-        .fill(theme::current_theme().control_track)
-        .border(1.0, theme::current_theme().card_border)
-        .child(
-            text(label.into())
-                .font(type_::LABEL)
-                .color(theme::current_theme().text),
-        )
+        .fill(t.control_track)
+        .border(1.0, t.card_border)
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
         })
 }
 
-pub(super) fn badge(key: &str, label: impl Into<String>, color: Color, fill: Color) -> El {
+pub(super) fn button(key: &str, label: impl Into<String>, action: UiAction) -> El {
+    button_shell(key, action).child(
+        text(label.into())
+            .font(type_::LABEL)
+            .color(theme::current_theme().text),
+    )
+}
+
+pub(super) fn icon_button(
+    key: &str,
+    icon_key: &str,
+    label: impl Into<String>,
+    glyph: &'static Icon,
+    icon_color: Color,
+    action: UiAction,
+) -> El {
+    button_shell(key, action)
+        .gap(theme::current_space(tok::space::S1))
+        .items_center()
+        .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
+        .child(
+            text(label.into())
+                .font(type_::LABEL)
+                .color(theme::current_theme().text),
+        )
+}
+
+pub(super) fn icon_action(
+    key: &str,
+    icon_key: &str,
+    glyph: &'static Icon,
+    icon_color: Color,
+    action: UiAction,
+) -> El {
+    button_shell(key, action)
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
+}
+
+fn badge_shell(key: &str, color: Color, fill: Color) -> El {
     row()
         .key(key.to_owned())
         .px(theme::current_space(tok::space::S2))
@@ -31,11 +68,43 @@ pub(super) fn badge(key: &str, label: impl Into<String>, color: Color, fill: Col
         .radius(tok::radius::SM)
         .fill(fill)
         .border(1.0, color)
+}
+
+pub(super) fn badge(key: &str, label: impl Into<String>, color: Color, fill: Color) -> El {
+    badge_shell(key, color, fill).child(
+        text(label.into())
+            .font(type_::MONO_CAPTION.mono())
+            .color(color),
+    )
+}
+
+pub(super) fn icon_badge(
+    key: &str,
+    label: impl Into<String>,
+    glyph: &'static Icon,
+    color: Color,
+    fill: Color,
+) -> El {
+    badge_shell(key, color, fill)
+        .gap(4.0)
+        .items_center()
+        .child(icon(glyph, 12.0).key(format!("{key}-icon")).color(color))
         .child(
             text(label.into())
                 .font(type_::MONO_CAPTION.mono())
                 .color(color),
         )
+}
+
+pub(super) fn close_button(key: &str, action: UiAction) -> El {
+    icon_button(
+        key,
+        &format!("{key}-icon"),
+        "Close",
+        &icons::CLOSE,
+        theme::current_accent(2),
+        action,
+    )
 }
 
 pub(super) fn card(key: &str, title: impl Into<String>, children: Vec<El>) -> El {
@@ -88,7 +157,7 @@ fn modal_content(key: &str, title: &str, body: Vec<El>, close_action: UiAction) 
                         .font(type_::TITLE)
                         .color(t.text),
                 )
-                .child(button(&format!("{key}-close"), "Close", close_action)),
+                .child(close_button(&format!("{key}-close"), close_action)),
         );
     for item in body {
         content = content.child(item);

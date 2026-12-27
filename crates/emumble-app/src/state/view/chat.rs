@@ -7,10 +7,11 @@ mod messages;
 
 use emumble_core::SanitizedTextMessage;
 use rune::tok::{self, type_};
-use rune::{El, col, row, text};
+use rune::{El, col, icon, row, text};
 
 use super::super::models::messages_for_tab;
 use super::super::{AppState, ChatTab, UiAction};
+use super::icons;
 use super::widgets::badge;
 
 pub(super) fn render(s: &AppState) -> El {
@@ -24,10 +25,20 @@ pub(super) fn render(s: &AppState) -> El {
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
-            text("Chat")
-                .key("chat-title")
-                .font(type_::SECTION)
-                .color(t.text_secondary),
+            row()
+                .gap(theme::current_space(tok::space::S1))
+                .items_center()
+                .child(
+                    icon(&icons::CHAT, 14.0)
+                        .key("chat-title-icon")
+                        .color(theme::current_accent(4)),
+                )
+                .child(
+                    text("Chat")
+                        .key("chat-title")
+                        .font(type_::SECTION)
+                        .color(t.text_secondary),
+                ),
         )
         .child(render_tabs(s));
 
@@ -51,23 +62,30 @@ fn render_tabs(s: &AppState) -> El {
         let unread = s.chat.unread_for(&tab);
         let tab_for_press = tab.clone();
         let key = tab_key(&tab);
+        let active = s.chat.active_tab == tab;
+        let (tab_glyph, tab_color) = match &tab {
+            ChatTab::Channel(_) => (&icons::CHAT, theme::current_accent(4)),
+            ChatTab::Server => (&icons::GLOBE, theme::current_accent(0)),
+            ChatTab::Private(_) => (&icons::USER, theme::current_accent(1)),
+        };
         let mut chip = row()
             .gap(theme::current_space(tok::space::S1))
             .items_center()
             .padding(theme::current_space(tok::space::S1))
             .radius(tok::radius::SM)
-            .fill(if s.chat.active_tab == tab {
-                t.control_track
-            } else {
-                t.card
-            })
+            .fill(if active { t.control_track } else { t.card })
             .border(
                 1.0,
-                if s.chat.active_tab == tab {
+                if active {
                     theme::current_accent(4)
                 } else {
                     t.card_border
                 },
+            )
+            .child(
+                icon(tab_glyph, 12.0)
+                    .key(format!("chat-tab-{key}-icon"))
+                    .color(tab_color),
             )
             .child(text(label).font(type_::LABEL).color(t.text))
             .on_press(move |s: &mut AppState| {

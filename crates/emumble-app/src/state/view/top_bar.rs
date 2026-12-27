@@ -5,7 +5,8 @@ use rune::tok::{self, type_};
 use rune::{El, row, text};
 
 use super::super::{AppState, UiAction};
-use super::widgets::{badge, button};
+use super::icons;
+use super::widgets::{badge, icon_button};
 
 pub(super) fn render(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -15,6 +16,26 @@ pub(super) fn render(s: &AppState) -> El {
         .map(|ch| ch.name.as_str())
         .unwrap_or("No channel");
     let status = format!("{} · {}", s.server_connection_label(), channel_label);
+    let mute_glyph = if s.self_muted {
+        &icons::MIC_OFF
+    } else {
+        &icons::MIC
+    };
+    let mute_color = if s.self_muted {
+        theme::current_accent(2)
+    } else {
+        theme::current_accent(4)
+    };
+    let deafen_glyph = if s.self_deafened {
+        &icons::HEADPHONES_OFF
+    } else {
+        &icons::HEADPHONES
+    };
+    let deafen_color = if s.self_deafened {
+        theme::current_accent(2)
+    } else {
+        theme::current_accent(4)
+    };
 
     row()
         .key("top-action-bar")
@@ -36,9 +57,12 @@ pub(super) fn render(s: &AppState) -> El {
                         .font(type_::TITLE)
                         .color(t.text),
                 )
-                .child(button(
+                .child(icon_button(
                     "connect-bookmarks-button",
+                    "connect-bookmarks-icon",
                     "Connect / Bookmarks",
+                    &icons::BOOKMARK,
+                    theme::current_accent(0),
                     UiAction::OpenBookmarks,
                 ))
                 .child(badge(
@@ -56,28 +80,40 @@ pub(super) fn render(s: &AppState) -> El {
             row()
                 .gap(theme::current_space(tok::space::S1))
                 .items_center()
-                .child(button(
+                .child(icon_button(
                     "self-mute-button",
+                    "self-mute-icon",
                     if s.self_muted { "Unmute" } else { "Self Mute" },
+                    mute_glyph,
+                    mute_color,
                     UiAction::ToggleSelfMute,
                 ))
-                .child(button(
+                .child(icon_button(
                     "self-deafen-button",
+                    "self-deafen-icon",
                     if s.self_deafened {
                         "Undeafen"
                     } else {
                         "Self Deafen"
                     },
+                    deafen_glyph,
+                    deafen_color,
                     UiAction::ToggleSelfDeaf,
                 ))
-                .child(button(
+                .child(icon_button(
                     "share-screen-button",
+                    "share-screen-icon",
                     "Share Screen",
+                    &icons::SCREEN_SHARE,
+                    theme::current_accent(4),
                     UiAction::OpenSharePicker,
                 ))
-                .child(button(
+                .child(icon_button(
                     "settings-button",
+                    "settings-button-icon",
                     "Settings",
+                    &icons::SETTINGS,
+                    t.text_secondary,
                     UiAction::OpenSettings,
                 )),
         )
