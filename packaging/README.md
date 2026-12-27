@@ -2,10 +2,10 @@
 
 ## Linux (`x86_64-unknown-linux-gnu`)
 
-Release archives contain the `emumble` binary, `emumble.desktop`, the
-`emumble.svg` icon, and license/readme files. Install the desktop entry under
-`~/.local/share/applications/` and the icon under
-`~/.local/share/icons/hicolor/scalable/apps/`.
+Release assets contain the single `emumble` executable. The repository also
+ships `emumble.desktop` and `emumble.svg` under `packaging/linux/`; install
+them under `~/.local/share/applications/` and
+`~/.local/share/icons/hicolor/scalable/apps/` if desired.
 
 Runtime dependencies:
 
@@ -18,12 +18,12 @@ Runtime dependencies:
 
 ## Windows (`x86_64-pc-windows-gnu`)
 
-Release archives contain `emumble.exe`, license/readme files, and the FFmpeg
-runtime DLLs (`av*.dll`, `sw*.dll`) when the build links against the shared
-FFmpeg SDK. Keep the DLLs beside `emumble.exe` or on `PATH`.
+Release assets contain the single `emumble.exe` executable. When the build
+links against the shared FFmpeg SDK, keep the FFmpeg runtime DLLs (`av*.dll`,
+`sw*.dll`) beside `emumble.exe` or on `PATH`.
 
 Runtime dependencies:
 
 - Windows 10/11 with DirectX 12 or Vulkan graphics support
-- FFmpeg LGPL shared runtime DLLs bundled in the archive
+- FFmpeg LGPL shared runtime DLLs available beside `emumble.exe` or on `PATH`
 - WASAPI audio devices for voice and desktop loopback capture

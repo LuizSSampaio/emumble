@@ -25,7 +25,7 @@ env:
 
 jobs:
   linux-release:
-    name: Linux x86_64 release archive
+    name: Linux x86_64 release binary
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -53,28 +53,24 @@ jobs:
         shell: devenv shell -- bash -e {0}
         run: cargo build --release -p emumble-app --bin emumble --locked --target x86_64-unknown-linux-gnu
 
-      - name: Package Linux archive
+      - name: Prepare Linux executable
         run: |
           set -euo pipefail
-          pkg="dist/emumble-linux-x86_64"
-          mkdir -p "${pkg}"
-          cp target/x86_64-unknown-linux-gnu/release/emumble "${pkg}/emumble"
-          strip "${pkg}/emumble" || true
-          cp packaging/linux/emumble.desktop "${pkg}/emumble.desktop"
-          cp packaging/linux/emumble.svg "${pkg}/emumble.svg"
-          cp packaging/README.md README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
-          tar -C dist -czf dist/emumble-linux-x86_64.tar.gz emumble-linux-x86_64
-          ls -lh dist/emumble-linux-x86_64.tar.gz
+          mkdir -p dist
+          cp target/x86_64-unknown-linux-gnu/release/emumble dist/emumble
+          strip dist/emumble || true
+          chmod +x dist/emumble
+          ls -lh dist/emumble
 
-      - name: Upload Linux artifact
+      - name: Upload Linux executable
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: emumble-linux-x86_64
-          path: dist/emumble-linux-x86_64.tar.gz
+          path: dist/emumble
           if-no-files-found: error
 
   windows-release:
-    name: Windows x86_64 GNU release archive
+    name: Windows x86_64 GNU release binary
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -154,31 +150,19 @@ jobs:
           unset PKG_CONFIG_PATH
           cargo build --release -p emumble-app --bin emumble --target x86_64-pc-windows-gnu --locked
 
-      - name: Package Windows archive with FFmpeg runtime DLLs
+      - name: Prepare Windows executable
         shell: devenv shell -- bash -e {0}
         run: |
           set -euo pipefail
-          pkg="dist/emumble-windows-x86_64"
-          mkdir -p "${pkg}"
-          cp target/x86_64-pc-windows-gnu/release/emumble.exe "${pkg}/emumble.exe"
-          if [[ -n "${FFMPEG_DIR:-}" && -d "${FFMPEG_DIR}/bin" ]]; then
-            find "${FFMPEG_DIR}/bin" -maxdepth 1 -type f \( -iname 'av*.dll' -o -iname 'sw*.dll' \) -exec cp {} "${pkg}/" \;
-          fi
-          for dll in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll; do
-            path="$(x86_64-w64-mingw32-gcc -print-file-name="${dll}")"
-            if [[ -f "${path}" ]]; then
-              cp "${path}" "${pkg}/"
-            fi
-          done
-          cp packaging/README.md README.md LICENSE-MIT LICENSE-APACHE "${pkg}/"
-          (cd dist && zip -qr emumble-windows-x86_64.zip emumble-windows-x86_64)
-          ls -lh dist/emumble-windows-x86_64.zip
+          mkdir -p dist
+          cp target/x86_64-pc-windows-gnu/release/emumble.exe dist/emumble.exe
+          ls -lh dist/emumble.exe
 
-      - name: Upload Windows artifact
+      - name: Upload Windows executable
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: emumble-windows-x86_64
-          path: dist/emumble-windows-x86_64.zip
+          path: dist/emumble.exe
           if-no-files-found: error
 
   publish:
@@ -206,7 +190,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: emumble ${{ inputs.tag || github.ref_name }}
           files: |
-            dist/emumble-linux-x86_64.tar.gz
-            dist/emumble-windows-x86_64.zip
+            dist/emumble
+            dist/emumble.exe
           generate_release_notes: true
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
