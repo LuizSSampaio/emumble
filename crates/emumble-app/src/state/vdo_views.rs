@@ -1,5 +1,6 @@
 //! Read-only Phase 5 VDO.ninja screen share and stream summary card for `rune`.
 
+use super::theme;
 use emumble_core::{VdoSignalingStateDto, VdoStreamStateDto};
 use rune::tok::{self, type_};
 use rune::{El, col, text};
@@ -36,12 +37,12 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
         return None;
     }
 
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut card = col()
         .key("vdo-summary-card")
         .w_full()
-        .padding(tok::space::S3)
-        .gap(tok::space::S1)
+        .padding(theme::current_space(tok::space::S3))
+        .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -94,7 +95,7 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
             text(format!("Password required for stream: {sid}"))
                 .key("vdo-password-prompt")
                 .font(type_::LABEL)
-                .color(tok::accent(3, true))
+                .color(theme::current_accent(3))
                 .wrap(),
         );
     }

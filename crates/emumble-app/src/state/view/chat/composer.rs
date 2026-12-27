@@ -1,5 +1,6 @@
 //! Chat composer with send/recall actions and server max-message-length warning.
 
+use super::super::super::theme;
 use rune::tok::{self, type_};
 use rune::{El, row, text};
 
@@ -8,7 +9,7 @@ use super::super::super::{AppState, UiAction};
 use super::super::widgets::{button, line};
 
 pub(super) fn render_composer(s: &AppState) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let max_length = s
         .server_snapshot
         .as_ref()
@@ -17,15 +18,15 @@ pub(super) fn render_composer(s: &AppState) -> El {
     let mut composer = row()
         .key("chat-composer")
         .w_full()
-        .gap(tok::space::S1)
+        .gap(theme::current_space(tok::space::S1))
         .items_center()
-        .padding(tok::space::S2)
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .border(
             1.0,
             if too_long {
-                tok::accent(2, true)
+                theme::current_accent(2)
             } else {
                 t.card_border
             },

@@ -1,5 +1,6 @@
 //! Pure `rune` audio metering, PTT status, health, and mixer speaker summary card.
 
+use super::theme;
 use emumble_core::PttRegistrationStatusDto;
 use rune::tok::{self, type_};
 use rune::{El, col, el, row, text};
@@ -55,15 +56,15 @@ fn meter_bar(key: &'static str, level_bp: u16, fill_color: rune::Color, t: &tok:
 /// Renders live audio input/output level meters, VAD/PTT state, PTT portal status,
 /// audio engine health, and per-speaker mixer telemetry.
 pub(super) fn render_audio_panel(s: &AppState) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let meter = &s.audio_meter;
 
     let (gate_label, gate_color) = if meter.transmitting {
-        ("TX", tok::accent(4, true))
+        ("TX", theme::current_accent(4))
     } else if meter.vad_open {
-        ("VAD OPEN", tok::accent(0, true))
+        ("VAD OPEN", theme::current_accent(0))
     } else if meter.ptt_active {
-        ("PTT HELD", tok::accent(0, true))
+        ("PTT HELD", theme::current_accent(0))
     } else {
         ("IDLE", t.text_secondary)
     };
@@ -80,8 +81,8 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
         .child(
             row()
                 .key("audio-tx-badge")
-                .px(tok::space::S2)
-                .py(tok::space::S1)
+                .px(theme::current_space(tok::space::S2))
+                .py(theme::current_space(tok::space::S1))
                 .radius(tok::radius::SM)
                 .fill(t.control_track)
                 .border(1.0, gate_color)
@@ -108,8 +109,8 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
     let mut card = col()
         .key("audio-panel-card")
         .w_full()
-        .padding(tok::space::S3)
-        .gap(tok::space::S1)
+        .padding(theme::current_space(tok::space::S3))
+        .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -125,9 +126,9 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
             "audio-input-meter-bar",
             meter.input_rms_bp,
             if meter.transmitting {
-                tok::accent(4, true)
+                theme::current_accent(4)
             } else {
-                tok::accent(0, true)
+                theme::current_accent(0)
             },
             &t,
         ))
@@ -141,7 +142,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
         .child(meter_bar(
             "audio-output-meter-bar",
             meter.output_rms_bp,
-            tok::accent(0, true),
+            theme::current_accent(0),
             &t,
         ));
 
@@ -151,7 +152,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
             .key("audio-ptt-status")
             .font(type_::LABEL)
             .color(if ptt_warn {
-                tok::accent(3, true)
+                theme::current_accent(3)
             } else {
                 t.text_secondary
             })
@@ -192,7 +193,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
                 .key("audio-health-summary")
                 .font(type_::LABEL)
                 .color(if health.degraded {
-                    tok::accent(3, true)
+                    theme::current_accent(3)
                 } else {
                     t.text_secondary
                 })
@@ -229,7 +230,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
                     .key(format!("audio-speaker-{idx}"))
                     .font(type_::MONO_CAPTION.mono())
                     .color(if spk.speaking {
-                        tok::accent(4, true)
+                        theme::current_accent(4)
                     } else {
                         t.text_secondary
                     })

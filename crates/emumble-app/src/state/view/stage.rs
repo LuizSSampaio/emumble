@@ -1,5 +1,6 @@
 //! Multi-stream video stage with grid/focus layouts and latest-frame pixel rendering.
 
+use super::super::theme;
 mod tile;
 
 use std::collections::BTreeSet;
@@ -13,7 +14,7 @@ use super::super::{AppState, StageLayout, UiAction, VideoFramePresenter};
 use super::widgets::{button, line};
 
 pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let streams = watched_streams(s);
     let header = row()
         .w_full()
@@ -27,7 +28,7 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
         )
         .child(
             row()
-                .gap(tok::space::S1)
+                .gap(theme::current_space(tok::space::S1))
                 .items_center()
                 .child(button(
                     "stage-layout-grid",
@@ -54,7 +55,7 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
         col()
             .key("video-stage-empty")
             .w_full()
-            .padding(tok::space::S6)
+            .padding(theme::current_space(tok::space::S6))
             .items_center()
             .child(
                 text("No active streams. Watch a shared stream from chat or share your screen.")
@@ -71,8 +72,8 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     col()
         .key("video-stage")
         .w_full()
-        .gap(tok::space::S2)
-        .padding(tok::space::S3)
+        .gap(theme::current_space(tok::space::S2))
+        .padding(theme::current_space(tok::space::S3))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -126,9 +127,15 @@ fn render_grid(
     streams: &[VdoStreamInfoDto],
 ) -> El {
     let (cols, _rows) = grid_dimensions(streams.len());
-    let mut grid_col = col().key("stage-grid").w_full().gap(tok::space::S2);
+    let mut grid_col = col()
+        .key("stage-grid")
+        .w_full()
+        .gap(theme::current_space(tok::space::S2));
     for chunk in streams.chunks(cols.max(1)) {
-        let mut grid_row = row().w_full().gap(tok::space::S2).items_start();
+        let mut grid_row = row()
+            .w_full()
+            .gap(theme::current_space(tok::space::S2))
+            .items_start();
         for stream in chunk {
             grid_row = grid_row.child(tile::render_tile(s, frames, stream, false));
         }
@@ -148,7 +155,10 @@ fn render_focus(
         .clone()
         .filter(|id| streams.iter().any(|st| &st.stream_id == id))
         .unwrap_or_else(|| streams[0].stream_id.clone());
-    let mut strip = row().key("stage-focus-strip").w_full().gap(tok::space::S1);
+    let mut strip = row()
+        .key("stage-focus-strip")
+        .w_full()
+        .gap(theme::current_space(tok::space::S1));
     for stream in streams {
         strip = strip.child(button(
             &format!("stage-focus-chip-{}", stream.stream_id),
@@ -164,7 +174,7 @@ fn render_focus(
     col()
         .key("stage-focus")
         .w_full()
-        .gap(tok::space::S2)
+        .gap(theme::current_space(tok::space::S2))
         .child(main)
         .child(strip)
 }

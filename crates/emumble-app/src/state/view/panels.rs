@@ -1,10 +1,10 @@
 //! Generic resizable panel wrapper and drag handle shared by every UI panel.
 
-use rune::tok;
 use rune::{Anim, Cursor, Drag, El, Phase, Tx, el};
 
 use super::super::AppState;
 use super::super::models::{PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, panel_resize_handle_key};
+use super::super::theme;
 
 /// Wraps `body` as a resizable panel and returns the sized panel followed by its drag handle.
 ///
@@ -20,13 +20,13 @@ pub(super) fn resizable_panel(s: &AppState, panel_id: &str, axis: PanelAxis, bod
 }
 
 fn resize_handle(panel_id: &str, axis: PanelAxis) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let drag_panel_id = panel_id.to_owned();
     let handle = el()
         .key(panel_resize_handle_key(panel_id))
         .radius(3.0)
         .fill(t.card_border)
-        .hover(tok::accent(4, true))
+        .hover(theme::current_accent(4))
         .hover_motion(Anim::INSTANT, Anim::INSTANT)
         .cursor(match axis {
             PanelAxis::Width => Cursor::ResizeEw,

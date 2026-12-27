@@ -1,5 +1,6 @@
 //! UI actions dispatched from pure Rune views and tests into [`AppState`].
 
+mod action;
 mod bookmarks;
 mod chat;
 mod helpers;
@@ -8,9 +9,9 @@ mod settings;
 mod stage;
 mod tree;
 
+pub use action::UiAction;
+
 use super::AppState;
-mod ui_action;
-pub use ui_action::UiAction;
 
 impl AppState {
     /// Applies `action` to the pure UI state and queues any backend commands/effects.
@@ -98,6 +99,7 @@ impl AppState {
             action @ (UiAction::OpenSettings
             | UiAction::CloseSettings
             | UiAction::SelectSettingsTab(_)
+            | UiAction::ClearSettingsSearch
             | UiAction::UpdateSettingsDraft(_)
             | UiAction::SaveSettings
             | UiAction::ResetSettingsDraft
@@ -105,6 +107,7 @@ impl AppState {
             | UiAction::CompletePttCapture(_)
             | UiAction::StartAudioPreview
             | UiAction::StopAudioPreview
+            | UiAction::RefreshAudioDevices
             | UiAction::SetSelfMute(_)
             | UiAction::SetSelfDeaf(_)
             | UiAction::ToggleSelfMute

@@ -1,5 +1,6 @@
 //! Start Screen Share picker modal with enumerated monitors/windows and quality controls.
 
+use super::super::super::theme;
 use emumble_core::CaptureSourceDto;
 use emumble_core::config::{VdoEncoderPreference, VdoPreset};
 use rune::tok;
@@ -44,7 +45,9 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         ),
         false,
     ));
-    let mut presets = row().key("share-picker-presets").gap(tok::space::S1);
+    let mut presets = row()
+        .key("share-picker-presets")
+        .gap(theme::current_space(tok::space::S1));
     for (preset, label, key) in [
         (VdoPreset::P720_30, "720p30", "720p30"),
         (VdoPreset::P720_60, "720p60", "720p60"),
@@ -64,7 +67,9 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         true,
     ));
     body.push(presets);
-    let mut encoders = row().key("share-picker-encoders").gap(tok::space::S1);
+    let mut encoders = row()
+        .key("share-picker-encoders")
+        .gap(theme::current_space(tok::space::S1));
     for (encoder, label, key) in [
         (VdoEncoderPreference::Auto, "Auto HW", "auto"),
         (VdoEncoderPreference::Nvenc, "NVENC", "nvenc"),
@@ -112,7 +117,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     body.push(
         row()
             .key("share-picker-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "share-start-button",
                 "Start Sharing",
@@ -143,20 +148,20 @@ pub(super) fn render(s: &AppState) -> Option<El> {
 }
 
 fn render_source(s: &AppState, source: &CaptureSourceDto) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let selected = s.share_picker.selected_source.as_deref() == Some(source.id.as_str());
     let mut card = row()
         .key(format!("capture-source-{}", source.id))
         .w_full()
-        .gap(tok::space::S2)
+        .gap(theme::current_space(tok::space::S2))
         .items_center()
-        .padding(tok::space::S2)
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .border(
             1.0,
             if selected {
-                tok::accent(4, true)
+                theme::current_accent(4)
             } else {
                 t.card_border
             },
@@ -198,7 +203,7 @@ fn render_source(s: &AppState, source: &CaptureSourceDto) -> El {
         .child(badge(
             &format!("capture-source-kind-{}", source.id),
             if selected { "Selected" } else { "Select" },
-            tok::accent(4, true),
+            theme::current_accent(4),
             t.card,
         ))
         .child(button(

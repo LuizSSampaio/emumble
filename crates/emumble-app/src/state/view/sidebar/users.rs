@@ -1,5 +1,6 @@
 //! User rows and status/share badges for the channel tree.
 
+use super::super::super::theme;
 use rune::tok::{self, type_};
 use rune::{El, row, text};
 
@@ -10,7 +11,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
     let Some(user) = s.users.get(&session) else {
         return row().key(format!("user-missing-{session}"));
     };
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let speaking = s.speaking_sessions.contains(&session);
     let local = s
         .local_user_controls
@@ -22,15 +23,15 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
     let mut row_el = row()
         .key(format!("user-row-{session}"))
         .w_full()
-        .gap(tok::space::S1)
+        .gap(theme::current_space(tok::space::S1))
         .items_center()
-        .padding(tok::space::S1)
+        .padding(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
         .fill(if speaking { t.control_track } else { t.card })
         .border(
             1.0,
             if speaking {
-                tok::accent(4, true)
+                theme::current_accent(4)
             } else {
                 t.card_border
             },
@@ -50,7 +51,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
                 .key(format!("user-name-{session}"))
                 .font(type_::LABEL)
                 .color(if speaking {
-                    tok::accent(4, true)
+                    theme::current_accent(4)
                 } else if local.muted {
                     t.text_secondary
                 } else {
@@ -62,7 +63,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row_el = row_el.child(badge(
             &format!("user-speaking-{session}"),
             "Speaking",
-            tok::accent(4, true),
+            theme::current_accent(4),
             t.card,
         ));
     }
@@ -70,7 +71,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row_el = row_el.child(badge(
             &format!("user-muted-{session}"),
             if user.mute { "Server Muted" } else { "Muted" },
-            tok::accent(3, true),
+            theme::current_accent(3),
             t.card,
         ));
     }
@@ -78,7 +79,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row_el = row_el.child(badge(
             &format!("user-deafened-{session}"),
             "Deafened",
-            tok::accent(3, true),
+            theme::current_accent(3),
             t.card,
         ));
     }
@@ -86,7 +87,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row_el = row_el.child(badge(
             &format!("user-suppressed-{session}"),
             "Suppressed",
-            tok::accent(2, true),
+            theme::current_accent(2),
             t.card,
         ));
     }
@@ -94,7 +95,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row_el = row_el.child(badge(
             &format!("user-priority-{session}"),
             "Priority",
-            tok::accent(0, true),
+            theme::current_accent(0),
             t.card,
         ));
     }
@@ -102,7 +103,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row_el = row_el.child(badge(
             &format!("user-registered-{session}"),
             "Registered",
-            tok::accent(4, true),
+            theme::current_accent(4),
             t.card,
         ));
     }
@@ -110,7 +111,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row_el = row_el.child(badge(
             &format!("user-local-muted-{session}"),
             "Local Muted",
-            tok::accent(2, true),
+            theme::current_accent(2),
             t.card,
         ));
     }
@@ -118,7 +119,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row_el = row_el.child(badge(
             &format!("user-sharing-{session}"),
             "Sharing Screen",
-            tok::accent(4, true),
+            theme::current_accent(4),
             t.card,
         ));
     }

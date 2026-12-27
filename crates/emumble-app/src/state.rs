@@ -21,6 +21,8 @@ mod methods;
 mod models;
 mod mumble_views;
 mod render;
+pub mod shortcuts;
+pub mod theme;
 mod vdo_views;
 mod view;
 
@@ -31,8 +33,8 @@ pub use models::{
     ContextTarget, DEFAULT_PANEL_SIZE, IdentityManagerState, KickBanDialog, LocalUserControl,
     MAX_PANEL_SIZE, MIN_PANEL_SIZE, ModerationState, PANEL_RESIZE_HANDLE_SUFFIX,
     PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, QuickConnectForm,
-    SettingsPanelState, SettingsTab, SharePickerState, StageLayout, StreamControl, UiEffect,
-    VideoStageState, panel_resize_handle_key, sanitize_panel_size,
+    SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState, StageLayout, StreamControl,
+    UiEffect, VideoStageState, panel_resize_handle_key, sanitize_panel_size,
 };
 pub use render::{render, render_with_frames, view};
 

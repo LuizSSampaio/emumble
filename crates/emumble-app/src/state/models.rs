@@ -13,8 +13,8 @@ pub use panels::{
     sanitize_panel_size,
 };
 pub use shell::{
-    BookmarkEditor, IdentityManagerState, QuickConnectForm, SettingsPanelState, SettingsTab,
-    UiEffect,
+    BookmarkEditor, IdentityManagerState, QuickConnectForm, SettingsPanelState, SettingsSearch,
+    SettingsTab, UiEffect,
 };
 pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};
 pub use tree::{

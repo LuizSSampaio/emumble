@@ -1,4 +1,4 @@
-//! Public UI action enum dispatched into [`crate::state::AppState`].
+//! UI action enum dispatched into [`AppState`](super::AppState).
 
 use emumble_core::config::{VdoEncoderPreference, VdoPreset};
 use emumble_core::{
@@ -166,6 +166,7 @@ pub enum UiAction {
     OpenSettings,
     CloseSettings,
     SelectSettingsTab(SettingsTab),
+    ClearSettingsSearch,
     UpdateSettingsDraft(AppSettingsSnapshot),
     SaveSettings,
     ResetSettingsDraft,
@@ -173,6 +174,7 @@ pub enum UiAction {
     CompletePttCapture(String),
     StartAudioPreview,
     StopAudioPreview,
+    RefreshAudioDevices,
     SetSelfMute(bool),
     SetSelfDeaf(bool),
     ToggleSelfMute,
