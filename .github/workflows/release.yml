@@ -149,12 +149,12 @@ jobs:
   windows-release:
     name: Windows x64 release packages
     needs: metadata
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
     timeout-minutes: 90
     env:
-      PKG_CONFIG_ALLOW_CROSS: "1"
-      AWS_LC_SYS_USE_SYSTEM_x86_64_pc_windows_gnu: "0"
-      LIBOPUS_NO_PKG: "1"
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+      RUSTFLAGS: "-C target-feature=+crt-static"
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -166,67 +166,67 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-release-windows-gnu-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'devenv.lock', 'devenv.nix') }}
+          key: ${{ runner.os }}-cargo-release-windows-msvc-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-release-windows-gnu-
+            ${{ runner.os }}-cargo-release-windows-msvc-
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-        with:
-          extra_nix_config: |
-            access-tokens = github.com=${{ github.token }}
-
-      - name: Cache Nix store
-        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('devenv.yaml', 'devenv.lock', 'devenv.nix') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          gc-max-store-size-linux: 5G
-
-      - name: Configure devenv binary cache
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
-        with:
-          name: devenv
-
-      - name: Install devenv
-        run: nix profile add github:cachix/devenv/latest -L --accept-flake-config
-
-      - name: Install NSIS and archive tools
-        uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
-        with:
-          packages: nsis zip
-          version: 1.0
-
-      - name: Verify devenv Windows cross-toolchain
-        shell: devenv shell -- bash -e {0}
+      - name: Install Rust toolchain
+        shell: pwsh
         run: |
-          rustc --print cfg --target x86_64-pc-windows-gnu > /dev/null
-          x86_64-w64-mingw32-gcc --version
-          nasm --version
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis --no-progress -y
+          }
+          $dirs = @(
+            "${env:ProgramFiles(x86)}\NSIS",
+            "$env:ProgramFiles\NSIS",
+            "${env:ProgramFiles}\7-Zip"
+          )
+          foreach ($dir in $dirs) {
+            if ((Test-Path $dir) -and ($env:PATH -notlike "*$dir*")) {
+              $env:PATH = "$dir;$env:PATH"
+              $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+            }
+          }
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            throw "makensis was not installed"
+          }
+
+      - name: Verify Windows build toolchain
+        shell: pwsh
+        run: |
+          rustc --version
+          cargo --version
+          cmake --version
+          makensis /VERSION
 
       - name: Cache FFmpeg Windows SDK
         id: cache-ffmpeg
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ffmpeg-win64
-          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-x86_64-pc-windows-gnu-v1
+          key: ${{ runner.os }}-ffmpeg-n9.1-win64-lgpl-shared-x86_64-pc-windows-msvc-v1
 
       - name: Download and configure FFmpeg Windows SDK
-        shell: devenv shell -- bash -e {0}
+        shell: pwsh
         env:
           FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
           FFMPEG_CACHE_DIR: ${{ runner.temp }}/ffmpeg-win64
           FFMPEG_CACHE_HIT: ${{ steps.cache-ffmpeg.outputs.cache-hit }}
-        run: bash packaging/windows/setup-ffmpeg-sdk.sh
+        run: ./packaging/windows/setup-ffmpeg-sdk.ps1
 
       - name: Build Windows release binary
-        shell: devenv shell -- bash -e {0}
-        run: |
-          unset PKG_CONFIG_PATH
-          cargo build --release -p emumble-app --bin emumble --target x86_64-pc-windows-gnu --locked
+        shell: pwsh
+        run: cargo build --release -p emumble-app --bin emumble --locked
 
       - name: Package Windows executable, portable archive, and installer
-        shell: devenv shell -- bash -e {0}
+        shell: bash
         env:
           VERSION: ${{ needs.metadata.outputs.version }}
         run: bash packaging/windows/package.sh "${VERSION}"
