@@ -155,7 +155,7 @@ On first connection to a server, `emumble` records the server certificate's SHA-
 
 Contributions are welcome! Before opening a pull request, please review the repository documentation:
 
-- [AGENTS.md](AGENTS.md) — Repository conventions and the 300-line small-file policy (`README.md` and lockfiles are exempt).
+- [AGENTS.md](AGENTS.md) — Repository conventions and the 300-line small-file policy (`README.md`, `AGENTS.md`, and lockfiles are exempt).
 - [PROJECT.md](PROJECT.md) — Workspace crate DAG and foundational architecture overview.
 - [TEST_INFRA.md](TEST_INFRA.md) & [TEST_READY.md](TEST_READY.md) — End-to-end test suite layout and verification guide.
 
