@@ -1,5 +1,6 @@
 //! Client Certificate Manager modal with generate/import/export using Rune file dialogs.
 
+use super::super::super::theme;
 use std::path::PathBuf;
 
 use emumble_core::IdentityFormatDto;
@@ -14,7 +15,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     if !s.identity_manager.open {
         return None;
     }
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let manager = &s.identity_manager;
     let mut body = vec![line(
         "identity-manager-summary",
@@ -38,9 +39,9 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         let mut card = row()
             .key(format!("identity-row-{id}"))
             .w_full()
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .items_center()
-            .padding(tok::space::S2)
+            .padding(theme::current_space(tok::space::S2))
             .radius(tok::radius::SM)
             .fill(t.control_track)
             .child(
@@ -101,7 +102,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             .key("identity-generate-form")
             .w_full()
             .gap(2.0)
-            .padding(tok::space::S2)
+            .padding(theme::current_space(tok::space::S2))
             .radius(tok::radius::SM)
             .fill(t.control_track)
             .child(line(
@@ -121,7 +122,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             ))
             .child(
                 row()
-                    .gap(tok::space::S1)
+                    .gap(theme::current_space(tok::space::S1))
                     .child(button(
                         "identity-generate-button",
                         "Generate New Certificate",
@@ -164,15 +165,15 @@ fn export_from_dialog(
     };
     rune::el()
         .key("identity-export-dialog-button")
-        .px(tok::space::S3)
-        .py(tok::space::S1)
+        .px(theme::current_space(tok::space::S3))
+        .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
-        .fill(tok::theme(true).control_track)
-        .border(1.0, tok::theme(true).card_border)
+        .fill(theme::current_theme().control_track)
+        .border(1.0, theme::current_theme().card_border)
         .child(
             text(format!("Export Selected .{extension}"))
                 .font(type_::LABEL)
-                .color(tok::theme(true).text),
+                .color(theme::current_theme().text),
         )
         .on_press(move |s: &mut AppState, tx: &mut rune::Tx| {
             let Some(id) = s
@@ -210,15 +211,15 @@ fn export_from_dialog(
 fn import_from_dialog() -> El {
     rune::el()
         .key("identity-import-button")
-        .px(tok::space::S3)
-        .py(tok::space::S1)
+        .px(theme::current_space(tok::space::S3))
+        .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
-        .fill(tok::theme(true).control_track)
-        .border(1.0, tok::theme(true).card_border)
+        .fill(theme::current_theme().control_track)
+        .border(1.0, theme::current_theme().card_border)
         .child(
             text("Import .p12 / .pem")
                 .font(type_::LABEL)
-                .color(tok::theme(true).text),
+                .color(theme::current_theme().text),
         )
         .on_press(|_s: &mut AppState, tx: &mut rune::Tx| {
             let options = FileDialogOptions {

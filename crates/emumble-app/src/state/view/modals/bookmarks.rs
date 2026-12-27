@@ -1,5 +1,6 @@
 //! Server Bookmarks & Quick Connect modal and bookmark editor.
 
+use super::super::super::theme;
 use emumble_core::ServerEndpointKey;
 use rune::tok::{self, type_};
 use rune::{El, col, row, text};
@@ -40,11 +41,11 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             row()
                 .key(format!("bookmark-row-{id}"))
                 .w_full()
-                .gap(tok::space::S1)
+                .gap(theme::current_space(tok::space::S1))
                 .items_center()
-                .padding(tok::space::S2)
+                .padding(theme::current_space(tok::space::S2))
                 .radius(tok::radius::SM)
-                .fill(tok::theme(true).control_track)
+                .fill(theme::current_theme().control_track)
                 .child(
                     col()
                         .grow(1.0)
@@ -105,7 +106,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     body.push(
         row()
             .key("bookmarks-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "bookmark-add-button",
                 "Add Bookmark",
@@ -117,13 +118,13 @@ pub(super) fn render(s: &AppState) -> Option<El> {
                 UiAction::PingAllBookmarks,
             )),
     );
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let form = &s.quick_connect;
     let quick = col()
         .key("quick-connect-form")
         .w_full()
         .gap(2.0)
-        .padding(tok::space::S2)
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .child(text("Quick Connect").font(type_::SECTION).color(t.text))
@@ -215,7 +216,7 @@ fn render_editor(s: &AppState) -> Option<El> {
         fields,
         row()
             .key("bookmark-editor-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "bookmark-editor-save",
                 "Save Bookmark",

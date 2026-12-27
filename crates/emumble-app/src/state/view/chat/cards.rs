@@ -1,6 +1,7 @@
 //! Interactive VDO.ninja stream cards and "Live in Channel" strip.
 //! Copy Browser Link uses `rune::clipboard` through `Tx::copy` in the shell.
 
+use super::super::super::theme;
 use emumble_core::VdoChannelStreamDto;
 use rune::tok::{self, type_};
 use rune::{El, row};
@@ -23,19 +24,19 @@ pub(super) fn live_stream_strip(s: &AppState) -> Option<El> {
     if streams.is_empty() {
         return None;
     }
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut strip = row()
         .key("live-in-channel-strip")
         .w_full()
-        .gap(tok::space::S1)
+        .gap(theme::current_space(tok::space::S1))
         .items_center()
-        .padding(tok::space::S2)
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .child(
             rune::text("Live in Channel")
                 .font(type_::LABEL)
-                .color(tok::accent(4, true)),
+                .color(theme::current_accent(4)),
         );
     for stream in streams {
         strip = strip.child(badge(
@@ -49,7 +50,7 @@ pub(super) fn live_stream_strip(s: &AppState) -> Option<El> {
 }
 
 pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let sid = stream.stream_id.clone();
     let watched = s.chat.watched_streams.contains(&sid);
     let metrics = s.vdo_metrics.get(&sid);
@@ -104,7 +105,7 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
             } else {
                 "Locked (password required)"
             },
-            tok::accent(3, true),
+            theme::current_accent(3),
             t.card,
         ));
     }
@@ -123,13 +124,13 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
         } else {
             "Password required"
         },
-        tok::accent(4, true),
+        theme::current_accent(4),
         t.card,
     ));
 
     let mut actions = row()
         .key(format!("stream-card-actions-{sid}"))
-        .gap(tok::space::S1);
+        .gap(theme::current_space(tok::space::S1));
     actions = actions.child(button(
         &format!("stream-card-watch-{sid}"),
         if watched { "Stop Watching" } else { "Watch" },
@@ -156,7 +157,7 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
             .unwrap_or_default();
         actions = actions.child(
             row()
-                .gap(tok::space::S1)
+                .gap(theme::current_space(tok::space::S1))
                 .items_center()
                 .child(
                     rune::text(format!("Password: {}", "*".repeat(draft.chars().count())))

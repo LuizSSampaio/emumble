@@ -1,5 +1,6 @@
 //! Individual video tile with pixel surface, stream badges, stats overlay, and controls.
 
+use super::super::super::theme;
 use emumble_core::{VdoMetricsDto, VdoStreamInfoDto};
 use rune::tok::{self, type_};
 use rune::{El, SurfaceFit, col, el, row, text};
@@ -14,7 +15,7 @@ pub(super) fn render_tile(
     stream: &VdoStreamInfoDto,
     focused: bool,
 ) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let sid = stream.stream_id.clone();
     let control: StreamControl = s.stage.control(&sid);
     let metrics = s.vdo_metrics.get(&sid);
@@ -31,14 +32,14 @@ pub(super) fn render_tile(
         .key(format!("stream-tile-{sid}"))
         .grow(1.0)
         .min_w(240.0)
-        .gap(tok::space::S1)
-        .padding(tok::space::S2)
+        .gap(theme::current_space(tok::space::S1))
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .border(
             1.0,
             if focused {
-                tok::accent(4, true)
+                theme::current_accent(4)
             } else {
                 t.card_border
             },
@@ -57,7 +58,7 @@ pub(super) fn render_tile(
                 .child(badge(
                     &format!("stream-state-{sid}"),
                     format!("{:?}", stream.state),
-                    tok::accent(4, true),
+                    theme::current_accent(4),
                     t.card,
                 )),
         );
@@ -100,7 +101,10 @@ pub(super) fn render_tile(
         );
     }
 
-    let mut controls = row().gap(tok::space::S1).items_center().w_full();
+    let mut controls = row()
+        .gap(theme::current_space(tok::space::S1))
+        .items_center()
+        .w_full();
     controls = controls.child(button(
         &format!("stream-mute-{sid}"),
         if control.muted { "Unmute" } else { "Mute" },
@@ -149,8 +153,8 @@ pub(super) fn render_tile(
 }
 
 fn render_badges(stream: &VdoStreamInfoDto, metrics: Option<&VdoMetricsDto>, sid: &str) -> El {
-    let t = tok::theme(true);
-    let mut badges = row().gap(tok::space::S1);
+    let t = theme::current_theme();
+    let mut badges = row().gap(theme::current_space(tok::space::S1));
     if let Some(metrics) = metrics {
         badges = badges.child(badge(
             &format!("stream-resolution-{sid}"),
@@ -185,7 +189,7 @@ fn render_badges(stream: &VdoStreamInfoDto, metrics: Option<&VdoMetricsDto>, sid
         badges = badges.child(badge(
             &format!("stream-lock-{sid}"),
             "Locked",
-            tok::accent(3, true),
+            theme::current_accent(3),
             t.card,
         ));
     }

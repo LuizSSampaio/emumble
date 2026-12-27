@@ -1,5 +1,6 @@
 //! Shared small builders for the Rune shell views.
 
+use super::super::theme;
 use rune::tok::{self, type_};
 use rune::{Color, El, col, el, row, text};
 
@@ -7,15 +8,15 @@ use crate::state::{AppState, UiAction};
 
 pub(super) fn button(key: &str, label: impl Into<String>, action: UiAction) -> El {
     el().key(key.to_owned())
-        .px(tok::space::S3)
-        .py(tok::space::S1)
+        .px(theme::current_space(tok::space::S3))
+        .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
-        .fill(tok::theme(true).control_track)
-        .border(1.0, tok::theme(true).card_border)
+        .fill(theme::current_theme().control_track)
+        .border(1.0, theme::current_theme().card_border)
         .child(
             text(label.into())
                 .font(type_::LABEL)
-                .color(tok::theme(true).text),
+                .color(theme::current_theme().text),
         )
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
@@ -25,7 +26,7 @@ pub(super) fn button(key: &str, label: impl Into<String>, action: UiAction) -> E
 pub(super) fn badge(key: &str, label: impl Into<String>, color: Color, fill: Color) -> El {
     row()
         .key(key.to_owned())
-        .px(tok::space::S2)
+        .px(theme::current_space(tok::space::S2))
         .py(2.0)
         .radius(tok::radius::SM)
         .fill(fill)
@@ -38,12 +39,12 @@ pub(super) fn badge(key: &str, label: impl Into<String>, color: Color, fill: Col
 }
 
 pub(super) fn card(key: &str, title: impl Into<String>, children: Vec<El>) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut card = col()
         .key(key.to_owned())
         .w_full()
-        .padding(tok::space::S3)
-        .gap(tok::space::S1)
+        .padding(theme::current_space(tok::space::S3))
+        .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
@@ -59,7 +60,7 @@ pub(super) fn card(key: &str, title: impl Into<String>, children: Vec<El>) -> El
 }
 
 pub(super) fn line(key: &str, label: impl Into<String>, secondary: bool) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     text(label.into())
         .key(key.to_owned())
         .font(type_::LABEL)
@@ -68,12 +69,12 @@ pub(super) fn line(key: &str, label: impl Into<String>, secondary: bool) -> El {
 }
 
 pub(super) fn modal_shell(key: &str, title: &str, body: Vec<El>, close_action: UiAction) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut content = col()
         .key(key.to_owned())
         .w_full()
-        .padding(tok::space::S6)
-        .gap(tok::space::S2)
+        .padding(theme::current_space(tok::space::S6))
+        .gap(theme::current_space(tok::space::S2))
         .radius(tok::radius::LG)
         .fill(t.card)
         .border(1.0, t.card_border)

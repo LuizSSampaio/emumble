@@ -5,8 +5,22 @@ use rune::{CloseResponse, Cx, El, KeyEvent, Mods, Tx};
 
 use super::{take_runtime, with_runtime, with_runtime_ref};
 
-pub(crate) fn on_key_capture_shell(_ui: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    with_runtime(|runtime| {
+pub(crate) fn on_key_capture_shell(ui: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if ui.settings_panel.ptt_capture_active {
+        if matches!(ev.key, rune::Key::Modifier { .. }) {
+            return true;
+        }
+        if matches!(ev.key, rune::Key::Escape) && ev.mods.is_empty() {
+            ui.dispatch(emumble_app::state::UiAction::TogglePttCapture);
+            return true;
+        }
+        if let Some(shortcut) = state::shortcuts::shortcut_from_key_event(ev) {
+            ui.dispatch(emumble_app::state::UiAction::CompletePttCapture(shortcut));
+        }
+        tx.live_only();
+        return true;
+    }
+    if with_runtime(|runtime| {
         if let Some(services) = &runtime.services
             && services.ptt.handle_key_down(ev, tx)
         {
@@ -16,6 +30,22 @@ pub(crate) fn on_key_capture_shell(_ui: &mut AppState, ev: &KeyEvent, tx: &mut T
         false
     })
     .unwrap_or(false)
+    {
+        return true;
+    }
+    if let Some(action) = state::shortcuts::ui_shortcut_action(
+        &ui.settings.ui,
+        ev,
+        tx.key_base(),
+        tx.physical_key(),
+        Some(tx.key_modifier_state()),
+        tx.key_platform(),
+    ) {
+        ui.dispatch(action);
+        tx.live_only();
+        return true;
+    }
+    false
 }
 
 pub(crate) fn on_key_up_capture_shell(_ui: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
@@ -51,6 +81,10 @@ pub(crate) fn on_focus_shell(_ui: &mut AppState, focused: bool, tx: &mut Tx) {
     });
 }
 
+pub(crate) fn should_defer_close(minimize_to_tray: bool, tray_installed: bool) -> bool {
+    minimize_to_tray && tray_installed
+}
+
 pub(crate) fn on_close_request_shell(ui: &mut AppState, _tx: &mut Tx) -> CloseResponse {
     let tray_installed = with_runtime_ref(|runtime| {
         runtime
@@ -60,7 +94,7 @@ pub(crate) fn on_close_request_shell(ui: &mut AppState, _tx: &mut Tx) -> CloseRe
             .unwrap_or(false)
     })
     .unwrap_or(false);
-    if ui.settings.ui.minimize_to_tray_on_close && tray_installed {
+    if should_defer_close(ui.settings.ui.minimize_to_tray_on_close, tray_installed) {
         let _ = with_runtime_ref(|runtime| {
             if let Some(handle) = runtime.app_handle_slot.get() {
                 handle.hide();
@@ -88,7 +122,8 @@ pub(crate) fn on_quit_shell(_ui: &mut AppState, _tx: &mut Tx) {
     runtime.services = None;
 }
 
-pub(crate) fn view_shell(ui: &AppState, _cx: &mut Cx<AppState>) -> El {
+pub(crate) fn view_shell(ui: &AppState, cx: &mut Cx<AppState>) -> El {
+    state::theme::set_system_dark(cx.system_dark());
     with_runtime_ref(|runtime| state::render_with_frames(ui, Some(&runtime.frames)))
         .unwrap_or_else(|| state::render(ui))
 }

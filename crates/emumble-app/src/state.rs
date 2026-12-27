@@ -21,6 +21,8 @@ mod methods;
 mod models;
 mod mumble_views;
 mod render;
+pub mod shortcuts;
+pub mod theme;
 mod vdo_views;
 mod view;
 
@@ -29,8 +31,8 @@ pub use frames::VideoFramePresenter;
 pub use models::{
     BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState, ChatTab, ContextMenuState,
     ContextTarget, IdentityManagerState, KickBanDialog, LocalUserControl, ModerationState,
-    QuickConnectForm, SettingsPanelState, SettingsTab, SharePickerState, StageLayout,
-    StreamControl, UiEffect, VideoStageState,
+    QuickConnectForm, SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState,
+    StageLayout, StreamControl, UiEffect, VideoStageState,
 };
 pub use render::{render, render_with_frames, view};
 

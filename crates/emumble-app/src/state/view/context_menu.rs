@@ -1,5 +1,6 @@
 //! Right-click context menus for users and channels with Mumble ACL permission gating.
 
+use super::super::theme;
 use emumble_core::permissions::{
     BAN, KICK, MAKE_CHANNEL, MOVE, MUTE_DEAFEN, REGISTER, has_permission,
 };
@@ -85,7 +86,7 @@ fn render_user_menu(s: &AppState, session: u32, children: &mut Vec<El>) {
     ));
     children.push(
         row()
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "context-volume-down",
                 "-",

@@ -1,5 +1,6 @@
 //! Sanitized rich-text message rendering inside the chat stream.
 
+use super::super::super::theme;
 use emumble_core::{RichTextBlock, RichTextStyle, SanitizedTextMessage};
 use rune::tok::{self, type_};
 use rune::{El, col, row, text};
@@ -7,7 +8,7 @@ use rune::{El, col, row, text};
 use super::super::super::AppState;
 
 pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usize) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let sender = msg
         .actor_session
         .and_then(|session| s.users.get(&session).map(|u| u.name.clone()))
@@ -16,7 +17,7 @@ pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usiz
         .key(format!("chat-message-{idx}"))
         .w_full()
         .gap(2.0)
-        .padding(tok::space::S2)
+        .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .child(
@@ -32,7 +33,7 @@ pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usiz
 }
 
 fn render_block(block: &RichTextBlock, msg_idx: usize, block_idx: usize) -> El {
-    let t = tok::theme(true);
+    let t = theme::current_theme();
     let mut line_el = row()
         .key(format!("chat-block-{msg_idx}-{block_idx}"))
         .w_full()
@@ -54,7 +55,7 @@ fn render_block(block: &RichTextBlock, msg_idx: usize, block_idx: usize) -> El {
                 text(span.text.clone())
                     .key(key)
                     .font(type_::LABEL)
-                    .color(tok::accent(0, true))
+                    .color(theme::current_accent(0))
                     .on_press(move |_s: &mut AppState, tx: &mut rune::Tx| {
                         let _ = tx.open_url(&href);
                     }),
@@ -65,12 +66,12 @@ fn render_block(block: &RichTextBlock, msg_idx: usize, block_idx: usize) -> El {
                 .key(key)
                 .font(span_font(style))
                 .color(if style.code {
-                    tok::accent(3, true)
+                    theme::current_accent(3)
                 } else {
                     t.text
                 });
             if style.underline {
-                text_el = text_el.color(tok::accent(0, true));
+                text_el = text_el.color(theme::current_accent(0));
             }
             line_el = line_el.child(text_el);
         }

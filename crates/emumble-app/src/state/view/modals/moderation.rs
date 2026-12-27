@@ -1,5 +1,6 @@
 //! Kick/Ban dialog, Ban List viewer/editor, and Create/Edit Channel modal.
 
+use super::super::super::theme;
 use rune::tok::{self, type_};
 use rune::{El, col, row, text};
 
@@ -69,13 +70,13 @@ fn render_kick_ban(dialog: &super::super::super::KickBanDialog) -> El {
             text(err.clone())
                 .key("kickban-error")
                 .font(type_::LABEL)
-                .color(tok::accent(2, true)),
+                .color(theme::current_accent(2)),
         );
     }
     body.push(
         row()
             .key("kickban-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "kickban-submit",
                 if dialog.ban { "Ban User" } else { "Kick User" },
@@ -123,7 +124,7 @@ fn render_ban_list(s: &AppState) -> El {
         rows,
         row()
             .key("ban-list-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "ban-list-query",
                 "Refresh Ban List",
@@ -187,13 +188,13 @@ fn render_channel_editor(editor: &super::super::super::ChannelEditorState) -> El
             text(err.clone())
                 .key("channel-editor-error")
                 .font(type_::LABEL)
-                .color(tok::accent(2, true)),
+                .color(theme::current_accent(2)),
         );
     }
     body.push(
         row()
             .key("channel-editor-actions")
-            .gap(tok::space::S1)
+            .gap(theme::current_space(tok::space::S1))
             .child(button(
                 "channel-editor-save",
                 if editor.editing_channel.is_some() {
