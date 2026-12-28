@@ -2,6 +2,7 @@
 
 pub mod audio_bridge;
 pub mod audio_init;
+mod audio_preview;
 mod live;
 mod passphrase_cache;
 mod phase1;
