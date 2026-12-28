@@ -10,6 +10,16 @@ use super::models::{ChatTab, message_tab};
 use super::{AppState, ChatState, MAX_CHAT_MESSAGES, SettingsTab, SharePickerState};
 
 impl AppState {
+    /// Returns whether `session` is actively speaking, including local capture for the own user.
+    pub fn is_session_speaking(&self, session: u32) -> bool {
+        self.speaking_sessions.contains(&session)
+            || (self.audio_meter.transmitting
+                && self
+                    .server_snapshot
+                    .as_ref()
+                    .is_some_and(|snapshot| snapshot.own_session == session))
+    }
+
     /// Returns the connected channel id derived from the own user, falling back to active channel.
     pub fn current_channel_id(&self) -> Option<u32> {
         if let Some(snapshot) = &self.server_snapshot

@@ -1,8 +1,8 @@
 use emumble_app::state::{AppState, ContextTarget, UiAction};
-use emumble_core::AppEvent;
+use emumble_core::{AppEvent, AudioMeterDto};
 use rune::Runtime;
 
-use super::chat_support::snapshot;
+use super::chat_support::{snapshot, user};
 use super::helpers::{click_key, element_keys, shell_runtime};
 
 fn channel_rt() -> Runtime<AppState> {
@@ -20,6 +20,35 @@ fn rect(rt: &Runtime<AppState>, key: &str) -> [f32; 4] {
         .find(|el| el.key.as_deref() == Some(key))
         .unwrap_or_else(|| panic!("missing element {key}"))
         .rect
+}
+
+#[test]
+fn local_speaking_highlights_only_the_own_user() {
+    let mut rt = shell_runtime(AppState::default());
+    rt.update(|state, _| {
+        let mut snap = snapshot(1, 4, Some(500), None);
+        snap.users.push(user(2, "bob", 4));
+        assert!(state.apply_event(AppEvent::ServerSynced(snap)));
+        assert!(
+            state.apply_event(AppEvent::AudioMeterUpdated(AudioMeterDto {
+                transmitting: true,
+                ..AudioMeterDto::default()
+            }))
+        );
+    });
+    rt.frame(0.0);
+    let keys = element_keys(&rt);
+    assert!(keys.contains("user-speaking-1"));
+    assert!(!keys.contains("user-speaking-2"));
+
+    rt.update(|state, _| {
+        assert!(state.apply_event(AppEvent::AudioMeterUpdated(AudioMeterDto::default())));
+        assert!(!state.is_session_speaking(1));
+    });
+    rt.frame(0.0);
+    rt.settle_all();
+    rt.frame(0.0);
+    assert!(!element_keys(&rt).contains("user-speaking-1"));
 }
 
 #[test]

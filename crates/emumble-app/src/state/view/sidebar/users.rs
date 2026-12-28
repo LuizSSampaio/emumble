@@ -13,7 +13,7 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         return row().key(format!("user-missing-{session}"));
     };
     let t = theme::current_theme();
-    let speaking = s.speaking_sessions.contains(&session);
+    let speaking = s.is_session_speaking(session);
     let local = s
         .local_user_controls
         .get(&session)
