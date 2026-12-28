@@ -3,11 +3,11 @@
 use std::cell::{Cell, RefCell};
 
 use emumble_core::config::{
-    ACCENT_COUNT, CURRENT_THEME_SCHEMA_VERSION, CustomTheme, ThemeAppearance, ThemeChoice,
-    ThemeColors, UiDensity, UiSettings, UiTheme,
+    ACCENT_COUNT, CURRENT_COLOR_SCHEME_SCHEMA_VERSION, ColorScheme, ThemeColors, ThemeVariant,
+    ThemeVariantKind, UiDensity, UiSettings, UiTheme,
 };
 use rune::tok::{self, Theme};
-use rune::{Color, ColorScheme};
+use rune::{Color, ColorScheme as NativeColorScheme};
 
 use super::AppState;
 
@@ -16,6 +16,22 @@ struct ActiveTheme {
     dark: bool,
     theme: Theme,
     accents: [Color; ACCENT_COUNT],
+}
+
+/// Previewed or persisted theme plus optional custom color scheme selection.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AppearanceChoice {
+    pub theme: UiTheme,
+    pub color_scheme: Option<String>,
+}
+
+impl AppearanceChoice {
+    pub fn from_ui(ui: &UiSettings) -> Self {
+        Self {
+            theme: ui.theme,
+            color_scheme: ui.color_scheme.clone(),
+        }
+    }
 }
 
 thread_local! {
@@ -39,26 +55,16 @@ pub fn resolve_dark(theme: UiTheme, system_dark: bool) -> bool {
 }
 
 /// Maps a persisted [`UiTheme`] to Rune's native window color scheme override.
-pub fn color_scheme_for(theme: UiTheme) -> ColorScheme {
+pub fn color_scheme_for(theme: UiTheme) -> NativeColorScheme {
     match theme {
-        UiTheme::Dark => ColorScheme::Dark,
-        UiTheme::Light => ColorScheme::Light,
-        UiTheme::System => ColorScheme::System,
+        UiTheme::Dark => NativeColorScheme::Dark,
+        UiTheme::Light => NativeColorScheme::Light,
+        UiTheme::System => NativeColorScheme::System,
     }
 }
 
-/// Maps the active theme selection (including a custom theme's appearance) to native chrome.
-pub fn color_scheme_for_selection(ui: &UiSettings, custom_themes: &[CustomTheme]) -> ColorScheme {
-    if let Some(theme) = ui
-        .custom_theme
-        .as_deref()
-        .and_then(|id| custom_themes.iter().find(|theme| theme.id == id))
-    {
-        return match theme.appearance {
-            ThemeAppearance::Dark => ColorScheme::Dark,
-            ThemeAppearance::Light => ColorScheme::Light,
-        };
-    }
+/// Maps the active appearance settings to native window chrome.
+pub fn color_scheme_for_selection(ui: &UiSettings) -> NativeColorScheme {
     color_scheme_for(ui.theme)
 }
 
@@ -71,11 +77,12 @@ fn builtin_active(theme: UiTheme, system_dark: bool) -> ActiveTheme {
     }
 }
 
-fn custom_active(custom: &CustomTheme) -> ActiveTheme {
-    let dark = custom.appearance.is_dark();
+fn scheme_active(scheme: &ColorScheme, dark: bool) -> ActiveTheme {
+    let kind = ThemeVariantKind::for_dark(dark);
+    let variant = scheme.variant(kind);
     let fallback = tok::theme(dark);
     let color = |key: &str, default: Color| {
-        custom
+        variant
             .colors
             .get(key)
             .and_then(rune::hex)
@@ -100,7 +107,7 @@ fn custom_active(custom: &CustomTheme) -> ActiveTheme {
         knob_shadow: color("knob_shadow", fallback.knob_shadow),
     };
     let accents = std::array::from_fn(|idx| {
-        custom
+        variant
             .accents
             .get(idx)
             .and_then(|value| rune::hex(value))
@@ -114,33 +121,30 @@ fn custom_active(custom: &CustomTheme) -> ActiveTheme {
 }
 
 fn resolve_choice(
-    choice: &ThemeChoice,
-    custom_themes: &[CustomTheme],
+    choice: &AppearanceChoice,
+    schemes: &[ColorScheme],
     system_dark: bool,
-    fallback: UiTheme,
 ) -> ActiveTheme {
-    match choice {
-        ThemeChoice::Builtin(theme) => builtin_active(*theme, system_dark),
-        ThemeChoice::Custom(id) => custom_themes
-            .iter()
-            .find(|theme| theme.id == *id)
-            .map(custom_active)
-            .unwrap_or_else(|| builtin_active(fallback, system_dark)),
+    let dark = resolve_dark(choice.theme, system_dark);
+    match choice
+        .color_scheme
+        .as_deref()
+        .and_then(|id| schemes.iter().find(|scheme| scheme.id == id))
+    {
+        Some(scheme) => scheme_active(scheme, dark),
+        None => builtin_active(choice.theme, system_dark),
     }
 }
 
-/// Activates the previewed or persisted theme and density for the current render pass.
+/// Activates the previewed or persisted appearance and density for the current render pass.
 pub(super) fn activate(state: &AppState) -> bool {
     let system_dark = SYSTEM_DARK.with(Cell::get);
     let ui = &state.settings.ui;
-    let choice = match &state.theme_preview {
-        Some(choice) => choice.clone(),
-        None => match ui.custom_theme.as_deref() {
-            Some(id) => ThemeChoice::Custom(id.to_owned()),
-            None => ThemeChoice::Builtin(ui.theme),
-        },
-    };
-    let active = resolve_choice(&choice, &state.custom_themes, system_dark, ui.theme);
+    let choice = state
+        .appearance_preview
+        .clone()
+        .unwrap_or_else(|| AppearanceChoice::from_ui(ui));
+    let active = resolve_choice(&choice, &state.color_schemes, system_dark);
     let dark = active.dark;
     ACTIVE.with(|cell| *cell.borrow_mut() = Some(active));
     ACTIVE_DENSITY.with(|cell| cell.set(ui.density));
@@ -186,13 +190,18 @@ pub fn parse_shortcut(raw: &str) -> Option<rune::Shortcut> {
     raw.trim().parse().ok()
 }
 
-/// Builds a complete custom theme initialized from Rune's built-in palette for `appearance`.
-pub fn template_theme(
-    id: impl Into<String>,
-    name: impl Into<String>,
-    appearance: ThemeAppearance,
-) -> CustomTheme {
-    let dark = appearance.is_dark();
+/// Builds a complete color scheme initialized from Rune's built-in palettes.
+pub fn template_color_scheme(id: impl Into<String>, name: impl Into<String>) -> ColorScheme {
+    ColorScheme {
+        schema_version: CURRENT_COLOR_SCHEME_SCHEMA_VERSION,
+        id: id.into(),
+        name: name.into(),
+        dark: builtin_variant(true),
+        light: builtin_variant(false),
+    }
+}
+
+fn builtin_variant(dark: bool) -> ThemeVariant {
     let t = tok::theme(dark);
     let mut colors = ThemeColors::default();
     let values = [
@@ -218,11 +227,7 @@ pub fn template_theme(
             *slot = color.hex();
         }
     }
-    CustomTheme {
-        schema_version: CURRENT_THEME_SCHEMA_VERSION,
-        id: id.into(),
-        name: name.into(),
-        appearance,
+    ThemeVariant {
         colors,
         accents: (0..ACCENT_COUNT)
             .map(|idx| tok::accent(idx, dark).hex())

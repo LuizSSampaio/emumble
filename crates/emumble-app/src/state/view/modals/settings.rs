@@ -7,13 +7,13 @@ use super::super::super::{AppState, SettingsTab, UiAction};
 use super::super::theme;
 use super::settings::controls::{Filter, space};
 
+mod appearance;
 mod audio;
 mod chrome;
+mod color_scheme_editor;
 mod controls;
 mod interface;
 mod notifications;
-mod theme_editor;
-mod themes;
 mod updates;
 mod video;
 mod voice;

@@ -1,6 +1,6 @@
-//! Inline theme editor section shown inside Settings > Interface.
+//! Inline color scheme editor section shown inside Settings > Interface.
 
-use emumble_core::config::{ThemeAppearance, ThemeColors};
+use emumble_core::config::{ThemeColors, ThemeVariantKind};
 use rune::tok::{self, type_};
 use rune::{El, col, row, text, text_input};
 
@@ -9,44 +9,46 @@ use super::super::super::super::{AppState, UiAction};
 use super::controls::{
     Filter, choice_button, primary_button, secondary_button, section as controls_section, space,
 };
-use crate::state::ThemeEditorState;
+use crate::state::ColorSchemeEditorState;
 
 pub(super) fn section(s: &AppState, filter: &Filter) -> Option<El> {
-    let editor = s.theme_editor.as_ref()?;
+    let editor = s.color_scheme_editor.as_ref()?;
     if filter.is_active()
-        && !filter.matches(&["theme", "custom", "editor", "palette", "color", "json"])
+        && !filter.matches(&[
+            "theme", "color", "scheme", "custom", "editor", "palette", "dark", "light", "json",
+        ])
     {
         return None;
     }
     let title = if editor.original_id.is_some() {
-        "Edit Custom Theme"
+        "Edit Color Scheme"
     } else {
-        "New Custom Theme"
+        "New Color Scheme"
     };
     let mut rows = vec![
         Some(name_field(editor)),
-        Some(appearance_field(editor)),
+        Some(variant_field(editor)),
         Some(colors_field(editor)),
         Some(accents_field(editor)),
     ];
     if let Some(err) = &editor.error {
         rows.push(Some(
             text(err.clone())
-                .key("theme-editor-error")
+                .key("color-scheme-editor-error")
                 .font(type_::LABEL)
                 .color(theme::current_accent(2))
                 .wrap(),
         ));
     }
     rows.push(Some(actions_row(editor)));
-    controls_section("settings-theme-editor-section", title, rows)
+    controls_section("settings-color-scheme-editor-section", title, rows)
 }
 
-fn name_field(editor: &ThemeEditorState) -> El {
+fn name_field(editor: &ColorSchemeEditorState) -> El {
     let t = theme::current_theme();
     let input = text_input(&editor.name_buf.edit, type_::BODY)
-        .key("theme-editor-name")
-        .label("Theme name")
+        .key("color-scheme-editor-name")
+        .label("Color scheme name")
         .single_line()
         .w_full()
         .h(32.0)
@@ -57,54 +59,54 @@ fn name_field(editor: &ThemeEditorState) -> El {
         .border(1.0, t.card_border)
         .focus_border(theme::current_accent(4))
         .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-            Some(&mut s.theme_editor.as_mut()?.name_buf.edit)
+            Some(&mut s.color_scheme_editor.as_mut()?.name_buf.edit)
         }))
         .on_input_change(|s: &mut AppState, _| {
-            if let Some(editor) = s.theme_editor.as_mut() {
+            if let Some(editor) = s.color_scheme_editor.as_mut() {
                 editor.sync_name();
             }
         });
     col()
-        .key("theme-editor-name-field")
+        .key("color-scheme-editor-name-field")
         .w_full()
         .gap(2.0)
         .child(
-            text("Theme name")
+            text("Color scheme name")
                 .font(type_::LABEL)
                 .color(t.text_secondary),
         )
         .child(input)
 }
 
-fn appearance_field(editor: &ThemeEditorState) -> El {
+fn variant_field(editor: &ColorSchemeEditorState) -> El {
     let t = theme::current_theme();
     row()
-        .key("theme-editor-appearance-field")
+        .key("color-scheme-editor-variant-field")
         .w_full()
         .gap(space(tok::space::S2))
         .items_center()
         .child(
-            text("Base appearance")
+            text("Editing variant")
                 .font(type_::LABEL)
                 .color(t.text_secondary),
         )
         .child(choice_button(
-            "theme-editor-appearance-dark",
+            "color-scheme-editor-variant-dark",
             "Dark",
-            editor.appearance == ThemeAppearance::Dark,
-            UiAction::SetThemeEditorAppearance(ThemeAppearance::Dark),
+            editor.variant == ThemeVariantKind::Dark,
+            UiAction::SetColorSchemeEditorVariant(ThemeVariantKind::Dark),
         ))
         .child(choice_button(
-            "theme-editor-appearance-light",
+            "color-scheme-editor-variant-light",
             "Light",
-            editor.appearance == ThemeAppearance::Light,
-            UiAction::SetThemeEditorAppearance(ThemeAppearance::Light),
+            editor.variant == ThemeVariantKind::Light,
+            UiAction::SetColorSchemeEditorVariant(ThemeVariantKind::Light),
         ))
 }
 
-fn colors_field(editor: &ThemeEditorState) -> El {
+fn colors_field(editor: &ColorSchemeEditorState) -> El {
     let mut grid = col()
-        .key("theme-editor-colors")
+        .key("color-scheme-editor-colors")
         .w_full()
         .gap(space(tok::space::S2));
     for (chunk_idx, chunk) in ThemeColors::FIELDS.chunks(2).enumerate() {
@@ -117,10 +119,10 @@ fn colors_field(editor: &ThemeEditorState) -> El {
     grid
 }
 
-fn color_field(editor: &ThemeEditorState, idx: usize, key: &str, label: &str) -> El {
+fn color_field(editor: &ColorSchemeEditorState, idx: usize, key: &str, label: &str) -> El {
     let t = theme::current_theme();
     let input = text_input(&editor.color_bufs[idx].edit, type_::MONO_CAPTION.mono())
-        .key(format!("theme-editor-color-{key}"))
+        .key(format!("color-scheme-editor-color-{key}"))
         .label(format!("{label} hex color"))
         .single_line()
         .w_full()
@@ -133,15 +135,22 @@ fn color_field(editor: &ThemeEditorState, idx: usize, key: &str, label: &str) ->
         .border(1.0, t.card_border)
         .focus_border(theme::current_accent(4))
         .on_edit_opt(rune::edit_access_opt(move |s: &mut AppState| {
-            Some(&mut s.theme_editor.as_mut()?.color_bufs.get_mut(idx)?.edit)
+            Some(
+                &mut s
+                    .color_scheme_editor
+                    .as_mut()?
+                    .color_bufs
+                    .get_mut(idx)?
+                    .edit,
+            )
         }))
         .on_input_change(move |s: &mut AppState, _| {
-            if let Some(editor) = s.theme_editor.as_mut() {
+            if let Some(editor) = s.color_scheme_editor.as_mut() {
                 editor.sync_color(idx);
             }
         });
     col()
-        .key(format!("theme-editor-color-field-{key}"))
+        .key(format!("color-scheme-editor-color-field-{key}"))
         .grow(1.0)
         .min_w(0.0)
         .gap(2.0)
@@ -153,9 +162,9 @@ fn color_field(editor: &ThemeEditorState, idx: usize, key: &str, label: &str) ->
         .child(input)
 }
 
-fn accents_field(editor: &ThemeEditorState) -> El {
+fn accents_field(editor: &ColorSchemeEditorState) -> El {
     let mut grid = col()
-        .key("theme-editor-accents")
+        .key("color-scheme-editor-accents")
         .w_full()
         .gap(space(tok::space::S2));
     let indices: Vec<usize> = (0..editor.accent_bufs.len()).collect();
@@ -169,10 +178,10 @@ fn accents_field(editor: &ThemeEditorState) -> El {
     grid
 }
 
-fn accent_field(editor: &ThemeEditorState, idx: usize) -> El {
+fn accent_field(editor: &ColorSchemeEditorState, idx: usize) -> El {
     let t = theme::current_theme();
     let input = text_input(&editor.accent_bufs[idx].edit, type_::MONO_CAPTION.mono())
-        .key(format!("theme-editor-accent-{idx}"))
+        .key(format!("color-scheme-editor-accent-{idx}"))
         .label(format!("Accent {} hex color", idx + 1))
         .single_line()
         .w_full()
@@ -185,15 +194,22 @@ fn accent_field(editor: &ThemeEditorState, idx: usize) -> El {
         .border(1.0, t.card_border)
         .focus_border(theme::current_accent(4))
         .on_edit_opt(rune::edit_access_opt(move |s: &mut AppState| {
-            Some(&mut s.theme_editor.as_mut()?.accent_bufs.get_mut(idx)?.edit)
+            Some(
+                &mut s
+                    .color_scheme_editor
+                    .as_mut()?
+                    .accent_bufs
+                    .get_mut(idx)?
+                    .edit,
+            )
         }))
         .on_input_change(move |s: &mut AppState, _| {
-            if let Some(editor) = s.theme_editor.as_mut() {
+            if let Some(editor) = s.color_scheme_editor.as_mut() {
                 editor.sync_accent(idx);
             }
         });
     col()
-        .key(format!("theme-editor-accent-field-{idx}"))
+        .key(format!("color-scheme-editor-accent-field-{idx}"))
         .grow(1.0)
         .min_w(0.0)
         .gap(2.0)
@@ -205,27 +221,27 @@ fn accent_field(editor: &ThemeEditorState, idx: usize) -> El {
         .child(input)
 }
 
-fn actions_row(editor: &ThemeEditorState) -> El {
+fn actions_row(editor: &ColorSchemeEditorState) -> El {
     let mut row_el = row()
-        .key("theme-editor-actions")
+        .key("color-scheme-editor-actions")
         .w_full()
         .gap(space(tok::space::S2))
         .items_center()
         .child(primary_button(
-            "theme-editor-save",
-            "Save Theme",
-            UiAction::SaveCustomTheme,
+            "color-scheme-editor-save",
+            "Save Color Scheme",
+            UiAction::SaveColorScheme,
         ))
         .child(secondary_button(
-            "theme-editor-cancel",
+            "color-scheme-editor-cancel",
             "Cancel",
-            UiAction::CloseThemeEditor,
+            UiAction::CloseColorSchemeEditor,
         ));
     if let Some(id) = &editor.original_id {
         row_el = row_el.child(secondary_button(
-            "theme-editor-delete",
-            "Delete Theme",
-            UiAction::DeleteCustomTheme(id.clone()),
+            "color-scheme-editor-delete",
+            "Delete Color Scheme",
+            UiAction::DeleteColorScheme(id.clone()),
         ));
     }
     row_el

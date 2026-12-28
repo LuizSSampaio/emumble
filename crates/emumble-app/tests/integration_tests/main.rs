@@ -1,4 +1,5 @@
 mod audio_live;
+mod color_schemes_live;
 mod helpers;
 mod media_live;
 mod mumble_live;
@@ -7,7 +8,6 @@ mod phase6_fixture;
 mod phase6_live;
 mod phase6_state;
 mod settings_live;
-mod themes_live;
 mod update_live;
 mod vdo_live;
 

@@ -1,19 +1,19 @@
-//! In-memory catalog of custom themes loaded from a directory of JSON files.
+//! In-memory catalog of color schemes loaded from a directory of JSON files.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::model::CustomTheme;
+use super::model::ColorScheme;
 use crate::error::{EmumbleError, Result};
 
-/// Sorted collection of validated custom themes keyed by their unique `id`.
+/// Sorted collection of validated color schemes keyed by their unique `id`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ThemeLibrary {
-    themes: Vec<CustomTheme>,
+pub struct ColorSchemeLibrary {
+    schemes: Vec<ColorScheme>,
 }
 
-impl ThemeLibrary {
-    /// Loads every `*.json` theme file in `dir`. A missing directory yields an empty library.
+impl ColorSchemeLibrary {
+    /// Loads every `*.json` scheme file in `dir`. A missing directory yields an empty library.
     pub fn load_from_dir(dir: &Path) -> Result<Self> {
         let entries = match std::fs::read_dir(dir) {
             Ok(entries) => entries,
@@ -34,62 +34,62 @@ impl ThemeLibrary {
         for path in paths {
             let raw = std::fs::read_to_string(&path)
                 .map_err(|err| EmumbleError::storage_io(&path, err))?;
-            let theme = CustomTheme::from_json_str(&raw, &path)?;
+            let scheme = ColorScheme::from_json_str(&raw, &path)?;
             let stem = path
                 .file_stem()
                 .and_then(|stem| stem.to_str())
                 .ok_or_else(|| {
-                    EmumbleError::config_parse(&path, "theme file name is not valid UTF-8")
+                    EmumbleError::config_parse(&path, "scheme file name is not valid UTF-8")
                 })?;
-            if stem != theme.id {
+            if stem != scheme.id {
                 return Err(EmumbleError::config_parse(
                     &path,
                     format!(
-                        "theme id {:?} does not match file name {:?}",
-                        theme.id, stem
+                        "color scheme id {:?} does not match file name {:?}",
+                        scheme.id, stem
                     ),
                 ));
             }
-            if library.get(&theme.id).is_some() {
+            if library.get(&scheme.id).is_some() {
                 return Err(EmumbleError::validation(format!(
-                    "duplicate custom theme id '{}'",
-                    theme.id
+                    "duplicate color scheme id '{}'",
+                    scheme.id
                 )));
             }
-            library.themes.push(theme);
+            library.schemes.push(scheme);
         }
         library.sort();
         Ok(library)
     }
 
-    pub fn themes(&self) -> &[CustomTheme] {
-        &self.themes
+    pub fn schemes(&self) -> &[ColorScheme] {
+        &self.schemes
     }
 
-    pub fn get(&self, id: &str) -> Option<&CustomTheme> {
-        self.themes.iter().find(|theme| theme.id == id)
+    pub fn get(&self, id: &str) -> Option<&ColorScheme> {
+        self.schemes.iter().find(|scheme| scheme.id == id)
     }
 
-    /// Validates and inserts (or replaces) `theme`, keeping themes sorted by display name.
-    pub fn upsert(&mut self, theme: CustomTheme) -> Result<()> {
-        theme.validate()?;
-        if let Some(existing) = self.themes.iter_mut().find(|item| item.id == theme.id) {
-            *existing = theme;
+    /// Validates and inserts (or replaces) `scheme`, keeping schemes sorted by display name.
+    pub fn upsert(&mut self, scheme: ColorScheme) -> Result<()> {
+        scheme.validate()?;
+        if let Some(existing) = self.schemes.iter_mut().find(|item| item.id == scheme.id) {
+            *existing = scheme;
         } else {
-            self.themes.push(theme);
+            self.schemes.push(scheme);
         }
         self.sort();
         Ok(())
     }
 
-    /// Removes a theme by id, returning it when present.
-    pub fn remove(&mut self, id: &str) -> Option<CustomTheme> {
-        let pos = self.themes.iter().position(|theme| theme.id == id)?;
-        Some(self.themes.remove(pos))
+    /// Removes a scheme by id, returning it when present.
+    pub fn remove(&mut self, id: &str) -> Option<ColorScheme> {
+        let pos = self.schemes.iter().position(|scheme| scheme.id == id)?;
+        Some(self.schemes.remove(pos))
     }
 
     fn sort(&mut self) {
-        self.themes.sort_by(|a, b| {
+        self.schemes.sort_by(|a, b| {
             a.name
                 .to_lowercase()
                 .cmp(&b.name.to_lowercase())
@@ -98,8 +98,8 @@ impl ThemeLibrary {
     }
 }
 
-/// Returns the canonical JSON path for a validated theme id inside `dir`.
-pub fn theme_file_path(dir: &Path, id: &str) -> Result<PathBuf> {
+/// Returns the canonical JSON path for a validated color scheme id inside `dir`.
+pub fn color_scheme_file_path(dir: &Path, id: &str) -> Result<PathBuf> {
     super::model::validate_theme_id(id)?;
     Ok(dir.join(format!("{id}.json")))
 }

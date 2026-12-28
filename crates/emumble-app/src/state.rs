@@ -30,13 +30,13 @@ pub use actions::UiAction;
 pub use frames::VideoFramePresenter;
 pub use models::{
     BookmarkCredentialDraft, BookmarkEditor, ChannelEditorState, ChannelTreeState, ChatState,
-    ChatTab, ContextMenuState, ContextTarget, DEFAULT_PANEL_SIZE, IdentityManagerState,
-    KickBanDialog, LocalUserControl, MAX_NOTIFICATION_TOASTS, MAX_PANEL_SIZE, MIN_PANEL_SIZE,
-    ModerationState, NotificationCenterState, NotificationToast, PANEL_RESIZE_HANDLE_SUFFIX,
-    PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, QuickConnectForm,
-    SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState, StageLayout, StreamControl,
-    ThemeEditorState, UiEffect, VideoStageState, panel_resize_handle_key, sanitize_panel_size,
-    unique_theme_id,
+    ChatTab, ColorSchemeEditorState, ContextMenuState, ContextTarget, DEFAULT_PANEL_SIZE,
+    IdentityManagerState, KickBanDialog, LocalUserControl, MAX_NOTIFICATION_TOASTS, MAX_PANEL_SIZE,
+    MIN_PANEL_SIZE, ModerationState, NotificationCenterState, NotificationToast,
+    PANEL_RESIZE_HANDLE_SUFFIX, PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState,
+    QuickConnectForm, SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState,
+    StageLayout, StreamControl, UiEffect, VideoStageState, panel_resize_handle_key,
+    sanitize_panel_size, unique_color_scheme_id,
 };
 pub use render::{render, render_with_frames, view};
 
@@ -109,9 +109,9 @@ pub struct AppState {
     pub quick_connect: QuickConnectForm,
     pub settings: AppSettingsSnapshot,
     pub settings_panel: SettingsPanelState,
-    pub custom_themes: Vec<emumble_core::config::CustomTheme>,
-    pub theme_editor: Option<ThemeEditorState>,
-    pub theme_preview: Option<emumble_core::config::ThemeChoice>,
+    pub color_schemes: Vec<emumble_core::config::ColorScheme>,
+    pub color_scheme_editor: Option<ColorSchemeEditorState>,
+    pub appearance_preview: Option<theme::AppearanceChoice>,
     pub update_status: UpdateStatusDto,
     pub identity_manager: IdentityManagerState,
     pub channel_tree: ChannelTreeState,
@@ -194,9 +194,9 @@ impl fmt::Debug for AppState {
             .field("quick_connect", &self.quick_connect)
             .field("settings", &self.settings)
             .field("settings_panel", &self.settings_panel)
-            .field("custom_themes", &self.custom_themes)
-            .field("theme_editor", &self.theme_editor)
-            .field("theme_preview", &self.theme_preview)
+            .field("color_schemes", &self.color_schemes)
+            .field("color_scheme_editor", &self.color_scheme_editor)
+            .field("appearance_preview", &self.appearance_preview)
             .field("update_status", &self.update_status)
             .field("identity_manager", &self.identity_manager)
             .field("channel_tree", &self.channel_tree)

@@ -1,13 +1,13 @@
 mod bookmarks;
+mod color_schemes;
 mod identities;
 mod overrides;
 mod settings;
-mod themes;
 mod tofu;
 
 use crate::config::{
-    AppConfig, BookmarksStore, IdentitiesStore, ThemeLibrary, TofuCertStore, UserOverridesStore,
-    load_toml_versioned, noop_toml_migration,
+    AppConfig, BookmarksStore, ColorSchemeLibrary, IdentitiesStore, TofuCertStore,
+    UserOverridesStore, load_toml_versioned, noop_toml_migration,
 };
 use crate::error::Result;
 use crate::paths::AppPaths;
@@ -27,7 +27,7 @@ pub struct ConfigStore {
     trusted_certs: TofuCertStore,
     identities: IdentitiesStore,
     user_overrides: UserOverridesStore,
-    themes: ThemeLibrary,
+    color_schemes: ColorSchemeLibrary,
 }
 
 impl ConfigStore {
@@ -43,7 +43,7 @@ impl ConfigStore {
         .value;
         let user_overrides =
             UserOverridesStore::load_from_path(&paths.user_overrides_file())?.value;
-        let themes = ThemeLibrary::load_from_dir(&paths.themes_dir())?;
+        let color_schemes = ColorSchemeLibrary::load_from_dir(&paths.color_schemes_dir())?;
 
         Ok(Self {
             paths,
@@ -52,7 +52,7 @@ impl ConfigStore {
             trusted_certs,
             identities,
             user_overrides,
-            themes,
+            color_schemes,
         })
     }
 

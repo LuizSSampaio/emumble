@@ -150,8 +150,8 @@ pub enum BackendCommand {
     ApplySettings(super::settings_dto::AppSettingsSnapshot),
     ApplyVdoSettings(crate::config::VdoSettings),
     ApplyUiSettings(crate::config::UiSettings),
-    SaveCustomTheme(crate::config::CustomTheme),
-    DeleteCustomTheme {
+    SaveColorScheme(Box<crate::config::ColorScheme>),
+    DeleteColorScheme {
         id: String,
     },
     RefreshCaptureSources,

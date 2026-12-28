@@ -74,8 +74,8 @@ impl AppPaths {
         self.data_dir.join("user_overrides.toml")
     }
 
-    /// Directory holding user-created custom theme JSON files (`<config_dir>/themes`).
-    pub fn themes_dir(&self) -> PathBuf {
+    /// Directory holding user-created color scheme JSON files (`<config_dir>/themes`).
+    pub fn color_schemes_dir(&self) -> PathBuf {
         self.config_dir.join("themes")
     }
 

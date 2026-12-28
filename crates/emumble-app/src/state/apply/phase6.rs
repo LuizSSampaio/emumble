@@ -22,11 +22,11 @@ pub(super) fn apply_phase6_event(state: &mut AppState, event: AppEvent) -> bool 
             }
             changed
         }
-        AppEvent::CustomThemesUpdated(themes) => {
-            if state.custom_themes == themes {
+        AppEvent::ColorSchemesUpdated(schemes) => {
+            if state.color_schemes == schemes {
                 false
             } else {
-                state.custom_themes = themes;
+                state.color_schemes = schemes;
                 true
             }
         }
