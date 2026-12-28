@@ -35,8 +35,8 @@ pub use models::{
     ModerationState, NotificationCenterState, NotificationToast, PANEL_RESIZE_HANDLE_SUFFIX,
     PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, QuickConnectForm,
     SettingsPanelState, SettingsSearch, SettingsTab, SharePickerState, StageLayout, StreamControl,
-    ThemeEditorState, UiEffect, VideoStageState, panel_resize_handle_key, sanitize_panel_size,
-    unique_theme_id,
+    ThemeEditorState, UiEffect, VideoStageState, panel_group_panel_space, panel_resize_handle_key,
+    sanitize_panel_size, unique_theme_id,
 };
 pub use render::{render, render_with_frames, view};
 
