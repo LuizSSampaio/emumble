@@ -33,9 +33,9 @@ stroke_icon!(
     r#"<path d="M2.75 8.75V8a5.25 5.25 0 0 1 10.5 0v.75" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="2" y="8" width="3" height="5.25" rx="1.25" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="11" y="8" width="3" height="5.25" rx="1.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 2.5l11 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>"#
 );
 stroke_icon!(
-    BOOKMARK,
-    "shell-bookmark",
-    r#"<path d="M4 2.25h8a1 1 0 0 1 1 1V14l-5-3-5 3V3.25a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>"#
+    CONNECT,
+    "shell-connect",
+    r#"<path d="M6 2.25v3M10 2.25v3M4.5 5.25h7v2a3.5 3.5 0 0 1-7 0zM8 10.75v3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
 );
 stroke_icon!(
     SCREEN_SHARE,

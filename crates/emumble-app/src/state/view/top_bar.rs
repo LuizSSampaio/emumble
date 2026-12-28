@@ -6,7 +6,7 @@ use rune::{El, row, text};
 
 use super::super::{AppState, UiAction};
 use super::icons;
-use super::widgets::{badge, icon_hover_button};
+use super::widgets::{badge, icon_hover_button, primary_icon_button};
 
 pub(super) fn render(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -57,14 +57,16 @@ pub(super) fn render(s: &AppState) -> El {
                         .font(type_::TITLE)
                         .color(t.text),
                 )
-                .child(icon_hover_button(
-                    "connect-bookmarks-button",
-                    "connect-bookmarks-icon",
-                    "Connect / Bookmarks",
-                    &icons::BOOKMARK,
-                    theme::current_accent(0),
-                    UiAction::OpenBookmarks,
-                ))
+                .child(
+                    primary_icon_button(
+                        "connect-bookmarks-button",
+                        "connect-bookmarks-icon",
+                        "Connect",
+                        &icons::CONNECT,
+                        UiAction::OpenBookmarks,
+                    )
+                    .help("Connect to a server or manage saved bookmarks"),
+                )
                 .child(badge(
                     "server-channel-status",
                     status,
