@@ -10,9 +10,25 @@ use rune::{Color, El, col, el, row, text};
 use super::super::super::super::theme;
 use super::super::super::super::theme::AppearanceChoice;
 use super::super::super::super::{AppState, UiAction};
-use super::controls::{Filter, secondary_button, setting_row, space, update_choice};
+use super::controls::{Filter, secondary_button, section, setting_row, space, update_choice};
 
-pub(super) fn rows(s: &AppState, draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
+pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
+    let draft = s.settings_panel.draft.clone();
+    let mut out = Vec::new();
+    if let Some(appearance) = section(
+        "settings-appearance-section",
+        "Theme & Layout",
+        rows(s, &draft, filter),
+    ) {
+        out.push(appearance);
+    }
+    if let Some(editor) = super::color_scheme_editor::section(s, filter) {
+        out.push(editor);
+    }
+    out
+}
+
+fn rows(s: &AppState, draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
     let themes = theme_picker(draft);
     let color_schemes = color_scheme_picker(s, draft);
     let mut densities = row()

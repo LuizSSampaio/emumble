@@ -1,5 +1,7 @@
 //! Shared controls, section cards, and search filtering for the Settings popup.
 
+use std::cell::Cell;
+
 use emumble_core::AppSettingsSnapshot;
 use rune::tok::{self, type_};
 use rune::{Color, El, col, el, row, text};
@@ -8,8 +10,10 @@ use super::super::super::super::theme;
 use super::super::super::super::{AppState, UiAction};
 
 /// Case-insensitive multi-term filter over setting labels, descriptions, and keywords.
+#[derive(Clone)]
 pub(crate) struct Filter {
     terms: Vec<String>,
+    matched: Cell<usize>,
 }
 
 impl Filter {
@@ -19,11 +23,34 @@ impl Filter {
                 .split_whitespace()
                 .map(|term| term.to_lowercase())
                 .collect(),
+            matched: Cell::new(0),
+        }
+    }
+
+    pub(crate) fn match_all() -> Self {
+        Self {
+            terms: Vec::new(),
+            matched: Cell::new(0),
+        }
+    }
+
+    pub(crate) fn for_page(&self) -> Self {
+        Self {
+            terms: self.terms.clone(),
+            matched: Cell::new(0),
         }
     }
 
     pub(crate) fn is_active(&self) -> bool {
         !self.terms.is_empty()
+    }
+
+    pub(crate) fn matched_count(&self) -> usize {
+        self.matched.get()
+    }
+
+    fn record_match(&self) {
+        self.matched.set(self.matched.get() + 1);
     }
 
     pub(crate) fn matches(&self, parts: &[&str]) -> bool {
@@ -93,6 +120,7 @@ pub(crate) fn setting_row(
     if !filter.matches(&haystack) {
         return None;
     }
+    filter.record_match();
     let t = theme::current_theme();
     let mut info = col()
         .key(format!("{key}-info"))

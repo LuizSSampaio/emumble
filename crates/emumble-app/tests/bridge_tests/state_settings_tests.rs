@@ -31,12 +31,12 @@ fn settings_search_state_and_tab_selection_behave() {
     assert!(state.settings_panel.search.is_empty());
     assert!(!state.dispatch(UiAction::ClearSettingsSearch));
     state.settings_panel.search.set("vbr");
-    assert!(state.dispatch(UiAction::SelectSettingsTab(SettingsTab::Interface)));
-    assert_eq!(state.settings_panel.tab, SettingsTab::Interface);
+    assert!(state.dispatch(UiAction::SelectSettingsTab(SettingsTab::Appearance)));
+    assert_eq!(state.settings_panel.tab, SettingsTab::Appearance);
     assert!(state.settings_panel.search.is_empty());
-    assert!(!state.dispatch(UiAction::SelectSettingsTab(SettingsTab::Interface)));
+    assert!(!state.dispatch(UiAction::SelectSettingsTab(SettingsTab::Appearance)));
     state.settings_panel.search.set("x");
-    assert!(state.dispatch(UiAction::SelectSettingsTab(SettingsTab::Interface)));
+    assert!(state.dispatch(UiAction::SelectSettingsTab(SettingsTab::Appearance)));
     assert!(state.settings_panel.search.is_empty());
     // Reopening keeps the draft, clearing transient search.
     state.settings_panel.search.set("stale");

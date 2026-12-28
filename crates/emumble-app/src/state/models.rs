@@ -20,7 +20,7 @@ pub use panels::{
 };
 pub use setup_wizard::{SetupWizardState, SetupWizardStep};
 pub use shell::{
-    BookmarkCredentialDraft, BookmarkEditor, IdentityManagerState, QuickConnectForm,
+    BookmarkCredentialDraft, BookmarkEditor, IdentityManagerState, QuickConnectForm, SettingsGroup,
     SettingsPanelState, SettingsSearch, SettingsTab, UiEffect,
 };
 pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};

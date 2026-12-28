@@ -34,10 +34,10 @@ pub use models::{
     IdentityManagerState, KickBanDialog, LocalUserControl, MAX_NOTIFICATION_TOASTS, MAX_PANEL_SIZE,
     MIN_PANEL_SIZE, ModerationState, NotificationCenterState, NotificationToast,
     PANEL_RESIZE_HANDLE_SUFFIX, PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState,
-    QuickConnectForm, SettingsPanelState, SettingsSearch, SettingsTab, SetupWizardState,
-    SetupWizardStep, SharePickerState, StageLayout, StreamControl, UiEffect, VideoStageState,
-    contrast_report, panel_group_panel_space, panel_resize_handle_key, sanitize_panel_size,
-    unique_color_scheme_id,
+    QuickConnectForm, SettingsGroup, SettingsPanelState, SettingsSearch, SettingsTab,
+    SetupWizardState, SetupWizardStep, SharePickerState, StageLayout, StreamControl, UiEffect,
+    VideoStageState, contrast_report, panel_group_panel_space, panel_resize_handle_key,
+    sanitize_panel_size, unique_color_scheme_id,
 };
 pub use render::{render, render_with_frames, view};
 

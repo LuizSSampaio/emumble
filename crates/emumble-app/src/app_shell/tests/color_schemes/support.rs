@@ -75,8 +75,8 @@ pub(super) fn replace_text(rt: &mut Runtime<AppState>, key: &str, text: &str) {
     type_text(rt, text);
 }
 
-pub(super) fn open_interface(rt: &mut Runtime<AppState>) {
+pub(super) fn open_appearance(rt: &mut Runtime<AppState>) {
     super::super::helpers::open_settings(rt);
-    super::super::helpers::click_key(rt, "settings-tab-interface");
+    super::super::helpers::click_key(rt, "settings-tab-appearance");
     rt.frame(0.0);
 }

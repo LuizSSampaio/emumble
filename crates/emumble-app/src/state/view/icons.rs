@@ -242,3 +242,28 @@ stroke_icon!(
     "shell-exit",
     r#"<path d="M9.5 2.25H4A1.25 1.25 0 0 0 2.75 3.5v9A1.25 1.25 0 0 0 4 13.75h5.5M7 8h6.25M10.75 5.5L13.25 8l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
 );
+stroke_icon!(
+    SEARCH,
+    "shell-search",
+    r#"<circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>"#
+);
+stroke_icon!(
+    PALETTE,
+    "shell-palette",
+    r#"<path d="M8 1.75a6.25 6.25 0 1 0 0 12.5c.9 0 1.5-.6 1.5-1.4 0-.4-.15-.75-.4-1.05-.25-.3-.4-.65-.4-1.05 0-.85.7-1.5 1.55-1.5h1.1a2.9 2.9 0 0 0 2.9-2.9C14.25 3.75 11.45 1.75 8 1.75z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="5" cy="6.5" r=".8" fill="currentColor"/><circle cx="8" cy="4.75" r=".8" fill="currentColor"/><circle cx="11" cy="6.25" r=".8" fill="currentColor"/><circle cx="4.75" cy="9.75" r=".8" fill="currentColor"/>"#
+);
+stroke_icon!(
+    KEYBOARD,
+    "shell-keyboard",
+    r#"<rect x="1.75" y="4" width="12.5" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 7h.1M6.5 7h.1M9 7h.1M11.5 7h.1M5 9.75h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#
+);
+stroke_icon!(
+    WINDOW,
+    "shell-window",
+    r#"<rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6h12M4.25 4.25h.1M6 4.25h.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#
+);
+stroke_icon!(
+    SLIDERS,
+    "shell-sliders",
+    r#"<path d="M3 4.5h10M3 8h10M3 11.5h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5.5" cy="4.5" r="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="10.5" cy="8" r="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="6.5" cy="11.5" r="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/>"#
+);

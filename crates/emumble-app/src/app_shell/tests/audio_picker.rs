@@ -254,7 +254,7 @@ fn picker_transient_state_resets_when_dismissed_or_saved() {
         Some(AudioDeviceDirectionDto::Input)
     );
     assert!(rt.state.dispatch(UiAction::SelectSettingsTab(
-        emumble_app::state::SettingsTab::VoiceTransmission
+        emumble_app::state::SettingsTab::Appearance
     )));
     assert_eq!(rt.state.settings_panel.audio_picker, None);
 

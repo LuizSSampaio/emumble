@@ -249,7 +249,7 @@ fn wizard_close_keeps_first_use_state_and_can_reopen_from_settings() {
 
     let mut rt = shell_runtime(AppState::default());
     open_settings(&mut rt);
-    click_key(&mut rt, "settings-tab-interface");
+    click_key(&mut rt, "settings-tab-general");
     rt.state.settings_panel.search.set("setup wizard");
     rt.frame(0.0);
     let keys = element_keys(&rt);

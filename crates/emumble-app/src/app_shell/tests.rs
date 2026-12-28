@@ -18,6 +18,7 @@ mod helpers;
 mod icons;
 mod notifications;
 mod popup;
+mod settings_organization;
 mod setup_wizard;
 mod setup_wizard_startup;
 mod shortcuts;

@@ -12,7 +12,7 @@ fn debug_advanced_settings_toggle_hidden_audio_and_summary_panels() {
     };
     let mut rt = shell_runtime(state);
     open_settings(&mut rt);
-    click_key(&mut rt, "settings-tab-interface");
+    click_key(&mut rt, "settings-tab-advanced");
     rt.state.settings_panel.search.set("debug");
     rt.frame(0.0);
 
@@ -85,5 +85,5 @@ fn debug_advanced_settings_toggle_hidden_audio_and_summary_panels() {
             "panel {panel} should hide after disable"
         );
     }
-    assert_eq!(rt.state.settings_panel.tab, SettingsTab::Interface);
+    assert_eq!(rt.state.settings_panel.tab, SettingsTab::Advanced);
 }
