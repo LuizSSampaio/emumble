@@ -10,6 +10,7 @@ use support::*;
 
 mod editor;
 mod support;
+mod tools;
 
 #[test]
 fn color_scheme_renders_variant_for_active_theme_and_native_scheme_follows_theme() {

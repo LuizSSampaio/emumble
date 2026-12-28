@@ -84,6 +84,9 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         | UiAction::OpenColorSchemeEditor(_)
         | UiAction::CloseColorSchemeEditor
         | UiAction::SetColorSchemeEditorVariant(_)
+        | UiAction::ColorSchemeEditorCopyOtherVariant
+        | UiAction::ColorSchemeEditorResetVariant
+        | UiAction::ColorSchemeEditorApplyPreset(_)
         | UiAction::SaveColorScheme
         | UiAction::DeleteColorScheme(_)) => color_schemes::dispatch(state, action),
         UiAction::CheckForUpdates => {

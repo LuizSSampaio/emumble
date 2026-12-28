@@ -51,6 +51,18 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             };
             editor.set_variant(kind)
         }
+        UiAction::ColorSchemeEditorCopyOtherVariant => state
+            .color_scheme_editor
+            .as_mut()
+            .is_some_and(ColorSchemeEditorState::copy_other_variant),
+        UiAction::ColorSchemeEditorResetVariant => state
+            .color_scheme_editor
+            .as_mut()
+            .is_some_and(ColorSchemeEditorState::reset_variant),
+        UiAction::ColorSchemeEditorApplyPreset(preset_id) => state
+            .color_scheme_editor
+            .as_mut()
+            .is_some_and(|editor| editor.apply_preset(&preset_id)),
         UiAction::SaveColorScheme => save_scheme(state),
         UiAction::DeleteColorScheme(id) => delete_scheme(state, &id),
         _ => unreachable!("non-color-scheme action routed to settings::color_schemes"),
