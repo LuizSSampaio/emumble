@@ -6,7 +6,10 @@ use rune::tok::{self, type_};
 use rune::{El, ScrollSpec, col, row, text};
 
 use super::super::super::super::{AppState, UiAction};
-use super::super::super::widgets::{button, input_row, line, popup_shell, text_field};
+use super::super::super::icons;
+use super::super::super::widgets::{
+    button, input_row, line, popup_shell, primary_icon_button, text_field,
+};
 
 pub(super) fn render(s: &AppState) -> Option<El> {
     let mut body = Vec::new();
@@ -179,9 +182,11 @@ fn render_credential(
                 .font(type_::LABEL)
                 .color(t.text),
         )
-        .child(button(
+        .child(primary_icon_button(
             &key,
+            &format!("{key}-icon"),
             "Connect",
+            &icons::CONNECT,
             UiAction::ConnectBookmarkCredential {
                 id: bookmark_id.clone(),
                 index,
@@ -264,9 +269,11 @@ fn render_quick_connect(s: &AppState) -> El {
     if let Some(err) = &form.error {
         quick = quick.child(line("quick-connect-error", err.clone(), false));
     }
-    quick.child(button(
+    quick.child(primary_icon_button(
         "quick-connect-button",
+        "quick-connect-button-icon",
         "Connect",
+        &icons::CONNECT,
         UiAction::ConnectQuick,
     ))
 }

@@ -1,78 +1,16 @@
 //! Shared small builders for the Rune shell views.
 
+mod buttons;
+
+pub(super) use buttons::{
+    button, close_button, icon_action, icon_button, icon_hover_button, primary_icon_button,
+};
+
 use super::super::theme;
-use super::icons;
 use rune::tok::{self, type_};
 use rune::{Color, El, Icon, TextEdit, Tx, col, el, icon, row, text, text_input};
 
 use crate::state::{AppState, UiAction};
-
-fn button_shell(key: &str, action: UiAction) -> El {
-    let t = theme::current_theme();
-    el().key(key.to_owned())
-        .px(theme::current_space(tok::space::S3))
-        .py(theme::current_space(tok::space::S1))
-        .radius(tok::radius::SM)
-        .fill(t.control_track)
-        .border(1.0, t.card_border)
-        .on_press(move |s: &mut AppState| {
-            s.dispatch(action.clone());
-        })
-}
-
-pub(super) fn button(key: &str, label: impl Into<String>, action: UiAction) -> El {
-    button_shell(key, action).child(
-        text(label.into())
-            .font(type_::LABEL)
-            .color(theme::current_theme().text),
-    )
-}
-
-pub(super) fn icon_button(
-    key: &str,
-    icon_key: &str,
-    label: impl Into<String>,
-    glyph: &'static Icon,
-    icon_color: Color,
-    action: UiAction,
-) -> El {
-    button_shell(key, action)
-        .gap(theme::current_space(tok::space::S1))
-        .items_center()
-        .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
-        .child(
-            text(label.into())
-                .font(type_::LABEL)
-                .color(theme::current_theme().text),
-        )
-}
-
-pub(super) fn icon_action(
-    key: &str,
-    icon_key: &str,
-    glyph: &'static Icon,
-    icon_color: Color,
-    action: UiAction,
-) -> El {
-    button_shell(key, action)
-        .items_center()
-        .justify_center()
-        .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
-}
-
-pub(super) fn icon_hover_button(
-    key: &str,
-    icon_key: &str,
-    label: impl Into<String>,
-    glyph: &'static Icon,
-    icon_color: Color,
-    action: UiAction,
-) -> El {
-    let label = label.into();
-    icon_action(key, icon_key, glyph, icon_color, action)
-        .label(label.clone())
-        .help(label)
-}
 
 fn badge_shell(key: &str, color: Color, fill: Color) -> El {
     row()
@@ -108,17 +46,6 @@ pub(super) fn icon_badge(
                 .font(type_::MONO_CAPTION.mono())
                 .color(color),
         )
-}
-
-pub(super) fn close_button(key: &str, action: UiAction) -> El {
-    icon_button(
-        key,
-        &format!("{key}-icon"),
-        "Close",
-        &icons::CLOSE,
-        theme::current_accent(2),
-        action,
-    )
 }
 
 pub(super) fn card(key: &str, title: impl Into<String>, children: Vec<El>) -> El {

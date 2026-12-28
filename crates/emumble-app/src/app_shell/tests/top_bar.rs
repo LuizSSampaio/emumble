@@ -1,13 +1,12 @@
-//! Headless tests for top bar icon-only controls, hover labels, and disconnect.
+//! Headless tests for top bar controls, hover labels, and disconnect.
 
 use emumble_app::state::AppState;
 use emumble_core::{BackendCommand, ConnectionPhase};
-use rune::{ElementInfo, Runtime};
+use rune::{ElementInfo, Runtime, tok};
 
 use super::helpers::{click_key, shell_runtime};
 
-const TOP_BAR_BUTTONS: [(&str, &str); 6] = [
-    ("connect-bookmarks-button", "Connect / Bookmarks"),
+const TOP_BAR_ICON_BUTTONS: [(&str, &str); 5] = [
     ("self-mute-button", "Self Mute"),
     ("self-deafen-button", "Self Deafen"),
     ("share-screen-button", "Share Screen"),
@@ -42,11 +41,44 @@ fn assert_icon_only_top_bar_button(rt: &Runtime<AppState>, key: &str, label: &st
 }
 
 #[test]
-fn top_bar_controls_are_icons_with_delayed_hover_labels() {
+fn connect_button_is_a_labeled_primary_action() {
+    let mut rt = shell_runtime(AppState::default());
+    rt.frame(0.0);
+    let elements = rt.elements();
+    let idx = elements
+        .iter()
+        .position(|el| el.key.as_deref() == Some("connect-bookmarks-button"))
+        .expect("missing connect button");
+    let button = &elements[idx];
+    assert_eq!(button.role, "button");
+    assert_eq!(button.label.as_deref(), Some("Connect"));
+    assert_eq!(
+        button.help.as_deref(),
+        Some("Connect to a server or manage saved bookmarks")
+    );
+    assert_eq!(button.fill, tok::accent(4, true));
+    let children: Vec<&ElementInfo> = elements
+        .iter()
+        .filter(|el| el.parent == Some(idx))
+        .collect();
+    let icon = children
+        .iter()
+        .find(|el| el.role == "icon")
+        .expect("connect button should show a connect icon");
+    assert_eq!(icon.key.as_deref(), Some("connect-bookmarks-icon"));
+    let label = children
+        .iter()
+        .find(|el| el.role == "text")
+        .expect("connect button should show a visible Connect label");
+    assert_eq!(label.text.as_deref(), Some("Connect"));
+}
+
+#[test]
+fn top_bar_icon_controls_have_delayed_hover_labels() {
     let mut rt = shell_runtime(AppState::default());
     rt.frame(0.0);
 
-    for (key, label) in TOP_BAR_BUTTONS {
+    for (key, label) in TOP_BAR_ICON_BUTTONS {
         assert_icon_only_top_bar_button(&rt, key, label);
     }
 
