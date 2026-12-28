@@ -12,7 +12,7 @@ use super::super::super::models::message_length_status;
 use super::super::super::theme;
 use super::super::super::{AppState, UiAction};
 use super::super::icons;
-use super::super::widgets::{icon_action, icon_button, line};
+use super::super::widgets::{icon_hover_button, line};
 
 pub(super) fn render_composer(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -58,21 +58,7 @@ pub(super) fn render_composer(s: &AppState) -> El {
                 }),
         )
         .child(attach_image_button())
-        .child(icon_action(
-            "chat-recall-older",
-            "chat-recall-older-icon",
-            &icons::ARROW_UP,
-            t.text_secondary,
-            UiAction::RecallOlder,
-        ))
-        .child(icon_action(
-            "chat-recall-newer",
-            "chat-recall-newer-icon",
-            &icons::ARROW_DOWN,
-            t.text_secondary,
-            UiAction::RecallNewer,
-        ))
-        .child(icon_button(
+        .child(icon_hover_button(
             "chat-send-button",
             "chat-send-button-icon",
             "Send",
@@ -81,14 +67,11 @@ pub(super) fn render_composer(s: &AppState) -> El {
             UiAction::SendChat,
         ));
 
-    if let Some(limit) = max_length.filter(|&limit| limit > 0) {
+    if too_long && let Some(limit) = max_length {
         composer = composer.child(line(
             "chat-length-warning",
-            format!(
-                "{used}/{limit} characters{}",
-                if too_long { " — over limit" } else { "" }
-            ),
-            !too_long,
+            format!("{used}/{limit} characters — over limit"),
+            false,
         ));
     }
     composer

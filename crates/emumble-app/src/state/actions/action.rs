@@ -137,8 +137,6 @@ pub enum UiAction {
         bytes: Vec<u8>,
     },
     SetComposer(String),
-    RecallOlder,
-    RecallNewer,
     WatchStream {
         stream_id: String,
         password: Option<String>,
