@@ -189,6 +189,30 @@ impl AppState {
         self.panels.set_size(panel_id, size)
     }
 
+    /// Records the laid-out extent of a resizable panel group.
+    pub fn set_panel_group_extent(&mut self, group_key: &str, extent: f32) -> bool {
+        self.panels.set_group_extent(group_key, extent)
+    }
+
+    /// Returns the last recorded extent of a resizable panel group.
+    pub fn panel_group_extent(&self, group_key: &str) -> Option<f32> {
+        self.panels.group_extent(group_key)
+    }
+
+    /// Moves the divisor between adjacent panel group members by `delta` points.
+    pub fn resize_panel_divider(
+        &mut self,
+        group_key: &str,
+        panel_ids: &[String],
+        divider_index: usize,
+        start_a: f32,
+        start_b: f32,
+        delta: f32,
+    ) -> bool {
+        self.panels
+            .resize_divider(group_key, panel_ids, divider_index, start_a, start_b, delta)
+    }
+
     /// Resizes a panel by a relative delta from its current size.
     pub fn resize_panel_by(&mut self, panel_id: &str, delta: f32) -> bool {
         self.panels.resize_by(panel_id, delta)
