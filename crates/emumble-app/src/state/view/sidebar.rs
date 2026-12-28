@@ -10,7 +10,7 @@ use rune::{El, col, icon, row, spacer, text};
 use super::super::{AppState, ContextTarget, UiAction};
 mod users;
 use super::icons;
-use super::widgets::{icon_action, icon_badge, icon_button, line};
+use super::widgets::{icon_badge, icon_button, line};
 
 pub(super) fn render(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -118,23 +118,13 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
             s.dispatch(UiAction::JoinChannel(channel_id));
         })
         .on_secondary_press(
-            move |s: &mut AppState, _press: rune::PointerPress, _tx: &mut rune::Tx| {
-                s.dispatch(UiAction::OpenContextMenu(ContextTarget::Channel(
-                    channel_id,
-                )));
+            move |s: &mut AppState, press: rune::PointerPress, _tx: &mut rune::Tx| {
+                s.dispatch(UiAction::OpenContextMenuAt {
+                    target: ContextTarget::Channel(channel_id),
+                    position: [press.x, press.y],
+                });
             },
         )
-        .child(icon_action(
-            &format!("channel-toggle-{channel_id}"),
-            &format!("channel-toggle-{channel_id}-icon"),
-            if expanded {
-                &icons::CHEVRON_DOWN
-            } else {
-                &icons::CHEVRON_RIGHT
-            },
-            t.text_secondary,
-            UiAction::ToggleChannelExpanded(channel_id),
-        ))
         .child(
             text(format!("{}{}", "  ".repeat(depth), channel.name))
                 .key(format!("channel-name-{channel_id}"))

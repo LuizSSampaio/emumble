@@ -46,6 +46,7 @@ impl AppState {
             | UiAction::ShowChannelInfo(_)
             | UiAction::CloseChannelInfo
             | UiAction::OpenContextMenu(_)
+            | UiAction::OpenContextMenuAt { .. }
             | UiAction::CloseContextMenu
             | UiAction::SetLocalUserVolume { .. }
             | UiAction::SetLocalUserMuted { .. }

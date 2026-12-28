@@ -104,5 +104,8 @@ pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> E
     if let Some(toasts) = notifications::render_toasts(s) {
         root = root.child(toasts);
     }
+    if let Some(menu) = context_menu::render(s) {
+        root = root.child(menu);
+    }
     root
 }

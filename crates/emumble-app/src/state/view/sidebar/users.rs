@@ -38,10 +38,11 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
             },
         )
         .on_secondary_press(
-            move |s: &mut AppState, _press: rune::PointerPress, _tx: &mut rune::Tx| {
-                s.dispatch(UiAction::OpenContextMenu(
-                    super::super::super::ContextTarget::User(session),
-                ));
+            move |s: &mut AppState, press: rune::PointerPress, _tx: &mut rune::Tx| {
+                s.dispatch(UiAction::OpenContextMenuAt {
+                    target: super::super::super::ContextTarget::User(session),
+                    position: [press.x, press.y],
+                });
             },
         )
         .on_double_press(move |s: &mut AppState| {

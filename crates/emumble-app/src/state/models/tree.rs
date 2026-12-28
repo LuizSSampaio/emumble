@@ -40,10 +40,26 @@ pub enum ContextTarget {
     Channel(u32),
 }
 
-/// Open right-click context menu target.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Open right-click context menu target and pointer anchor in window points.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContextMenuState {
     pub target: ContextTarget,
+    pub position: [f32; 2],
+}
+
+impl ContextMenuState {
+    pub fn new(target: ContextTarget, position: [f32; 2]) -> Self {
+        Self {
+            target,
+            position: [finite_position(position[0]), finite_position(position[1])],
+        }
+    }
+}
+
+impl Eq for ContextMenuState {}
+
+fn finite_position(value: f32) -> f32 {
+    if value.is_finite() { value } else { 0.0 }
 }
 
 /// Per-user local volume and mute state mirrored from UI actions/mixer telemetry.
