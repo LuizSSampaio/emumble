@@ -51,7 +51,7 @@ impl AuxiliaryAudioTrack for PreviewToneTrack {
             pair[1] = sample;
             *phase = (*phase + step) % TAU;
         }
-        if out_interleaved.len() % 2 != 0 {
+        if !out_interleaved.len().is_multiple_of(2) {
             out_interleaved[frames * 2] = 0.0;
         }
         frames * 2
