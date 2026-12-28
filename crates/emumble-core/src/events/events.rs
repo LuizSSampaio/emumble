@@ -106,7 +106,7 @@ pub enum AppEvent {
     },
     BookmarksUpdated(Vec<ServerBookmark>),
     SettingsUpdated(super::settings_dto::AppSettingsSnapshot),
-    CustomThemesUpdated(Vec<crate::config::CustomTheme>),
+    ColorSchemesUpdated(Vec<crate::config::ColorScheme>),
     UpdateStatusChanged(super::update_dto::UpdateStatusDto),
     CaptureSourcesUpdated {
         sources: Vec<super::settings_dto::CaptureSourceDto>,

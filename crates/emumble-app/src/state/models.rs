@@ -1,16 +1,17 @@
 //! Pure UI state models for the Phase 6 Rune shell.
 
 mod chat;
+mod color_scheme_editor;
 mod notifications;
 mod panels;
 mod setup_wizard;
 mod shell;
 mod shell_fields;
 mod stage;
-mod theme_editor;
 mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
+pub use color_scheme_editor::{ColorSchemeEditorState, unique_color_scheme_id};
 pub use notifications::{MAX_NOTIFICATION_TOASTS, NotificationCenterState, NotificationToast};
 pub use panels::{
     DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, MIN_PANEL_SIZE, PANEL_RESIZE_HANDLE_SUFFIX,
@@ -23,7 +24,6 @@ pub use shell::{
     SettingsPanelState, SettingsSearch, SettingsTab, UiEffect,
 };
 pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};
-pub use theme_editor::{ThemeEditorState, unique_theme_id};
 pub use tree::{
     ChannelEditorState, ChannelTreeState, ContextMenuState, ContextTarget, KickBanDialog,
     LocalUserControl, ModerationState,

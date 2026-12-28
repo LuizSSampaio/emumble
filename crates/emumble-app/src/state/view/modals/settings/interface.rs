@@ -1,7 +1,6 @@
 //! Interface theme, density, shortcuts, and tray sections for the Settings popup.
 
 use emumble_core::AppSettingsSnapshot;
-use emumble_core::config::UiDensity;
 use rune::tok::{self, type_};
 use rune::{El, row, text};
 
@@ -17,11 +16,11 @@ pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     if let Some(appearance) = section(
         "settings-appearance-section",
         "Appearance",
-        appearance_rows(s, &draft, filter),
+        super::appearance::rows(s, &draft, filter),
     ) {
         out.push(appearance);
     }
-    if let Some(editor) = super::theme_editor::section(s, filter) {
+    if let Some(editor) = super::color_scheme_editor::section(s, filter) {
         out.push(editor);
     }
     if let Some(shortcuts) = section(
@@ -56,68 +55,6 @@ pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
         out.push(notifications);
     }
     out
-}
-
-fn appearance_rows(s: &AppState, draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
-    let themes = super::themes::picker(s, draft);
-    let mut densities = row()
-        .key("settings-density-options")
-        .gap(space(tok::space::S1));
-    for (density, label, key) in [
-        (UiDensity::Compact, "Compact", "compact"),
-        (UiDensity::Standard, "Standard", "standard"),
-    ] {
-        let mut next = draft.clone();
-        next.ui.density = density;
-        densities = densities.child(update_choice(
-            &format!("settings-density-{key}"),
-            label,
-            draft.ui.density == density,
-            next,
-        ));
-    }
-    let current = draft
-        .ui
-        .custom_theme
-        .as_deref()
-        .and_then(|id| s.custom_themes.iter().find(|theme| theme.id == id))
-        .map(|theme| format!("{} (custom)", theme.name))
-        .unwrap_or_else(|| format!("{:?}", draft.ui.theme));
-    vec![
-        setting_row(
-            "settings-ui-theme",
-            filter,
-            "Theme",
-            &format!(
-                "Current: {current}. Hover a theme to preview it live; save to apply. Custom themes are stored as JSON."
-            ),
-            &[
-                "theme",
-                "themes",
-                "appearance",
-                "dark",
-                "light",
-                "system",
-                "color",
-                "custom",
-                "json",
-                "hover",
-                "preview",
-            ],
-            themes,
-        ),
-        setting_row(
-            "settings-ui-density",
-            filter,
-            "Layout density",
-            &format!(
-                "Current: {:?}. Compact reduces padding and gaps throughout the shell.",
-                draft.ui.density
-            ),
-            &["density", "spacing", "compact", "layout", "appearance"],
-            densities,
-        ),
-    ]
 }
 
 fn shortcut_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {

@@ -1,6 +1,7 @@
 //! UI action enum dispatched into [`AppState`](super::AppState).
 
-use emumble_core::config::{ThemeAppearance, ThemeChoice, VdoEncoderPreference, VdoPreset};
+use super::super::theme::AppearanceChoice;
+use emumble_core::config::{ThemeVariantKind, VdoEncoderPreference, VdoPreset};
 use emumble_core::{
     AppSettingsSnapshot, AudioDeviceDirectionDto, CaptureSourceDto, ClientCertAlgorithmDto,
     IdentityFormatDto, IdentityId, MumbleBanEntry, ServerId,
@@ -201,14 +202,14 @@ pub enum UiAction {
     UpdateSettingsDraft(Box<AppSettingsSnapshot>),
     SaveSettings,
     ResetSettingsDraft,
-    PreviewTheme(ThemeChoice),
-    ClearThemePreview(ThemeChoice),
-    OpenNewThemeEditor,
-    OpenThemeEditor(String),
-    CloseThemeEditor,
-    SetThemeEditorAppearance(ThemeAppearance),
-    SaveCustomTheme,
-    DeleteCustomTheme(String),
+    PreviewAppearance(AppearanceChoice),
+    ClearAppearancePreview(AppearanceChoice),
+    OpenNewColorSchemeEditor,
+    OpenColorSchemeEditor(String),
+    CloseColorSchemeEditor,
+    SetColorSchemeEditorVariant(ThemeVariantKind),
+    SaveColorScheme,
+    DeleteColorScheme(String),
     CheckForUpdates,
     InstallUpdate,
     TogglePttCapture,

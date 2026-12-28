@@ -228,9 +228,11 @@ impl fmt::Debug for BackendCommand {
             Self::ApplyUiSettings(settings) => {
                 f.debug_tuple("ApplyUiSettings").field(settings).finish()
             }
-            Self::SaveCustomTheme(theme) => f.debug_tuple("SaveCustomTheme").field(theme).finish(),
-            Self::DeleteCustomTheme { id } => {
-                f.debug_struct("DeleteCustomTheme").field("id", id).finish()
+            Self::SaveColorScheme(scheme) => {
+                f.debug_tuple("SaveColorScheme").field(scheme).finish()
+            }
+            Self::DeleteColorScheme { id } => {
+                f.debug_struct("DeleteColorScheme").field("id", id).finish()
             }
             Self::RefreshCaptureSources => f.write_str("RefreshCaptureSources"),
             Self::CheckForUpdates { auto_install } => f

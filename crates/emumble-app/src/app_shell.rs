@@ -253,7 +253,7 @@ pub(crate) fn poll_shell(ui: &mut AppState, _t: f64, tx: &mut Tx) -> bool {
 
 fn poll_runtime(runtime: &mut ShellRuntime, ui: &mut AppState, tx: &mut Tx) -> bool {
     let mut changed = false;
-    let scheme = state::theme::color_scheme_for_selection(&ui.settings.ui, &ui.custom_themes);
+    let scheme = state::theme::color_scheme_for_selection(&ui.settings.ui);
     if runtime.applied_scheme != Some(scheme) {
         tx.set_color_scheme(scheme);
         runtime.applied_scheme = Some(scheme);

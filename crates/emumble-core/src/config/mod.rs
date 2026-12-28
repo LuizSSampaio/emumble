@@ -1,9 +1,9 @@
 pub mod audio;
 pub mod bookmarks;
+pub mod color_schemes;
 pub mod identity;
 pub mod migration;
 pub mod overrides;
-pub mod themes;
 pub mod tofu;
 pub mod ui;
 mod validation;
@@ -40,6 +40,11 @@ pub use audio::{
 pub use bookmarks::{
     BookmarksFile, BookmarksStore, DEFAULT_MUMBLE_PORT, ServerBookmark, ServerCredential,
 };
+pub use color_schemes::{
+    ACCENT_COUNT, CURRENT_COLOR_SCHEME_SCHEMA_VERSION, ColorScheme, ColorSchemeLibrary,
+    ThemeColors, ThemeVariant, ThemeVariantKind, color_scheme_file_path, validate_hex_color,
+    validate_theme_id,
+};
 pub use identity::{
     ClientIdentityMeta, IdentitiesFile, IdentitiesStore, IdentityFormat, IdentityImportRequest,
     IdentityMaterial, compute_fingerprints, managed_relative_path, validate_identity_relative_path,
@@ -52,10 +57,6 @@ pub use migration::{
 pub use overrides::{
     DEFAULT_USER_VOLUME, MAX_USER_VOLUME, MIN_USER_VOLUME, UserLocalOverride, UserOverridesStore,
     clamp_user_volume, validate_user_volume,
-};
-pub use themes::{
-    ACCENT_COUNT, CURRENT_THEME_SCHEMA_VERSION, CustomTheme, ThemeAppearance, ThemeChoice,
-    ThemeColors, ThemeLibrary, theme_file_path, validate_hex_color, validate_theme_id,
 };
 pub use tofu::{
     TofuCertStore, TofuLookup, TrustedServerCert, normalize_sha1_hex, normalize_sha256_hex,

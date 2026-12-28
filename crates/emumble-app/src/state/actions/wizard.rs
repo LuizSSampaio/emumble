@@ -50,8 +50,8 @@ fn open_wizard(state: &mut AppState) -> bool {
     state.settings_panel.search.clear();
     state.settings_panel.audio_picker = None;
     state.settings_panel.ptt_capture_active = false;
-    state.theme_editor = None;
-    state.theme_preview = None;
+    state.color_scheme_editor = None;
+    state.appearance_preview = None;
     state.identity_manager.open = false;
     state.bookmarks_open = false;
     state.queue_command(BackendCommand::RefreshAudioDevices);

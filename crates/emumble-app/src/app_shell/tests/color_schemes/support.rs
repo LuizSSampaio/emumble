@@ -1,21 +1,18 @@
 use emumble_app::state::AppState;
-use emumble_app::state::theme::template_theme;
-use emumble_core::config::{CustomTheme, ThemeAppearance};
+use emumble_app::state::theme::template_color_scheme;
+use emumble_core::config::ColorScheme;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 pub(super) const DT: f64 = 1.0 / 60.0;
 
-pub(super) fn custom_theme(
-    id: &str,
-    name: &str,
-    appearance: ThemeAppearance,
-    bg: &str,
-) -> CustomTheme {
-    let mut theme = template_theme(id, name, appearance);
-    theme.colors.bg = bg.to_owned();
-    theme.accents[4] = "#a1b2c3".to_owned();
-    theme.validate().expect("valid custom theme");
-    theme
+pub(super) fn custom_scheme(id: &str, name: &str, dark_bg: &str, light_bg: &str) -> ColorScheme {
+    let mut scheme = template_color_scheme(id, name);
+    scheme.dark.colors.bg = dark_bg.to_owned();
+    scheme.dark.accents[4] = "#a1b2c3".to_owned();
+    scheme.light.colors.bg = light_bg.to_owned();
+    scheme.light.accents[4] = "#c3b2a1".to_owned();
+    scheme.validate().expect("valid color scheme");
+    scheme
 }
 
 pub(super) fn element_rect(rt: &Runtime<AppState>, key: &str) -> [f32; 4] {

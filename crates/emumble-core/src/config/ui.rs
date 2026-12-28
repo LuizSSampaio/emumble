@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::themes::validate_theme_id;
+use super::color_schemes::validate_theme_id;
 use crate::config::validation::validate_optional_control_free_text;
 use crate::error::{EmumbleError, Result};
 
@@ -29,9 +29,9 @@ pub enum UiDensity {
 pub struct UiSettings {
     #[serde(default)]
     pub theme: UiTheme,
-    /// Selected custom theme id overriding `theme` when it exists in the custom theme library.
+    /// Selected custom color scheme id; `None` uses the built-in palette.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub custom_theme: Option<String>,
+    pub color_scheme: Option<String>,
     #[serde(default)]
     pub density: UiDensity,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -64,7 +64,7 @@ impl Default for UiSettings {
     fn default() -> Self {
         Self {
             theme: UiTheme::default(),
-            custom_theme: None,
+            color_scheme: None,
             density: UiDensity::default(),
             mute_shortcut: None,
             deafen_shortcut: None,
@@ -83,7 +83,8 @@ impl Default for UiSettings {
 #[serde(default)]
 struct RawUiSettings {
     theme: UiTheme,
-    custom_theme: Option<String>,
+    #[serde(alias = "custom_theme")]
+    color_scheme: Option<String>,
     density: UiDensity,
     mute_shortcut: Option<String>,
     deafen_shortcut: Option<String>,
@@ -100,7 +101,7 @@ impl Default for RawUiSettings {
     fn default() -> Self {
         Self {
             theme: UiTheme::default(),
-            custom_theme: None,
+            color_scheme: None,
             density: UiDensity::default(),
             mute_shortcut: None,
             deafen_shortcut: None,
@@ -121,7 +122,7 @@ impl TryFrom<RawUiSettings> for UiSettings {
     fn try_from(raw: RawUiSettings) -> Result<Self> {
         let settings = Self {
             theme: raw.theme,
-            custom_theme: raw.custom_theme,
+            color_scheme: raw.color_scheme,
             density: raw.density,
             mute_shortcut: raw.mute_shortcut,
             deafen_shortcut: raw.deafen_shortcut,
@@ -143,7 +144,7 @@ impl UiSettings {
     pub fn validate(&self) -> Result<()> {
         validate_optional_control_free_text("mute_shortcut", self.mute_shortcut.as_deref())?;
         validate_optional_control_free_text("deafen_shortcut", self.deafen_shortcut.as_deref())?;
-        if let Some(id) = self.custom_theme.as_deref() {
+        if let Some(id) = self.color_scheme.as_deref() {
             validate_theme_id(id)?;
         }
         Ok(())
@@ -172,7 +173,7 @@ mod tests {
 
         let full = UiSettings {
             theme: UiTheme::System,
-            custom_theme: Some("ocean".to_owned()),
+            color_scheme: Some("ocean".to_owned()),
             density: UiDensity::Compact,
             mute_shortcut: Some("Ctrl+M".to_owned()),
             deafen_shortcut: Some("Ctrl+D".to_owned()),
@@ -199,7 +200,7 @@ mod tests {
         let partial: UiSettings =
             toml::from_str("theme = \"light\"\nfuture_ui_opt = true\n").expect("partial");
         assert_eq!(partial.theme, UiTheme::Light);
-        assert_eq!(partial.custom_theme, None);
+        assert_eq!(partial.color_scheme, None);
         assert_eq!(partial.density, UiDensity::Standard);
         assert!(!partial.minimize_to_tray_on_close);
         assert!(!partial.auto_update);
@@ -214,11 +215,14 @@ mod tests {
         assert!(!fresh.setup_wizard_completed);
 
         let custom: UiSettings =
-            toml::from_str("theme = \"dark\"\ncustom_theme = \"ocean-2\"\n").expect("custom");
-        assert_eq!(custom.custom_theme.as_deref(), Some("ocean-2"));
-        custom.validate().expect("valid custom id");
+            toml::from_str("theme = \"dark\"\ncolor_scheme = \"ocean-2\"\n").expect("scheme");
+        assert_eq!(custom.color_scheme.as_deref(), Some("ocean-2"));
+        custom.validate().expect("valid scheme id");
+        let legacy_scheme: UiSettings =
+            toml::from_str("theme = \"dark\"\ncustom_theme = \"ocean-2\"\n").expect("legacy");
+        assert_eq!(legacy_scheme.color_scheme.as_deref(), Some("ocean-2"));
         let invalid = UiSettings {
-            custom_theme: Some("../escape".to_owned()),
+            color_scheme: Some("../escape".to_owned()),
             ..UiSettings::default()
         };
         assert!(invalid.validate().is_err());

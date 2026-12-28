@@ -163,8 +163,8 @@ impl fmt::Debug for AppEvent {
             Self::SettingsUpdated(settings) => {
                 f.debug_tuple("SettingsUpdated").field(settings).finish()
             }
-            Self::CustomThemesUpdated(themes) => {
-                f.debug_tuple("CustomThemesUpdated").field(themes).finish()
+            Self::ColorSchemesUpdated(schemes) => {
+                f.debug_tuple("ColorSchemesUpdated").field(schemes).finish()
             }
             Self::UpdateStatusChanged(status) => {
                 f.debug_tuple("UpdateStatusChanged").field(status).finish()

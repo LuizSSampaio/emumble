@@ -1,40 +1,37 @@
-//! JSON custom theme schema, validation, and serialization.
+//! Color scheme data model, validation, and serialization.
 
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::super::ui::UiTheme;
-use crate::config::migration::{noop_json_migration, parse_json_versioned};
 use crate::error::{EmumbleError, Result};
 use crate::storage::{self, FileSensitivity};
 
-/// Current schema version for custom theme JSON documents.
-pub const CURRENT_THEME_SCHEMA_VERSION: u32 = 1;
+use super::json::parse_scheme;
 
-/// Number of accent color slots every custom theme must define.
+/// Current schema version for color scheme JSON documents.
+pub const CURRENT_COLOR_SCHEME_SCHEMA_VERSION: u32 = 2;
+
+/// Number of accent color slots every color scheme variant must define.
 pub const ACCENT_COUNT: usize = 6;
 
-/// Base appearance used for scrims, native window chrome, and fallbacks.
+/// Selects the dark or light variant of a color scheme.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ThemeAppearance {
+pub enum ThemeVariantKind {
     #[default]
     Dark,
     Light,
 }
 
-impl ThemeAppearance {
+impl ThemeVariantKind {
     pub const fn is_dark(self) -> bool {
         matches!(self, Self::Dark)
     }
-}
 
-/// A selected built-in or custom theme.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum ThemeChoice {
-    Builtin(UiTheme),
-    Custom(String),
+    pub const fn for_dark(dark: bool) -> Self {
+        if dark { Self::Dark } else { Self::Light }
+    }
 }
 
 macro_rules! theme_color_fields {
@@ -87,36 +84,39 @@ theme_color_fields! {
     knob_shadow => "Knob shadow",
 }
 
-/// A user-authored JSON theme document.
+/// One dark or light palette inside a color scheme.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeVariant {
+    pub colors: ThemeColors,
+    pub accents: Vec<String>,
+}
+
+/// A user-authored color scheme with dark and light variants.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CustomTheme {
+pub struct ColorScheme {
     #[serde(default)]
     pub schema_version: u32,
     pub id: String,
     pub name: String,
     #[serde(default)]
-    pub appearance: ThemeAppearance,
+    pub dark: ThemeVariant,
     #[serde(default)]
-    pub colors: ThemeColors,
-    #[serde(default)]
-    pub accents: Vec<String>,
+    pub light: ThemeVariant,
 }
 
-impl CustomTheme {
-    /// Parses and validates a versioned JSON theme document without touching disk.
+impl ColorScheme {
+    /// Parses and validates a versioned JSON color scheme without touching disk.
     pub fn from_json_str(raw: &str, path: &Path) -> Result<Self> {
-        let loaded = parse_json_versioned::<Self, _>(raw, path, noop_json_migration)?;
-        let mut theme = loaded.value;
-        theme.schema_version = CURRENT_THEME_SCHEMA_VERSION;
-        theme.validate()?;
-        Ok(theme)
+        parse_scheme(raw, path)
     }
 
-    /// Serializes this theme as pretty-printed JSON after validating it.
+    /// Serializes this color scheme as pretty-printed JSON after validating it.
     pub fn to_json_string(&self) -> Result<String> {
         self.validate()?;
-        let mut text = serde_json::to_string_pretty(self)
-            .map_err(|err| EmumbleError::validation(format!("failed to serialize theme: {err}")))?;
+        let mut text = serde_json::to_string_pretty(self).map_err(|err| {
+            EmumbleError::validation(format!("failed to serialize color scheme: {err}"))
+        })?;
         text.push('\n');
         Ok(text)
     }
@@ -129,36 +129,49 @@ impl CustomTheme {
         Ok(path)
     }
 
+    pub fn variant(&self, kind: ThemeVariantKind) -> &ThemeVariant {
+        match kind {
+            ThemeVariantKind::Dark => &self.dark,
+            ThemeVariantKind::Light => &self.light,
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version > CURRENT_THEME_SCHEMA_VERSION {
+        if self.schema_version > CURRENT_COLOR_SCHEME_SCHEMA_VERSION {
             return Err(EmumbleError::UnsupportedSchemaVersion {
                 found: self.schema_version,
-                max_supported: CURRENT_THEME_SCHEMA_VERSION,
+                max_supported: CURRENT_COLOR_SCHEME_SCHEMA_VERSION,
             });
         }
         validate_theme_id(&self.id)?;
         validate_name(&self.name)?;
-        for &(key, label) in ThemeColors::FIELDS {
-            let value = self.colors.get(key).unwrap_or_default();
-            validate_hex_color(key, value).map_err(|err| {
-                EmumbleError::validation(format!("colors.{key} ({label}): {err}"))
-            })?;
-        }
-        if self.accents.len() != ACCENT_COUNT {
-            return Err(EmumbleError::validation(format!(
-                "accents must contain exactly {ACCENT_COUNT} colors (found {})",
-                self.accents.len()
-            )));
-        }
-        for (idx, color) in self.accents.iter().enumerate() {
-            validate_hex_color("accents", color)
-                .map_err(|err| EmumbleError::validation(format!("accents[{idx}]: {err}")))?;
-        }
+        validate_variant("dark", &self.dark)?;
+        validate_variant("light", &self.light)?;
         Ok(())
     }
 }
 
-/// Validates a custom theme id safe for use as a JSON file stem.
+fn validate_variant(prefix: &str, variant: &ThemeVariant) -> Result<()> {
+    for &(key, label) in ThemeColors::FIELDS {
+        let value = variant.colors.get(key).unwrap_or_default();
+        validate_hex_color(key, value).map_err(|err| {
+            EmumbleError::validation(format!("{prefix}.colors.{key} ({label}): {err}"))
+        })?;
+    }
+    if variant.accents.len() != ACCENT_COUNT {
+        return Err(EmumbleError::validation(format!(
+            "{prefix}.accents must contain exactly {ACCENT_COUNT} colors (found {})",
+            variant.accents.len()
+        )));
+    }
+    for (idx, color) in variant.accents.iter().enumerate() {
+        validate_hex_color("accents", color)
+            .map_err(|err| EmumbleError::validation(format!("{prefix}.accents[{idx}]: {err}")))?;
+    }
+    Ok(())
+}
+
+/// Validates a color scheme id safe for use as a JSON file stem.
 pub fn validate_theme_id(id: &str) -> Result<()> {
     let valid = !id.is_empty()
         && id.len() <= 48
@@ -170,7 +183,7 @@ pub fn validate_theme_id(id: &str) -> Result<()> {
         Ok(())
     } else {
         Err(EmumbleError::validation(
-            "theme id must be 1..=48 lowercase ASCII letters, digits, '-' or '_'",
+            "color scheme id must be 1..=48 lowercase ASCII letters, digits, '-' or '_'",
         ))
     }
 }
@@ -178,17 +191,17 @@ pub fn validate_theme_id(id: &str) -> Result<()> {
 fn validate_name(name: &str) -> Result<()> {
     if name.trim().is_empty() || name.trim() != name {
         return Err(EmumbleError::validation(
-            "theme name cannot be empty or have leading/trailing whitespace",
+            "color scheme name cannot be empty or have leading/trailing whitespace",
         ));
     }
     if name.len() > 64 {
         return Err(EmumbleError::validation(
-            "theme name cannot exceed 64 characters",
+            "color scheme name cannot exceed 64 characters",
         ));
     }
     if name.chars().any(char::is_control) {
         return Err(EmumbleError::validation(
-            "theme name cannot contain control characters",
+            "color scheme name cannot contain control characters",
         ));
     }
     Ok(())

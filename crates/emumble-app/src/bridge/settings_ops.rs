@@ -41,49 +41,53 @@ pub(super) fn try_handle_settings_command(
             finish_snapshot(services, res, events);
             None
         }
-        BackendCommand::SaveCustomTheme(theme) => {
-            handle_save_theme(services, fallback, theme, events);
+        BackendCommand::SaveColorScheme(scheme) => {
+            handle_save_scheme(services, fallback, *scheme, events);
             None
         }
-        BackendCommand::DeleteCustomTheme { id } => {
-            handle_delete_theme(services, fallback, &id, events);
+        BackendCommand::DeleteColorScheme { id } => {
+            handle_delete_scheme(services, fallback, &id, events);
             None
         }
         other => Some(other),
     }
 }
 
-fn handle_save_theme(
+fn handle_save_scheme(
     services: &LiveServices,
     fallback: &Arc<Mutex<FallbackState>>,
-    theme: emumble_core::config::CustomTheme,
+    scheme: emumble_core::config::ColorScheme,
     events: &EventEmitter,
 ) {
     let res = if let Some(store) = &services.config_store {
         let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
-        guard.save_custom_theme(theme)
+        guard.save_color_scheme(scheme)
     } else {
         let mut guard = fallback.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(existing) = guard.themes.iter_mut().find(|item| item.id == theme.id) {
-            *existing = theme;
+        if let Some(existing) = guard
+            .color_schemes
+            .iter_mut()
+            .find(|item| item.id == scheme.id)
+        {
+            *existing = scheme;
         } else {
-            guard.themes.push(theme);
+            guard.color_schemes.push(scheme);
         }
-        sort_themes(&mut guard.themes);
+        sort_schemes(&mut guard.color_schemes);
         Ok(())
     };
     match res {
-        Ok(()) => emit_themes(services, fallback, events),
+        Ok(()) => emit_schemes(services, fallback, events),
         Err(err) => {
             events.emit(AppEvent::Notification {
                 level: NoticeLevel::Error,
-                message: format!("Failed to save custom theme: {err}"),
+                message: format!("Failed to save color scheme: {err}"),
             });
         }
     }
 }
 
-fn handle_delete_theme(
+fn handle_delete_scheme(
     services: &LiveServices,
     fallback: &Arc<Mutex<FallbackState>>,
     id: &str,
@@ -91,40 +95,40 @@ fn handle_delete_theme(
 ) {
     let res = if let Some(store) = &services.config_store {
         let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
-        guard.delete_custom_theme(id).map(|_| ())
+        guard.delete_color_scheme(id).map(|_| ())
     } else {
         let mut guard = fallback.lock().unwrap_or_else(|e| e.into_inner());
-        guard.themes.retain(|theme| theme.id != id);
+        guard.color_schemes.retain(|scheme| scheme.id != id);
         Ok(())
     };
     match res {
-        Ok(()) => emit_themes(services, fallback, events),
+        Ok(()) => emit_schemes(services, fallback, events),
         Err(err) => {
             events.emit(AppEvent::Notification {
                 level: NoticeLevel::Error,
-                message: format!("Failed to delete custom theme: {err}"),
+                message: format!("Failed to delete color scheme: {err}"),
             });
         }
     }
 }
 
-fn emit_themes(
+fn emit_schemes(
     services: &LiveServices,
     fallback: &Arc<Mutex<FallbackState>>,
     events: &EventEmitter,
 ) {
-    let themes = if let Some(store) = &services.config_store {
+    let schemes = if let Some(store) = &services.config_store {
         let guard = store.lock().unwrap_or_else(|e| e.into_inner());
-        guard.custom_themes().to_vec()
+        guard.color_schemes().to_vec()
     } else {
         let guard = fallback.lock().unwrap_or_else(|e| e.into_inner());
-        guard.themes.clone()
+        guard.color_schemes.clone()
     };
-    events.emit(AppEvent::CustomThemesUpdated(themes));
+    events.emit(AppEvent::ColorSchemesUpdated(schemes));
 }
 
-fn sort_themes(themes: &mut [emumble_core::config::CustomTheme]) {
-    themes.sort_by(|a, b| {
+fn sort_schemes(schemes: &mut [emumble_core::config::ColorScheme]) {
+    schemes.sort_by(|a, b| {
         a.name
             .to_lowercase()
             .cmp(&b.name.to_lowercase())

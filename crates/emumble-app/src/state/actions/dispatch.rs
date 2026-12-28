@@ -122,14 +122,14 @@ impl AppState {
             | UiAction::UpdateSettingsDraft(_)
             | UiAction::SaveSettings
             | UiAction::ResetSettingsDraft
-            | UiAction::PreviewTheme(_)
-            | UiAction::ClearThemePreview(_)
-            | UiAction::OpenNewThemeEditor
-            | UiAction::OpenThemeEditor(_)
-            | UiAction::CloseThemeEditor
-            | UiAction::SetThemeEditorAppearance(_)
-            | UiAction::SaveCustomTheme
-            | UiAction::DeleteCustomTheme(_)
+            | UiAction::PreviewAppearance(_)
+            | UiAction::ClearAppearancePreview(_)
+            | UiAction::OpenNewColorSchemeEditor
+            | UiAction::OpenColorSchemeEditor(_)
+            | UiAction::CloseColorSchemeEditor
+            | UiAction::SetColorSchemeEditorVariant(_)
+            | UiAction::SaveColorScheme
+            | UiAction::DeleteColorScheme(_)
             | UiAction::CheckForUpdates
             | UiAction::InstallUpdate
             | UiAction::TogglePttCapture

@@ -147,39 +147,63 @@ On first connection to a server, `emumble` records the server certificate's SHA-
 
 `emumble` supports `.pem` and `.p12` (PKCS#12) client identities, including passphrase-protected keys. On Unix systems, managed identity certificates and sensitive config files are written with owner-only (`0600`) permissions.
 
-### How do custom themes work?
+### How do themes and color schemes work?
 
-Open **Settings → Interface → Theme** to create, edit, or delete custom themes. Hovering any built-in or custom theme in the picker previews it across the whole app without saving; click it and save settings to apply it. Each custom theme is stored as JSON in `<config_dir>/themes/<id>.json`:
+Open **Settings → Interface → Appearance** to choose a **Theme** (`Dark`, `Light`, or `System`) independently from a **Color scheme** (`Default` or a custom JSON scheme). Color schemes define both a `dark` and a `light` palette; the selected theme picks which variant is rendered, and `System` follows the host OS dark-mode preference.
+
+Hovering a theme or color scheme previews it across the whole app without saving; click it and save settings to apply. Each custom color scheme is stored as JSON in `<config_dir>/themes/<id>.json`:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "ocean",
   "name": "Ocean",
-  "appearance": "dark",
-  "colors": {
-    "bg": "#0b1220",
-    "card": "#111a2b",
-    "card_border": "#ffffff0d",
-    "text": "#e6edf7",
-    "text_secondary": "#93a4bd",
-    "separator": "#ffffff0e",
-    "control_track": "#ffffff0d",
-    "control_off": "#ffffff16",
-    "indicator": "#334155",
-    "knob": "#f8fafc",
-    "hover": "#ffffff04",
-    "press": "#ffffff08",
-    "shadow": "#0000006b",
-    "shadow_soft": "#00000047",
-    "edge": "#0000004d",
-    "knob_shadow": "#0000004d"
+  "dark": {
+    "colors": {
+      "bg": "#0b1220",
+      "card": "#111a2b",
+      "card_border": "#ffffff0d",
+      "text": "#e6edf7",
+      "text_secondary": "#93a4bd",
+      "separator": "#ffffff0e",
+      "control_track": "#ffffff0d",
+      "control_off": "#ffffff16",
+      "indicator": "#334155",
+      "knob": "#f8fafc",
+      "hover": "#ffffff04",
+      "press": "#ffffff08",
+      "shadow": "#0000006b",
+      "shadow_soft": "#00000047",
+      "edge": "#0000004d",
+      "knob_shadow": "#0000004d"
+    },
+    "accents": ["#38bdf8", "#a78bfa", "#f472b6", "#fbbf24", "#34d399", "#94a3b8"]
   },
-  "accents": ["#38bdf8", "#a78bfa", "#f472b6", "#fbbf24", "#34d399", "#94a3b8"]
+  "light": {
+    "colors": {
+      "bg": "#f8fafc",
+      "card": "#ffffff",
+      "card_border": "#0f172a1a",
+      "text": "#0f172a",
+      "text_secondary": "#475569",
+      "separator": "#0f172a14",
+      "control_track": "#0f172a12",
+      "control_off": "#0f172a22",
+      "indicator": "#94a3b8",
+      "knob": "#0f172a",
+      "hover": "#0f172a08",
+      "press": "#0f172a12",
+      "shadow": "#0f172a33",
+      "shadow_soft": "#0f172a1f",
+      "edge": "#0f172a26",
+      "knob_shadow": "#0f172a26"
+    },
+    "accents": ["#0284c7", "#7c3aed", "#db2777", "#d97706", "#059669", "#64748b"]
+  }
 }
 ```
 
-Colors accept `#rgb`, `#rrggbb`, or `#rrggbbaa`. The `id` must match the JSON filename stem, and `appearance` selects dark or light native chrome and fallback blending.
+Colors accept `#rgb`, `#rrggbb`, or `#rrggbbaa`. The `id` must match the JSON filename stem. Legacy schema v1 single-variance theme files are migrated automatically by mirroring their palette into both variants.
 
 ### Where are configuration files, certificates, and logs stored?
 
