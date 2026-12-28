@@ -123,16 +123,6 @@ stroke_icon!(
     r#"<path d="M2 8l12-5.5L11 14l-3-4.5L2 8zM8 9.5L14 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
 );
 stroke_icon!(
-    ARROW_UP,
-    "shell-arrow-up",
-    r#"<path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
-);
-stroke_icon!(
-    ARROW_DOWN,
-    "shell-arrow-down",
-    r#"<path d="M8 3v10M4 9l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
-);
-stroke_icon!(
     ARROW_RIGHT,
     "shell-arrow-right",
     r#"<path d="M2.5 8h11M9.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#

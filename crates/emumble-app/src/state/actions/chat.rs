@@ -13,8 +13,6 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         UiAction::SendChat => send_chat(state),
         UiAction::SendChatImage { bytes } => chat_image::send_chat_image(state, bytes),
         UiAction::SetComposer(text) => state.chat.set_composer(text),
-        UiAction::RecallOlder => state.chat.recall_previous().is_some(),
-        UiAction::RecallNewer => state.chat.recall_next().is_some(),
         UiAction::WatchStream {
             stream_id,
             password,
