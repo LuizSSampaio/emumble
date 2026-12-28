@@ -1,12 +1,13 @@
 //! Regression tests for the interactive chat composer and incoming message log.
 
-use emumble_app::state::AppState;
+use emumble_app::state::{AppState, UiAction};
 use emumble_core::{
     AppEvent, BackendCommand, ChatTarget, RichTextBlock, RichTextBlockKind, RichTextSpan,
     RichTextStyle, SanitizedTextMessage,
 };
 use rune::{Key, KeyEvent, Runtime};
 
+use super::chat_support::snapshot;
 use super::helpers::shell_runtime;
 
 const DT: f64 = 1.0 / 60.0;
@@ -69,6 +70,54 @@ fn chat_composer_accepts_clicks_keyboard_input_and_sends_with_button_or_enter() 
 }
 
 #[test]
+fn composer_hides_counter_until_over_limit_and_is_icon_only() {
+    let mut state = AppState::default();
+    state.apply_event(AppEvent::ServerSynced(snapshot(1, 4, Some(5), None)));
+    let mut rt = shell_runtime(state);
+    rt.frame(0.0);
+
+    let elements = rt.elements();
+    assert!(
+        elements
+            .iter()
+            .all(|el| el.key.as_deref() != Some("chat-length-warning")),
+        "counter must stay hidden while within the limit"
+    );
+    assert!(elements.iter().all(|el| {
+        !matches!(
+            el.key.as_deref(),
+            Some("chat-recall-older" | "chat-recall-newer")
+        )
+    }));
+    let idx = elements
+        .iter()
+        .position(|el| el.key.as_deref() == Some("chat-send-button"))
+        .expect("send button");
+    let button = &elements[idx];
+    assert_eq!(button.label.as_deref(), Some("Send"));
+    assert_eq!(button.help.as_deref(), Some("Send"));
+    assert!(button.text.is_none(), "send button must not render text");
+    let children: Vec<_> = elements
+        .iter()
+        .filter(|el| el.parent == Some(idx))
+        .collect();
+    assert_eq!(children.len(), 1);
+    assert_eq!(children[0].role, "icon");
+    assert_eq!(children[0].key.as_deref(), Some("chat-send-button-icon"));
+
+    rt.update(|s, _| {
+        s.dispatch(UiAction::SetComposer("hello!".to_owned()));
+    });
+    rt.frame(DT);
+    let warning = rt
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("chat-length-warning"))
+        .expect("over-limit warning should render");
+    assert_eq!(warning.text.as_deref(), Some("6/5 characters — over limit"));
+}
+
+#[test]
 fn incoming_chat_messages_render_in_the_active_conversation() {
     let mut rt = chat_runtime();
     rt.update(|state, _| {
@@ -101,7 +150,6 @@ fn incoming_chat_messages_render_in_the_active_conversation() {
 
 #[test]
 fn sent_text_messages_echo_locally_and_render_with_sender() {
-    use emumble_app::state::UiAction;
     use emumble_core::{AppEvent, MumbleServerConfig, MumbleServerSnapshot};
 
     let mut state = AppState::default();

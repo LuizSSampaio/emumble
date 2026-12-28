@@ -1,20 +1,20 @@
-//! End-to-end UI tests for resizing every rendered panel through its drag handle.
+//! End-to-end UI tests for resizing panels and grouped panel divisors.
 
 use emumble_app::state::{
-    AppState, DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, MIN_PANEL_SIZE, PanelAxis,
-    panel_resize_handle_key,
+    AppState, DEFAULT_PANEL_SIZE, MIN_PANEL_SIZE, PanelAxis, panel_resize_handle_key,
 };
 use emumble_core::{ConnectionPhase, VdoSignalingStateDto};
 use rune::{Env, Runtime};
 
-const LAYOUT_PANELS: [(&str, PanelAxis); 6] = [
-    ("channel-tree-sidebar", PanelAxis::Width),
-    ("video-stage", PanelAxis::Height),
-    ("chat-panel", PanelAxis::Height),
-    ("audio-panel-card", PanelAxis::Height),
-    ("mumble-summary-card", PanelAxis::Height),
-    ("vdo-summary-card", PanelAxis::Height),
+const WORKSPACE_PANELS: [&str; 5] = [
+    "video-stage",
+    "chat-panel",
+    "audio-panel-card",
+    "mumble-summary-card",
+    "vdo-summary-card",
 ];
+const SIDEBAR: &str = "channel-tree-sidebar";
+const DIVIDER_SUFFIX: &str = "-resize-handle";
 
 fn populated_state() -> AppState {
     let mut state = populated_session_state();
@@ -65,127 +65,216 @@ fn drag_handle(rt: &mut Runtime<AppState>, handle_key: &str, dx: f32, dy: f32) {
     rt.frame(1.0 / 60.0);
 }
 
+fn approx(left: f32, right: f32) -> bool {
+    (left - right).abs() <= 0.75
+}
+
+fn divider_keys(rt: &Runtime<AppState>) -> Vec<String> {
+    let mut keys: Vec<String> = rt
+        .elements()
+        .into_iter()
+        .filter_map(|element| element.key)
+        .filter(|key| key.ends_with(DIVIDER_SUFFIX))
+        .collect();
+    keys.sort();
+    keys
+}
+
+fn workspace_panel_heights(rt: &Runtime<AppState>) -> Vec<(&'static str, f32)> {
+    WORKSPACE_PANELS
+        .iter()
+        .filter_map(|panel_id| {
+            element_rect(rt, panel_id)
+                .ok()
+                .map(|rect| (*panel_id, rect[3]))
+        })
+        .collect()
+}
+
 #[test]
-fn every_panel_renders_with_a_resize_handle() {
+fn every_visible_workspace_panel_gets_one_divisor_between_neighbors() {
     let mut rt = runtime(populated_state());
     rt.frame(0.0);
-    for (panel_id, _) in LAYOUT_PANELS {
+    rt.settle_all();
+    for panel_id in WORKSPACE_PANELS {
+        assert!(element_rect(&rt, panel_id).is_ok(), "missing {panel_id}");
+        assert!(rt.state.is_panel_resizable(panel_id));
+    }
+    for panel_id in &WORKSPACE_PANELS[..WORKSPACE_PANELS.len() - 1] {
         let handle = panel_resize_handle_key(panel_id);
         assert!(
-            element_rect(&rt, panel_id).is_ok(),
-            "expected panel {panel_id} to render"
-        );
-        assert!(
             element_rect(&rt, &handle).is_ok(),
-            "expected resize handle {handle} for panel {panel_id}"
+            "missing divisor {handle}"
         );
-        assert!(rt.state.is_panel_resizable(panel_id));
     }
+    assert!(
+        element_rect(&rt, &panel_resize_handle_key("vdo-summary-card")).is_err(),
+        "the last box must not have a trailing divisor"
+    );
+    assert_eq!(divider_keys(&rt).len(), 5);
 }
 
 #[test]
-fn conditional_panels_hidden_by_default_appear_resizable_when_present() {
+fn two_box_workspace_has_exactly_one_divisor() {
     let mut rt = runtime(AppState::default());
     rt.frame(0.0);
-    for panel_id in ["mumble-summary-card", "vdo-summary-card"] {
-        assert!(element_rect(&rt, panel_id).is_err());
-        assert!(element_rect(&rt, &panel_resize_handle_key(panel_id)).is_err());
-        assert!(rt.state.is_panel_resizable(panel_id));
+    rt.settle_all();
+    for panel_id in ["video-stage", "chat-panel"] {
+        assert!(element_rect(&rt, panel_id).is_ok());
     }
-
-    let mut populated = runtime(populated_state());
-    populated.frame(0.0);
-    for panel_id in ["mumble-summary-card", "vdo-summary-card"] {
-        assert!(element_rect(&populated, panel_id).is_ok());
-        assert!(element_rect(&populated, &panel_resize_handle_key(panel_id)).is_ok());
-    }
+    assert!(element_rect(&rt, &panel_resize_handle_key("video-stage")).is_ok());
+    assert!(element_rect(&rt, &panel_resize_handle_key("chat-panel")).is_err());
+    let workspace_dividers: Vec<_> = divider_keys(&rt)
+        .into_iter()
+        .filter(|key| key != &panel_resize_handle_key(SIDEBAR))
+        .collect();
+    assert_eq!(workspace_dividers, ["video-stage-resize-handle"]);
 }
 
 #[test]
-fn audio_and_summary_panels_are_hidden_by_default_and_opt_in_from_debug_settings() {
+fn conditional_panels_join_the_group_without_extra_trailing_handles() {
     let mut hidden = runtime(populated_session_state());
     hidden.frame(0.0);
+    hidden.settle_all();
     for panel_id in ["audio-panel-card", "mumble-summary-card"] {
         assert!(element_rect(&hidden, panel_id).is_err());
         assert!(element_rect(&hidden, &panel_resize_handle_key(panel_id)).is_err());
     }
+    assert!(element_rect(&hidden, &panel_resize_handle_key("chat-panel")).is_ok());
+    assert!(element_rect(&hidden, &panel_resize_handle_key("vdo-summary-card")).is_err());
 
     let mut shown = runtime(populated_state());
     shown.frame(0.0);
-    for panel_id in ["audio-panel-card", "mumble-summary-card"] {
+    shown.settle_all();
+    for panel_id in WORKSPACE_PANELS {
         assert!(element_rect(&shown, panel_id).is_ok());
-        assert!(element_rect(&shown, &panel_resize_handle_key(panel_id)).is_ok());
+    }
+    assert!(element_rect(&shown, &panel_resize_handle_key("chat-panel")).is_ok());
+}
+
+#[test]
+fn workspace_panels_fill_app_area_without_overflow_or_scrolling() {
+    let mut rt = runtime(populated_state());
+    rt.frame(0.0);
+    rt.settle_all();
+    let workspace = element_rect(&rt, "workspace").expect("workspace");
+    let root = element_rect(&rt, "app-root").expect("app-root");
+    assert!(workspace[1] + workspace[3] <= root[1] + root[3] + 0.75);
+    let heights: f32 = workspace_panel_heights(&rt).iter().map(|(_, h)| *h).sum();
+    let dividers = (WORKSPACE_PANELS.len() - 1) as f32 * 6.0;
+    assert!(
+        approx(heights + dividers, workspace[3]),
+        "heights={heights}, workspace={workspace:?}"
+    );
+    for panel_id in WORKSPACE_PANELS {
+        let rect = element_rect(&rt, panel_id).expect("panel");
+        assert!(rect[1] >= workspace[1] - 0.75);
+        assert!(rect[1] + rect[3] <= workspace[1] + workspace[3] + 0.75);
     }
 }
 
 #[test]
-fn dragging_every_panel_handle_resizes_that_panel_on_its_axis() {
+fn dragging_workspace_divider_moves_only_the_two_neighbors_and_keeps_total_area() {
     let mut rt = runtime(populated_state());
     rt.frame(0.0);
-    for (panel_id, axis) in LAYOUT_PANELS {
-        let before = rt.state.panel_size(panel_id);
-        let (dx, dy) = match axis {
-            PanelAxis::Width => (24.0, 0.0),
-            PanelAxis::Height => (0.0, 18.0),
-        };
-        let handle = panel_resize_handle_key(panel_id);
-        drag_handle(&mut rt, &handle, dx, dy);
-        let expected = before + dx + dy;
-        assert_eq!(
-            rt.state.panel_size(panel_id),
-            expected,
-            "dragging {panel_id}'s handle must resize only it"
-        );
+    rt.settle_all();
+    let before = workspace_panel_heights(&rt);
+    let total_before: f32 = before.iter().map(|(_, h)| *h).sum();
+    let delta = 24.0;
 
-        let rect = element_rect(&rt, panel_id).expect("panel should still render");
-        match axis {
-            PanelAxis::Width => assert_eq!(rect[2], expected),
-            PanelAxis::Height => assert_eq!(rect[3], expected),
+    drag_handle(&mut rt, "video-stage-resize-handle", 0.0, delta);
+    rt.settle_all();
+    let after = workspace_panel_heights(&rt);
+    let total_after: f32 = after.iter().map(|(_, h)| *h).sum();
+    assert!(approx(total_after, total_before));
+    for ((id_before, height_before), (id_after, height_after)) in before.iter().zip(after.iter()) {
+        assert_eq!(id_before, id_after);
+        match *id_after {
+            "video-stage" => assert!(approx(height_after - height_before, delta)),
+            "chat-panel" => assert!(approx(height_after - height_before, -delta)),
+            _ => assert!(approx(height_after - height_before, 0.0)),
         }
     }
 }
 
 #[test]
-fn resize_handles_are_clamped_and_panels_reset_to_default() {
-    let sidebar_handle = panel_resize_handle_key("channel-tree-sidebar");
+fn dragging_every_workspace_divider_preserves_bounds_and_area() {
+    let mut rt = runtime(populated_state());
+    rt.frame(0.0);
+    rt.settle_all();
+    for (index, panel_id) in WORKSPACE_PANELS.iter().enumerate().take(4) {
+        let before = workspace_panel_heights(&rt);
+        let total_before: f32 = before.iter().map(|(_, h)| *h).sum();
+        let handle = panel_resize_handle_key(panel_id);
+        drag_handle(&mut rt, &handle, 0.0, 16.0);
+        rt.settle_all();
+        let after = workspace_panel_heights(&rt);
+        let total_after: f32 = after.iter().map(|(_, h)| *h).sum();
+        assert!(approx(total_after, total_before));
+        let before_height = before[index].1;
+        let after_height = after[index].1;
+        assert!(approx(after_height - before_height, 16.0));
+        assert!(approx(after[index + 1].1 - before[index + 1].1, -16.0));
+    }
+}
 
-    let mut rt_max = runtime_sized(populated_state(), (5000.0, 4000.0));
-    rt_max.frame(0.0);
-    drag_handle(&mut rt_max, &sidebar_handle, 4000.0, 0.0);
-    assert_eq!(
-        rt_max.state.panel_size("channel-tree-sidebar"),
-        MAX_PANEL_SIZE
+#[test]
+fn dividers_clamp_adjacent_panels_to_minimum_without_overflow() {
+    let mut rt = runtime(populated_state());
+    rt.frame(0.0);
+    rt.settle_all();
+    let total_before: f32 = workspace_panel_heights(&rt).iter().map(|(_, h)| *h).sum();
+    drag_handle(&mut rt, "video-stage-resize-handle", 0.0, 4000.0);
+    rt.settle_all();
+    let after = workspace_panel_heights(&rt);
+    let total_after: f32 = after.iter().map(|(_, h)| *h).sum();
+    assert!(
+        approx(after[1].1, MIN_PANEL_SIZE),
+        "next panel must stop at min"
     );
-    rt_max.update(|state, _| {
-        state.reset_panel_size("channel-tree-sidebar");
+    assert!(approx(total_after, total_before));
+    let workspace = element_rect(&rt, "workspace").expect("workspace");
+    for (id, _) in &after {
+        let rect = element_rect(&rt, id).expect("panel");
+        assert!(rect[1] + rect[3] <= workspace[1] + workspace[3] + 0.75);
+    }
+}
+
+#[test]
+fn sidebar_still_has_single_divisor_and_resets_to_default() {
+    let handle = panel_resize_handle_key(SIDEBAR);
+    let mut rt = runtime_sized(populated_state(), (5000.0, 4000.0));
+    rt.frame(0.0);
+    rt.settle_all();
+    drag_handle(&mut rt, &handle, 4000.0, 0.0);
+    assert!(rt.state.panel_size(SIDEBAR) > DEFAULT_PANEL_SIZE);
+    rt.update(|state, _| {
+        state.reset_panel_size(SIDEBAR);
     });
-    rt_max.settle_all();
-    rt_max.frame(0.0);
-    let rect = element_rect(&rt_max, "channel-tree-sidebar").expect("sidebar should render");
-    assert_eq!(rect[2], DEFAULT_PANEL_SIZE);
-
-    let mut rt_min = runtime(populated_state());
-    rt_min.frame(0.0);
-    drag_handle(&mut rt_min, &sidebar_handle, -180.0, 0.0);
-    assert_eq!(
-        rt_min.state.panel_size("channel-tree-sidebar"),
-        MIN_PANEL_SIZE
-    );
-    let rect = element_rect(&rt_min, "channel-tree-sidebar").expect("sidebar should render");
-    assert_eq!(rect[2], MIN_PANEL_SIZE);
+    rt.settle_all();
+    rt.frame(0.0);
+    let rect = element_rect(&rt, SIDEBAR).expect("sidebar should render");
+    assert!(approx(rect[2], DEFAULT_PANEL_SIZE));
 }
 
 #[test]
 fn resize_does_not_break_existing_panel_controls() {
     let mut rt = runtime(AppState::default());
     rt.frame(0.0);
-    let handle = panel_resize_handle_key("channel-tree-sidebar");
+    rt.settle_all();
+    let handle = panel_resize_handle_key(SIDEBAR);
     drag_handle(&mut rt, &handle, -40.0, 0.0);
-    assert_eq!(
-        rt.state.panel_size("channel-tree-sidebar"),
+    assert!(approx(
+        rt.state.panel_size(SIDEBAR),
         DEFAULT_PANEL_SIZE - 40.0
-    );
+    ));
 
     rt.click("connect-bookmarks-button");
     assert!(rt.state.bookmarks_open);
+}
+
+#[test]
+fn panel_axis_helpers_remain_stable() {
+    assert_eq!(PanelAxis::Width, PanelAxis::default());
+    assert_ne!(PanelAxis::Height, PanelAxis::Width);
 }

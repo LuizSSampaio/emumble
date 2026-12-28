@@ -45,6 +45,7 @@ impl AppState {
         let mut n = 0;
         n += usize::from(self.bookmarks_open);
         n += usize::from(self.settings_panel.open);
+        n += usize::from(self.setup_wizard.open);
         n += usize::from(self.identity_manager.open);
         n += usize::from(self.moderation.kick_ban.is_some());
         n += usize::from(self.moderation.channel_editor.is_some());
@@ -64,6 +65,7 @@ impl AppState {
         self.bookmark_editor = None;
         self.settings_panel.open = false;
         self.settings_panel.ptt_capture_active = false;
+        self.setup_wizard.close();
         self.identity_manager.open = false;
         self.moderation.kick_ban = None;
         self.moderation.channel_editor = None;
@@ -187,6 +189,30 @@ impl AppState {
     /// Sets a panel's size in logical points, clamping to shared bounds.
     pub fn resize_panel(&mut self, panel_id: &str, size: f32) -> bool {
         self.panels.set_size(panel_id, size)
+    }
+
+    /// Records the laid-out extent of a resizable panel group.
+    pub fn set_panel_group_extent(&mut self, group_key: &str, extent: f32) -> bool {
+        self.panels.set_group_extent(group_key, extent)
+    }
+
+    /// Returns the last recorded extent of a resizable panel group.
+    pub fn panel_group_extent(&self, group_key: &str) -> Option<f32> {
+        self.panels.group_extent(group_key)
+    }
+
+    /// Moves the divisor between adjacent panel group members by `delta` points.
+    pub fn resize_panel_divider(
+        &mut self,
+        group_key: &str,
+        panel_ids: &[String],
+        divider_index: usize,
+        start_a: f32,
+        start_b: f32,
+        delta: f32,
+    ) -> bool {
+        self.panels
+            .resize_divider(group_key, panel_ids, divider_index, start_a, start_b, delta)
     }
 
     /// Resizes a panel by a relative delta from its current size.

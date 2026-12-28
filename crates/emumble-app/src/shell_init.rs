@@ -41,6 +41,9 @@ pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupCo
     for (level, message) in &startup.notices {
         ui.push_notification(*level, message.clone());
     }
+    if !ui.settings.ui.setup_wizard_completed {
+        ui.setup_wizard = emumble_app::state::SetupWizardState::opened_from(&ui.settings);
+    }
     ui
 }
 

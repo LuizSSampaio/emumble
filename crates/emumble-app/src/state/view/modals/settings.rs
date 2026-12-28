@@ -8,12 +8,13 @@ use super::super::theme;
 use super::settings::controls::{Filter, space};
 
 mod appearance;
-mod audio;
+pub(crate) mod audio;
 mod chrome;
 mod color_scheme_editor;
-mod controls;
+pub(crate) mod controls;
 mod interface;
 mod notifications;
+mod setup_entry;
 mod updates;
 mod video;
 mod voice;
@@ -153,7 +154,11 @@ fn tab_sections(s: &AppState, tab: SettingsTab, filter: &Filter) -> Vec<El> {
         SettingsTab::AudioDevices => audio::sections(s, filter),
         SettingsTab::VoiceTransmission => voice::sections(s, filter),
         SettingsTab::ScreenShare => video::sections(s, filter),
-        SettingsTab::Interface => interface::sections(s, filter),
+        SettingsTab::Interface => {
+            let mut sections = interface::sections(s, filter);
+            sections.extend(setup_entry::section(filter));
+            sections
+        }
         SettingsTab::Updates => updates::sections(s, filter),
     }
 }
