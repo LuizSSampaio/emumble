@@ -11,6 +11,7 @@ mod panels;
 mod settings;
 mod stage;
 mod tree;
+mod wizard;
 
 pub use action::UiAction;
 

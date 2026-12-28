@@ -8,12 +8,12 @@ use super::super::super::super::theme;
 use super::super::super::super::{AppState, UiAction};
 
 /// Case-insensitive multi-term filter over setting labels, descriptions, and keywords.
-pub(super) struct Filter {
+pub(crate) struct Filter {
     terms: Vec<String>,
 }
 
 impl Filter {
-    pub(super) fn new(query: &str) -> Self {
+    pub(crate) fn new(query: &str) -> Self {
         Self {
             terms: query
                 .split_whitespace()
@@ -22,11 +22,11 @@ impl Filter {
         }
     }
 
-    pub(super) fn is_active(&self) -> bool {
+    pub(crate) fn is_active(&self) -> bool {
         !self.terms.is_empty()
     }
 
-    pub(super) fn matches(&self, parts: &[&str]) -> bool {
+    pub(crate) fn matches(&self, parts: &[&str]) -> bool {
         if self.terms.is_empty() {
             return true;
         }
@@ -35,11 +35,11 @@ impl Filter {
     }
 }
 
-pub(super) fn space(standard: f32) -> f32 {
+pub(crate) fn space(standard: f32) -> f32 {
     theme::current_space(standard)
 }
 
-pub(super) fn section(
+pub(crate) fn section(
     key: &str,
     title: &str,
     rows: impl IntoIterator<Item = Option<El>>,
@@ -78,7 +78,7 @@ pub(super) fn section(
     Some(card)
 }
 
-pub(super) fn setting_row(
+pub(crate) fn setting_row(
     key: &str,
     filter: &Filter,
     label: &str,
@@ -128,7 +128,7 @@ pub(super) fn setting_row(
     )
 }
 
-pub(super) fn choice_button(
+pub(crate) fn choice_button(
     key: &str,
     label: impl Into<String>,
     selected: bool,
@@ -157,7 +157,7 @@ pub(super) fn choice_button(
         )
 }
 
-pub(super) fn update_choice(
+pub(crate) fn update_choice(
     key: &str,
     label: &str,
     selected: bool,
@@ -171,11 +171,11 @@ pub(super) fn update_choice(
     )
 }
 
-pub(super) fn update_button(key: &str, label: &str, next: AppSettingsSnapshot) -> El {
+pub(crate) fn update_button(key: &str, label: &str, next: AppSettingsSnapshot) -> El {
     update_choice(key, label, false, next)
 }
 
-pub(super) fn primary_button(key: &str, label: &str, action: UiAction) -> El {
+pub(crate) fn primary_button(key: &str, label: &str, action: UiAction) -> El {
     let accent = theme::current_accent(4);
     el().key(key.to_owned())
         .role("button")
@@ -197,7 +197,7 @@ pub(super) fn primary_button(key: &str, label: &str, action: UiAction) -> El {
         )
 }
 
-pub(super) fn secondary_button(key: &str, label: &str, action: UiAction) -> El {
+pub(crate) fn secondary_button(key: &str, label: &str, action: UiAction) -> El {
     let t = theme::current_theme();
     el().key(key.to_owned())
         .role("button")
@@ -215,7 +215,16 @@ pub(super) fn secondary_button(key: &str, label: &str, action: UiAction) -> El {
         .child(text(label.to_owned()).font(type_::LABEL).color(t.text))
 }
 
-pub(super) fn toggle_control(key: &str, label: &str, on: bool, next: AppSettingsSnapshot) -> El {
+pub(crate) fn toggle_control(key: &str, label: &str, on: bool, next: AppSettingsSnapshot) -> El {
+    toggle_control_action(
+        key,
+        label,
+        on,
+        UiAction::UpdateSettingsDraft(Box::new(next)),
+    )
+}
+
+pub(crate) fn toggle_control_action(key: &str, label: &str, on: bool, action: UiAction) -> El {
     let t = theme::current_theme();
     let accent = theme::current_accent(4);
     el().key(key.to_owned())
@@ -235,7 +244,7 @@ pub(super) fn toggle_control(key: &str, label: &str, on: bool, next: AppSettings
         .hover(t.hover)
         .press(t.press)
         .on_press(move |s: &mut AppState| {
-            s.dispatch(UiAction::UpdateSettingsDraft(Box::new(next.clone())));
+            s.dispatch(action.clone());
         })
         .child(
             text(if on { "On" } else { "Off" })
@@ -244,7 +253,7 @@ pub(super) fn toggle_control(key: &str, label: &str, on: bool, next: AppSettings
         )
 }
 
-pub(super) fn value_text(key: &str, value: String) -> El {
+pub(crate) fn value_text(key: &str, value: String) -> El {
     text(value)
         .key(key.to_owned())
         .font(type_::MONO_CAPTION.mono())

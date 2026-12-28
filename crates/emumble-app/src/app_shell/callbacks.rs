@@ -6,6 +6,22 @@ use rune::{CloseResponse, Cx, El, KeyEvent, Mods, Tx};
 use super::{take_runtime, with_runtime, with_runtime_ref};
 
 pub(crate) fn on_key_capture_shell(ui: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if ui.setup_wizard.open && ui.setup_wizard.ptt_capture_active {
+        if matches!(ev.key, rune::Key::Modifier { .. }) {
+            return true;
+        }
+        if matches!(ev.key, rune::Key::Escape) && ev.mods.is_empty() {
+            ui.dispatch(emumble_app::state::UiAction::ToggleSetupWizardPttCapture);
+            return true;
+        }
+        if let Some(shortcut) = state::shortcuts::shortcut_from_key_event(ev) {
+            ui.dispatch(emumble_app::state::UiAction::CompleteSetupWizardPttCapture(
+                shortcut,
+            ));
+        }
+        tx.live_only();
+        return true;
+    }
     if ui.settings_panel.ptt_capture_active {
         if matches!(ev.key, rune::Key::Modifier { .. }) {
             return true;

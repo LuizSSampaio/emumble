@@ -14,6 +14,8 @@ mod helpers;
 mod icons;
 mod notifications;
 mod popup;
+mod setup_wizard;
+mod setup_wizard_startup;
 mod shortcuts;
 mod themes;
 mod top_bar;
