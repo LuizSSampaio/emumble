@@ -163,3 +163,33 @@ fn bounded_channel_backpressure_never_blocks_or_ooms_slow_consumer() {
 
     capture.stop_capture().expect("stop");
 }
+
+#[test]
+fn restore_token_is_reused_across_capture_sessions() {
+    let hal = Arc::new(MockScreenCaptureHal::new());
+    hal.set_restore_token(Some("restore-tok-xyz".to_owned()));
+    let capture = LiveScreenCapture::new(Arc::clone(&hal) as _);
+
+    capture
+        .start_capture_with_config(ScreenCaptureConfig::new("mock-monitor-0"))
+        .expect("first start");
+    assert_eq!(
+        capture.status().restore_token.as_deref(),
+        Some("restore-tok-xyz")
+    );
+    capture.stop_capture().expect("stop first");
+
+    hal.set_restore_token(None);
+    capture
+        .start_capture_with_config(ScreenCaptureConfig::new("mock-monitor-0"))
+        .expect("second start");
+    assert_eq!(
+        hal.last_config()
+            .expect("last config")
+            .persist_token
+            .as_deref(),
+        Some("restore-tok-xyz"),
+        "previous portal restore token must be passed to the next session"
+    );
+    capture.stop_capture().expect("stop second");
+}

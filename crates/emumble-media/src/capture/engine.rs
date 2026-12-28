@@ -11,6 +11,7 @@ use tracing::warn;
 use super::fanout::{CaptureShared, broadcast_event, handle_event, publish_frame, set_error};
 use super::pacer::CapturePacer;
 use crate::hal::{ActiveCaptureSession, CaptureSessionEvent, ScreenCaptureHal};
+use crate::platform::ScreenCaptureBackendKind;
 use crate::traits::{CapturedVideoFrame, ScreenCaptureConfig};
 
 const EVENT_CHANNEL_CAPACITY: usize = 32;
@@ -117,6 +118,15 @@ fn run_worker_loop(mut args: WorkerStartArgs) {
                         None => {
                             session.take();
                             if args.stop_flag.load(Ordering::Acquire) {
+                                break;
+                            }
+                            if args.hal.backend_kind()
+                                == ScreenCaptureBackendKind::WaylandPortalPipeWire
+                            {
+                                set_error(
+                                    &args.shared,
+                                    "wayland portal capture ended; start sharing again",
+                                );
                                 break;
                             }
                             if recovery_attempts >= MAX_RECOVERY_ATTEMPTS {

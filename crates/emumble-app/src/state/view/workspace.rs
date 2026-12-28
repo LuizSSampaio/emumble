@@ -23,7 +23,9 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     {
         panels.push(("mumble-summary-card", summary));
     }
-    if let Some(summary) = render_vdo_summary(s) {
+    if s.settings.ui.show_vdo_debug_panel
+        && let Some(summary) = render_vdo_summary(s)
+    {
         panels.push(("vdo-summary-card", summary));
     }
     resizable_panel_group(s, "workspace", PanelAxis::Height, panels)

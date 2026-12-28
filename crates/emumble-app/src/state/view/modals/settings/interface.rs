@@ -182,6 +182,8 @@ fn advanced_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>
     summary_next.ui.show_mumble_session_summary = !draft.ui.show_mumble_session_summary;
     let mut audio_next = draft.clone();
     audio_next.ui.show_audio_voice_panel = !draft.ui.show_audio_voice_panel;
+    let mut vdo_next = draft.clone();
+    vdo_next.ui.show_vdo_debug_panel = !draft.ui.show_vdo_debug_panel;
     vec![
         setting_row(
             "settings-ui-show-mumble-summary",
@@ -224,6 +226,28 @@ fn advanced_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>
                 "Audio & Voice panel",
                 draft.ui.show_audio_voice_panel,
                 audio_next,
+            ),
+        ),
+        setting_row(
+            "settings-ui-show-vdo-debug",
+            filter,
+            "Show Screen Share & Stream debug panel",
+            "Debug / advanced: show the read-only Screen Share & Stream VDO.ninja diagnostics panel in the workspace.",
+            &[
+                "debug",
+                "advanced",
+                "vdo",
+                "screen",
+                "share",
+                "stream",
+                "diagnostic",
+                "panel",
+            ],
+            toggle_control(
+                "settings-ui-show-vdo-debug-toggle",
+                "Screen Share & Stream debug panel",
+                draft.ui.show_vdo_debug_panel,
+                vdo_next,
             ),
         ),
     ]

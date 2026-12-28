@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use pipewire::spa::buffer::{ChunkFlags, DataType};
+use pipewire::spa::buffer::ChunkFlags;
 use pipewire::spa::param::ParamType;
 use pipewire::spa::param::format::{MediaSubtype, MediaType};
 use pipewire::spa::param::format_utils::parse_format;
@@ -11,7 +11,7 @@ use pipewire::spa::pod::Pod;
 use tokio::sync::mpsc;
 use tracing::{debug, warn};
 
-use super::mmap::{MappedFdGuard, checked_chunk_range};
+use super::mmap::{MappedFdGuard, checked_chunk_range, normalize_chunk_offset};
 use super::pods::{build_buffers_pod, convert_pw_pixels};
 use crate::hal::CaptureSessionEvent;
 use crate::traits::{CapturedVideoFrame, PixelFormat, VideoFrameMeta};
@@ -69,12 +69,8 @@ pub(super) fn handle_param_changed(
     }
     data.video_info = Some(info);
 
-    let mem_pod = build_buffers_pod(false);
-    let dma_pod = build_buffers_pod(true);
-    let mut params = [
-        Pod::from_bytes(&mem_pod).expect("valid mem buffers pod"),
-        Pod::from_bytes(&dma_pod).expect("valid dma buffers pod"),
-    ];
+    let buf_pod = build_buffers_pod();
+    let mut params = [Pod::from_bytes(&buf_pod).expect("valid buffers pod")];
     if let Err(err) = stream.update_params(&mut params) {
         warn!(error = %err, "pipewire update_params(Buffers) failed");
     }
@@ -105,12 +101,14 @@ pub(super) fn handle_process(stream: &pipewire::stream::Stream, data: &mut Strea
     }
     let data_type = spa_data.type_();
     let fd = spa_data.fd();
-    let maxsize = spa_data.as_raw().maxsize as usize;
+    let raw = spa_data.as_raw();
+    let maxsize = raw.maxsize as usize;
+    let map_offset = raw.mapoffset;
+    let chunk_offset = normalize_chunk_offset(chunk_offset, raw.maxsize);
 
-    let extracted = if data_type == DataType::MemPtr {
-        let Some(slice) = spa_data.data() else {
-            return;
-        };
+    // With MAP_BUFFERS PipeWire maps shared buffers (including MemFd) into `spa_data.data`.
+    // Fall back to an explicit fd mapping only when no mapped pointer is available.
+    let extracted = if let Some(slice) = spa_data.data() {
         let Ok(range) = checked_chunk_range(chunk_offset, chunk_size, slice.len()) else {
             return;
         };
@@ -124,7 +122,7 @@ pub(super) fn handle_process(stream: &pipewire::stream::Stream, data: &mut Strea
         )
     } else {
         let map_len = maxsize.max(chunk_offset as usize + chunk_size as usize);
-        match MappedFdGuard::map_read(fd, data_type, map_len) {
+        match MappedFdGuard::map_read(fd, data_type, map_offset, map_len) {
             Ok(guard) => {
                 data.consecutive_mmap_failures = 0;
                 let slice = guard.as_slice();

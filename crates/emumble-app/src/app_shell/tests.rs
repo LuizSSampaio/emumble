@@ -11,6 +11,7 @@ mod chat_images;
 mod chat_support;
 mod color_schemes;
 mod context_menu;
+mod debug_panels;
 mod helpers;
 mod icons;
 mod notifications;
