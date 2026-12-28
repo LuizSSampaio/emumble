@@ -1,6 +1,7 @@
 mod bridge_pcm;
 mod lifecycle_race;
 mod mock_mumble_tls;
+mod preview_tone;
 mod ptt_controller;
 
 use std::sync::{Arc, Mutex};

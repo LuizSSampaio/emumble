@@ -1,5 +1,6 @@
 //! Lifecycle generation tracking, PTT startup, and audio stream synchronization for [`LiveServices`].
 
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use emumble_core::config::{AudioSettings, TransmissionMode};
@@ -29,6 +30,14 @@ impl LiveServices {
     }
 
     pub fn set_preview_active(&self, active: bool) {
+        if active {
+            self.live_audio.add_auxiliary_track(Arc::new(
+                crate::services::audio_preview::PreviewToneTrack::new(),
+            ));
+        } else {
+            self.live_audio
+                .remove_auxiliary_track(crate::services::audio_preview::PREVIEW_TONE_TRACK_ID);
+        }
         self.preview_active.store(active, Ordering::Release);
     }
 
