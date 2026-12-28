@@ -115,6 +115,46 @@ fn hover_preview_overrides_active_appearance_and_missing_scheme_falls_back() {
 }
 
 #[test]
+fn bundled_color_scheme_resolves_and_prefers_custom_override() {
+    let scheme = emumble_core::config::builtin_color_scheme("catppuccin").expect("catppuccin");
+    let mut state = AppState::default();
+    state.settings.ui.color_scheme = Some("catppuccin".to_owned());
+    state.settings.ui.theme = UiTheme::Dark;
+    set_system_dark(false);
+    assert!(activate(&state));
+    assert_eq!(
+        current_theme().bg,
+        rune::hex(&scheme.dark.colors.bg).unwrap()
+    );
+    assert_eq!(
+        current_accent(0),
+        rune::hex(&scheme.dark.accents[0]).unwrap()
+    );
+
+    state.settings.ui.theme = UiTheme::Light;
+    assert!(!activate(&state));
+    assert_eq!(
+        current_theme().bg,
+        rune::hex(&scheme.light.colors.bg).unwrap()
+    );
+    assert_eq!(
+        current_accent(0),
+        rune::hex(&scheme.light.accents[0]).unwrap()
+    );
+
+    state.color_schemes = vec![scheme_with_hex(
+        "catppuccin",
+        "#010203",
+        "#aabbcc",
+        "#fefefe",
+        "#112233",
+    )];
+    state.settings.ui.theme = UiTheme::Dark;
+    assert!(activate(&state));
+    assert_eq!(current_theme().bg, rune::hex("#010203").unwrap());
+}
+
+#[test]
 fn template_color_scheme_populates_distinct_dark_and_light_variants() {
     let scheme = template_color_scheme("tpl", "Template");
     scheme.validate().expect("template valid");

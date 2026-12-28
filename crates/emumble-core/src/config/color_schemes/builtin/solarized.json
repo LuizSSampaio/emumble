@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "id": "solarized",
+  "name": "Solarized",
+  "dark": {
+    "colors": {
+      "bg": "#002b36",
+      "card": "#073642",
+      "card_border": "#586e754d",
+      "text": "#eee8d5",
+      "text_secondary": "#93a1a1",
+      "separator": "#586e7540",
+      "control_track": "#586e7533",
+      "control_off": "#586e7559",
+      "indicator": "#586e75",
+      "knob": "#fdf6e3",
+      "hover": "#ffffff04",
+      "press": "#ffffff08",
+      "shadow": "#0000006b",
+      "shadow_soft": "#00000047",
+      "edge": "#0000004d",
+      "knob_shadow": "#0000004d"
+    },
+    "accents": ["#268bd2", "#6c71c4", "#d33682", "#cb4b16", "#859900", "#586e75"]
+  },
+  "light": {
+    "colors": {
+      "bg": "#fdf6e3",
+      "card": "#eee8d5",
+      "card_border": "#657b8333",
+      "text": "#073642",
+      "text_secondary": "#586e75",
+      "separator": "#93a1a166",
+      "control_track": "#93a1a140",
+      "control_off": "#93a1a166",
+      "indicator": "#93a1a1",
+      "knob": "#073642",
+      "hover": "#0736420f",
+      "press": "#0736421f",
+      "shadow": "#00000033",
+      "shadow_soft": "#0000001f",
+      "edge": "#00000026",
+      "knob_shadow": "#00000026"
+    },
+    "accents": ["#268bd2", "#6c71c4", "#d33682", "#cb4b16", "#859900", "#657b83"]
+  }
+}

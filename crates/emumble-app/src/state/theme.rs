@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 
 use emumble_core::config::{
     ACCENT_COUNT, CURRENT_COLOR_SCHEME_SCHEMA_VERSION, ColorScheme, ThemeColors, ThemeVariant,
-    ThemeVariantKind, UiDensity, UiSettings, UiTheme,
+    ThemeVariantKind, UiDensity, UiSettings, UiTheme, builtin_color_scheme,
 };
 use rune::tok::{self, Theme};
 use rune::{Color, ColorScheme as NativeColorScheme};
@@ -126,11 +126,13 @@ fn resolve_choice(
     system_dark: bool,
 ) -> ActiveTheme {
     let dark = resolve_dark(choice.theme, system_dark);
-    match choice
-        .color_scheme
-        .as_deref()
-        .and_then(|id| schemes.iter().find(|scheme| scheme.id == id))
-    {
+    let scheme = choice.color_scheme.as_deref().and_then(|id| {
+        schemes
+            .iter()
+            .find(|scheme| scheme.id == id)
+            .or_else(|| builtin_color_scheme(id))
+    });
+    match scheme {
         Some(scheme) => scheme_active(scheme, dark),
         None => builtin_active(choice.theme, system_dark),
     }

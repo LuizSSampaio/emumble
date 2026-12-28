@@ -42,8 +42,8 @@ pub use bookmarks::{
 };
 pub use color_schemes::{
     ACCENT_COUNT, CURRENT_COLOR_SCHEME_SCHEMA_VERSION, ColorScheme, ColorSchemeLibrary,
-    ThemeColors, ThemeVariant, ThemeVariantKind, color_scheme_file_path, validate_hex_color,
-    validate_theme_id,
+    ThemeColors, ThemeVariant, ThemeVariantKind, builtin_color_scheme, builtin_color_schemes,
+    color_scheme_file_path, is_builtin_color_scheme, validate_hex_color, validate_theme_id,
 };
 pub use identity::{
     ClientIdentityMeta, IdentitiesFile, IdentitiesStore, IdentityFormat, IdentityImportRequest,

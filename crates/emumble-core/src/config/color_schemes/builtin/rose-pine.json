@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "id": "rose-pine",
+  "name": "Rosé Pine",
+  "dark": {
+    "colors": {
+      "bg": "#191724",
+      "card": "#1f1d2e",
+      "card_border": "#26233a",
+      "text": "#e0def4",
+      "text_secondary": "#908caa",
+      "separator": "#26233a",
+      "control_track": "#26233a",
+      "control_off": "#403d52",
+      "indicator": "#6e6a86",
+      "knob": "#e0def4",
+      "hover": "#ffffff04",
+      "press": "#ffffff08",
+      "shadow": "#0000006b",
+      "shadow_soft": "#00000047",
+      "edge": "#0000004d",
+      "knob_shadow": "#0000004d"
+    },
+    "accents": ["#9ccfd8", "#c4a7e7", "#eb6f92", "#f6c177", "#31748f", "#6e6a86"]
+  },
+  "light": {
+    "colors": {
+      "bg": "#faf4ed",
+      "card": "#fffaf3",
+      "card_border": "#f2e9e1",
+      "text": "#575279",
+      "text_secondary": "#797593",
+      "separator": "#f2e9e1",
+      "control_track": "#f2e9e1",
+      "control_off": "#dfdad9",
+      "indicator": "#9893a5",
+      "knob": "#575279",
+      "hover": "#5752790f",
+      "press": "#5752791f",
+      "shadow": "#00000033",
+      "shadow_soft": "#0000001f",
+      "edge": "#00000026",
+      "knob_shadow": "#00000026"
+    },
+    "accents": ["#56949f", "#907aa9", "#b4637a", "#ea9d34", "#286983", "#9893a5"]
+  }
+}

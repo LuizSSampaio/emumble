@@ -149,9 +149,9 @@ On first connection to a server, `emumble` records the server certificate's SHA-
 
 ### How do themes and color schemes work?
 
-Open **Settings → Interface → Appearance** to choose a **Theme** (`Dark`, `Light`, or `System`) independently from a **Color scheme** (`Default` or a custom JSON scheme). Color schemes define both a `dark` and a `light` palette; the selected theme picks which variant is rendered, and `System` follows the host OS dark-mode preference.
+Open **Settings → Interface → Appearance** to choose a **Theme** (`Dark`, `Light`, or `System`) independently from a **Color scheme** (`Default`, a bundled built-in scheme, or a custom JSON scheme). Bundled schemes include `Catppuccin`, `Gruvbox`, `Nord`, `Rosé Pine`, and `Solarized`. Color schemes define both a `dark` and a `light` palette; the selected theme picks which variant is rendered, and `System` follows the host OS dark-mode preference.
 
-Hovering a theme or color scheme previews it across the whole app without saving; click it and save settings to apply. Each custom color scheme is stored as JSON in `<config_dir>/themes/<id>.json`:
+Hovering a theme or color scheme previews it across the whole app without saving; click it and save settings to apply. Bundled schemes are read-only. Each custom color scheme is stored as JSON in `<config_dir>/themes/<id>.json`:
 
 ```json
 {
