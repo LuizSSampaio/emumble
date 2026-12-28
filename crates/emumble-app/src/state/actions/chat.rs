@@ -13,6 +13,11 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         UiAction::SendChat => send_chat(state),
         UiAction::SendChatImage { bytes } => chat_image::send_chat_image(state, bytes),
         UiAction::SetComposer(text) => state.chat.set_composer(text),
+        UiAction::ToggleEmojiPicker => {
+            state.chat.emoji_picker_open = !state.chat.emoji_picker_open;
+            true
+        }
+        UiAction::InsertEmoji(emoji) => state.chat.insert_emoji(&emoji),
         UiAction::WatchStream {
             stream_id,
             password,

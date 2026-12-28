@@ -3,6 +3,7 @@
 use super::super::theme;
 mod cards;
 mod composer;
+mod emoji;
 mod images;
 mod messages;
 

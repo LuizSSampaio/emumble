@@ -7,6 +7,8 @@ mod bookmarks;
 mod channel_tree;
 mod chat;
 mod chat_channel;
+mod chat_emoji;
+mod chat_gif;
 mod chat_images;
 mod chat_support;
 mod color_schemes;
