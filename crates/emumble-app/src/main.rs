@@ -1,8 +1,10 @@
 //! `emumble` binary entrypoint.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app_shell;
 mod shell_init;
 
+use std::io::Write;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -66,7 +68,7 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             tracing::error!(error = %err, "application exited with error");
-            eprintln!("{err}");
+            let _ = writeln!(std::io::stderr(), "{err}");
             ExitCode::FAILURE
         }
     }
