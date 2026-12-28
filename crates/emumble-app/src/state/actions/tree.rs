@@ -2,7 +2,7 @@
 
 use emumble_core::{AdminUserAction, BackendCommand, ChannelCreateSpec, ChannelEditSpec};
 
-use super::super::models::{ChannelEditorState, ChatTab, KickBanDialog};
+use super::super::models::{ChannelEditorState, ChatTab, ContextTarget, KickBanDialog};
 use super::{AppState, UiAction};
 
 const MAX_LOCAL_GAIN_MILLIS: u16 = 2_000;
@@ -38,11 +38,9 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             changed
         }
         UiAction::CloseChannelInfo => state.channel_tree.info_channel.take().is_some(),
-        UiAction::OpenContextMenu(target) => {
-            let menu = super::super::models::ContextMenuState { target };
-            state.context_menu = Some(menu);
-            state.channel_tree.context_menu = Some(menu);
-            true
+        UiAction::OpenContextMenu(target) => open_context_menu(state, target, [0.0, 0.0]),
+        UiAction::OpenContextMenuAt { target, position } => {
+            open_context_menu(state, target, position)
         }
         UiAction::CloseContextMenu => {
             state.context_menu.take().is_some() || state.channel_tree.context_menu.take().is_some()
@@ -208,6 +206,13 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         }
         _ => unreachable!("non-tree action routed to actions::tree"),
     }
+}
+
+fn open_context_menu(state: &mut AppState, target: ContextTarget, position: [f32; 2]) -> bool {
+    let menu = super::super::models::ContextMenuState::new(target, position);
+    state.context_menu = Some(menu);
+    state.channel_tree.context_menu = Some(menu);
+    true
 }
 
 fn admin_action(state: &mut AppState, session: u32, action: AdminUserAction) -> bool {

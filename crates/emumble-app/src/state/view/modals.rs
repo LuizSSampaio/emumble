@@ -10,7 +10,6 @@ mod tofu;
 use rune::El;
 
 use super::super::AppState;
-use super::context_menu;
 
 pub(super) fn render(s: &AppState) -> Vec<El> {
     if let Some(el) = identity::render(s) {
@@ -30,9 +29,6 @@ pub(super) fn render(s: &AppState) -> Vec<El> {
         modals.push(el);
     }
     if let Some(el) = share_picker::render(s) {
-        modals.push(el);
-    }
-    if let Some(el) = context_menu::render(s) {
         modals.push(el);
     }
     modals

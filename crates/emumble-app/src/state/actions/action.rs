@@ -72,6 +72,10 @@ pub enum UiAction {
     ShowChannelInfo(u32),
     CloseChannelInfo,
     OpenContextMenu(ContextTarget),
+    OpenContextMenuAt {
+        target: ContextTarget,
+        position: [f32; 2],
+    },
     CloseContextMenu,
     SetLocalUserVolume {
         session: u32,

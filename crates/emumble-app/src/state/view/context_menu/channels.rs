@@ -2,14 +2,12 @@
 
 use super::super::super::theme;
 use emumble_core::permissions::{MAKE_CHANNEL, has_permission};
-use rune::El;
 
 use super::super::super::{AppState, UiAction};
 use super::super::icons;
-use super::super::widgets::line;
-use super::push_action;
+use super::{ContextMenuEntry, FloatingContextMenu};
 
-pub(super) fn render_channel_menu(s: &AppState, channel_id: u32, children: &mut Vec<El>) {
+pub(super) fn populate_menu(s: &AppState, channel_id: u32, menu: &mut FloatingContextMenu) {
     let blue = theme::current_accent(0);
     let green = theme::current_accent(4);
     let red = theme::current_accent(2);
@@ -18,60 +16,54 @@ pub(super) fn render_channel_menu(s: &AppState, channel_id: u32, children: &mut 
         .get(&channel_id)
         .map(|ch| ch.name.clone())
         .unwrap_or_else(|| format!("channel {channel_id}"));
-    children.push(line(
+    menu.push(ContextMenuEntry::header(
         "context-channel-name",
         format!("Channel: {name}"),
-        false,
     ));
-    push_action(
-        children,
+    menu.push(ContextMenuEntry::action(
         "context-join-channel",
         "Join Channel",
         &icons::ARROW_RIGHT,
         green,
         UiAction::JoinChannel(channel_id),
-    );
-    push_action(
-        children,
+    ));
+    menu.push(ContextMenuEntry::action(
         "context-send-channel-message",
         "Send Message to Channel / Subtree",
         &icons::SEND,
         blue,
         UiAction::SwitchChatTab(super::super::super::ChatTab::Channel(channel_id)),
-    );
-    push_action(
-        children,
+    ));
+    menu.push(ContextMenuEntry::action(
         "context-channel-info",
         "Channel Info",
         &icons::INFO,
         blue,
         UiAction::ShowChannelInfo(channel_id),
-    );
+    ));
     let mask = s.channel_permissions(channel_id);
     if has_permission(mask, MAKE_CHANNEL) {
-        push_action(
-            children,
+        menu.push(ContextMenuEntry::divider("context-channel-divider"));
+        menu.push(ContextMenuEntry::action(
             "context-create-subchannel",
             "Create Subchannel",
             &icons::PLUS,
             green,
             UiAction::OpenChannelEditor(None),
-        );
-        push_action(
-            children,
+        ));
+        menu.push(ContextMenuEntry::action(
             "context-edit-channel",
             "Edit Channel",
             &icons::EDIT,
             blue,
             UiAction::OpenChannelEditor(Some(channel_id)),
-        );
-        push_action(
-            children,
+        ));
+        menu.push(ContextMenuEntry::action(
             "context-remove-channel",
             "Remove Channel",
             &icons::TRASH,
             red,
             UiAction::RemoveChannel(channel_id),
-        );
+        ));
     }
 }
