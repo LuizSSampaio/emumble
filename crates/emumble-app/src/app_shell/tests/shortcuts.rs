@@ -62,3 +62,38 @@ fn ptt_capture_and_ui_shortcuts_are_handled_from_key_capture() {
     rt.frame(0.0);
     assert!(!rt.state.settings_panel.ptt_capture_active);
 }
+
+#[test]
+fn setup_wizard_ptt_capture_and_escape_cancellation() {
+    let mut state = AppState::default();
+    state.setup_wizard = emumble_app::state::SetupWizardState::opened_from(&state.settings);
+    state.setup_wizard.step = emumble_app::state::SetupWizardStep::Voice;
+    let mut rt = shell_runtime(state);
+    rt.hooks.on_key_capture = Some(crate::app_shell::on_key_capture_shell);
+    rt.update(|ui, _| {
+        ui.dispatch(UiAction::ToggleSetupWizardPttCapture);
+    });
+    rt.frame(0.0);
+    rt.key(KeyEvent {
+        key: Key::Text("P".to_owned()),
+        mods: Mods::CTRL,
+    });
+    rt.frame(0.0);
+    assert!(!rt.state.setup_wizard.ptt_capture_active);
+    assert_eq!(
+        rt.state.setup_wizard.draft.audio.ptt_shortcut.as_deref(),
+        Some("Ctrl+P")
+    );
+
+    rt.update(|ui, _| {
+        ui.dispatch(UiAction::ToggleSetupWizardPttCapture);
+    });
+    rt.frame(0.0);
+    rt.key(KeyEvent::from(Key::Escape));
+    rt.frame(0.0);
+    assert!(!rt.state.setup_wizard.ptt_capture_active);
+    assert_eq!(
+        rt.state.setup_wizard.draft.audio.ptt_shortcut.as_deref(),
+        Some("Ctrl+P")
+    );
+}

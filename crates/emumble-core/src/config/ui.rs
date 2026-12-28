@@ -55,6 +55,9 @@ pub struct UiSettings {
     /// Debug/advanced: show the live Audio & Voice diagnostics panel (hidden by default).
     #[serde(default)]
     pub show_audio_voice_panel: bool,
+    /// Whether the first-use setup wizard has been completed or skipped.
+    #[serde(default)]
+    pub setup_wizard_completed: bool,
 }
 
 impl Default for UiSettings {
@@ -71,6 +74,7 @@ impl Default for UiSettings {
             toast_notifications: true,
             show_mumble_session_summary: false,
             show_audio_voice_panel: false,
+            setup_wizard_completed: false,
         }
     }
 }
@@ -89,6 +93,7 @@ struct RawUiSettings {
     toast_notifications: bool,
     show_mumble_session_summary: bool,
     show_audio_voice_panel: bool,
+    setup_wizard_completed: Option<bool>,
 }
 
 impl Default for RawUiSettings {
@@ -105,6 +110,7 @@ impl Default for RawUiSettings {
             toast_notifications: true,
             show_mumble_session_summary: false,
             show_audio_voice_panel: false,
+            setup_wizard_completed: None,
         }
     }
 }
@@ -125,6 +131,8 @@ impl TryFrom<RawUiSettings> for UiSettings {
             toast_notifications: raw.toast_notifications,
             show_mumble_session_summary: raw.show_mumble_session_summary,
             show_audio_voice_panel: raw.show_audio_voice_panel,
+            // Older configs predate the wizard and are already set up.
+            setup_wizard_completed: raw.setup_wizard_completed.unwrap_or(true),
         };
         settings.validate()?;
         Ok(settings)
@@ -159,6 +167,7 @@ mod tests {
         assert!(def.toast_notifications);
         assert!(!def.show_mumble_session_summary);
         assert!(!def.show_audio_voice_panel);
+        assert!(!def.setup_wizard_completed);
         def.validate().expect("default ui valid");
 
         let full = UiSettings {
@@ -173,6 +182,7 @@ mod tests {
             toast_notifications: false,
             show_mumble_session_summary: true,
             show_audio_voice_panel: true,
+            setup_wizard_completed: true,
         };
         let toml_text = toml::to_string_pretty(&full).expect("toml ser");
         assert_eq!(
@@ -197,6 +207,11 @@ mod tests {
         assert!(partial.toast_notifications);
         assert!(!partial.show_mumble_session_summary);
         assert!(!partial.show_audio_voice_panel);
+        assert!(partial.setup_wizard_completed);
+
+        let fresh: UiSettings =
+            toml::from_str("setup_wizard_completed = false\n").expect("explicit wizard state");
+        assert!(!fresh.setup_wizard_completed);
 
         let custom: UiSettings =
             toml::from_str("theme = \"dark\"\ncustom_theme = \"ocean-2\"\n").expect("custom");

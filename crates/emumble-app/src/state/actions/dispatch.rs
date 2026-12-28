@@ -8,6 +8,7 @@ use super::panels::dispatch as panels_dispatch;
 use super::settings::dispatch as settings_dispatch;
 use super::stage::dispatch as stage_dispatch;
 use super::tree::dispatch as tree_dispatch;
+use super::wizard::dispatch as wizard_dispatch;
 
 use crate::state::AppState;
 
@@ -15,6 +16,17 @@ impl AppState {
     /// Applies `action` to the pure UI state and queues any backend commands/effects.
     pub fn dispatch(&mut self, action: UiAction) -> bool {
         match action {
+            action @ (UiAction::OpenSetupWizard
+            | UiAction::CloseSetupWizard
+            | UiAction::SetupWizardNext
+            | UiAction::SetupWizardBack
+            | UiAction::SetupWizardSkip
+            | UiAction::SetupWizardFinish
+            | UiAction::UpdateSetupWizardDraft(_)
+            | UiAction::ToggleSetupWizardAudioPicker(_)
+            | UiAction::SelectSetupWizardDevice { .. }
+            | UiAction::ToggleSetupWizardPttCapture
+            | UiAction::CompleteSetupWizardPttCapture(_)) => wizard_dispatch(self, action),
             action @ (UiAction::OpenBookmarks
             | UiAction::CloseBookmarks
             | UiAction::OpenBookmarkEditor(_)

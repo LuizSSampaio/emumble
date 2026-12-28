@@ -3,6 +3,7 @@
 mod chat;
 mod notifications;
 mod panels;
+mod setup_wizard;
 mod shell;
 mod shell_fields;
 mod stage;
@@ -16,6 +17,7 @@ pub use panels::{
     PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelLayoutState, panel_resize_handle_key,
     sanitize_panel_size,
 };
+pub use setup_wizard::{SetupWizardState, SetupWizardStep};
 pub use shell::{
     BookmarkCredentialDraft, BookmarkEditor, IdentityManagerState, QuickConnectForm,
     SettingsPanelState, SettingsSearch, SettingsTab, UiEffect,

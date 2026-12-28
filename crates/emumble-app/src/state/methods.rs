@@ -45,6 +45,7 @@ impl AppState {
         let mut n = 0;
         n += usize::from(self.bookmarks_open);
         n += usize::from(self.settings_panel.open);
+        n += usize::from(self.setup_wizard.open);
         n += usize::from(self.identity_manager.open);
         n += usize::from(self.moderation.kick_ban.is_some());
         n += usize::from(self.moderation.channel_editor.is_some());
@@ -64,6 +65,7 @@ impl AppState {
         self.bookmark_editor = None;
         self.settings_panel.open = false;
         self.settings_panel.ptt_capture_active = false;
+        self.setup_wizard.close();
         self.identity_manager.open = false;
         self.moderation.kick_ban = None;
         self.moderation.channel_editor = None;

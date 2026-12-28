@@ -9,7 +9,7 @@ use super::super::super::super::{AppState, UiAction};
 use super::controls::{Filter, section, setting_row, space, update_button};
 
 mod device_picker;
-mod device_presentation;
+pub(crate) mod device_presentation;
 
 pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     let draft = s.settings_panel.draft.clone();

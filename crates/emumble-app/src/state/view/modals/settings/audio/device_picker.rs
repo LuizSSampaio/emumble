@@ -94,7 +94,7 @@ fn picker_panel(
         copy.default_help,
         selected.is_none(),
         Some("Recommended"),
-        with_selected(draft, direction, None),
+        UiAction::UpdateSettingsDraft(Box::new(with_selected(draft, direction, None))),
     ));
     if devices.is_empty() {
         return panel.child(
@@ -115,7 +115,11 @@ fn picker_panel(
             &subtitle,
             is_selected,
             device.is_default.then_some("Default"),
-            with_selected(draft, direction, Some(device.id.clone())),
+            UiAction::UpdateSettingsDraft(Box::new(with_selected(
+                draft,
+                direction,
+                Some(device.id.clone()),
+            ))),
         ));
     }
     panel

@@ -1,6 +1,6 @@
 //! Friendly labels, metadata, and option rows for the audio device picker.
 
-use emumble_core::{AppSettingsSnapshot, AudioDeviceDirectionDto, AudioDeviceDto};
+use emumble_core::{AudioDeviceDirectionDto, AudioDeviceDto};
 use rune::tok::{self, type_};
 use rune::{El, col, icon, row, text};
 
@@ -9,13 +9,13 @@ use super::super::super::super::icons;
 use super::super::super::super::widgets::badge;
 use super::super::controls::space;
 
-pub(super) struct DirectionCopy {
-    pub(super) key: &'static str,
-    pub(super) label: &'static str,
-    pub(super) default_help: &'static str,
-    pub(super) empty: &'static str,
-    pub(super) unavailable: &'static str,
-    pub(super) keywords: &'static [&'static str],
+pub(crate) struct DirectionCopy {
+    pub(crate) key: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) default_help: &'static str,
+    pub(crate) empty: &'static str,
+    pub(crate) unavailable: &'static str,
+    pub(crate) keywords: &'static [&'static str],
 }
 
 const INPUT_COPY: DirectionCopy = DirectionCopy {
@@ -43,14 +43,14 @@ const OUTPUT_COPY: DirectionCopy = DirectionCopy {
     ],
 };
 
-pub(super) fn copy_for(direction: AudioDeviceDirectionDto) -> &'static DirectionCopy {
+pub(crate) fn copy_for(direction: AudioDeviceDirectionDto) -> &'static DirectionCopy {
     match direction {
         AudioDeviceDirectionDto::Input => &INPUT_COPY,
         AudioDeviceDirectionDto::Output => &OUTPUT_COPY,
     }
 }
 
-pub(super) fn device_name(device: &AudioDeviceDto, direction: AudioDeviceDirectionDto) -> String {
+pub(crate) fn device_name(device: &AudioDeviceDto, direction: AudioDeviceDirectionDto) -> String {
     let name = device.name.trim();
     if name.is_empty() || name == device.id {
         match direction {
@@ -62,7 +62,7 @@ pub(super) fn device_name(device: &AudioDeviceDto, direction: AudioDeviceDirecti
     }
 }
 
-pub(super) fn audio_format(sample_rate_hz: u32, channels: u16) -> String {
+pub(crate) fn audio_format(sample_rate_hz: u32, channels: u16) -> String {
     let mut parts = Vec::new();
     match channels {
         0 => {}
@@ -84,7 +84,7 @@ pub(super) fn audio_format(sample_rate_hz: u32, channels: u16) -> String {
     }
 }
 
-pub(super) fn selection_description(
+pub(crate) fn selection_description(
     copy: &DirectionCopy,
     devices: &[AudioDeviceDto],
     selected: Option<&str>,
@@ -106,13 +106,13 @@ pub(super) fn selection_description(
     }
 }
 
-pub(super) fn picker_option(
+pub(crate) fn picker_option(
     key: &str,
     title: &str,
     subtitle: &str,
     selected: bool,
     badge_label: Option<&str>,
-    next: AppSettingsSnapshot,
+    action: UiAction,
 ) -> El {
     let t = theme::current_theme();
     let accent = theme::current_accent(4);
@@ -137,7 +137,7 @@ pub(super) fn picker_option(
         .hover(t.hover)
         .press(t.press)
         .on_press(move |s: &mut AppState| {
-            s.dispatch(UiAction::UpdateSettingsDraft(Box::new(next.clone())));
+            s.dispatch(action.clone());
         })
         .child(
             col()
