@@ -59,3 +59,48 @@ fn channel_user_count_is_pinned_to_the_right_edge() {
     );
     assert!(badge[0] > row[0] + row[2] * 0.5);
 }
+
+#[test]
+fn channel_row_has_no_left_button() {
+    let mut rt = channel_rt();
+    let keys = element_keys(&rt);
+    assert!(!keys.contains("channel-toggle-4"));
+    assert!(!keys.contains("channel-toggle-4-icon"));
+    assert!(keys.contains("channel-row-4"));
+    assert!(keys.contains("channel-name-4"));
+
+    click_key(&mut rt, "channel-row-4");
+    assert_eq!(rt.state.channel_tree.selected_channel, Some(4));
+}
+
+#[test]
+fn right_clicking_channel_opens_floating_context_menu_at_pointer() {
+    let mut rt = channel_rt();
+    let row = rect(&rt, "channel-row-4");
+    let click_x = row[0] + row[2] * 0.6;
+    let click_y = row[1] + row[3] * 0.5;
+    rt.secondary_down(click_x, click_y);
+    rt.secondary_up(click_x, click_y);
+    rt.frame(0.0);
+
+    let menu_state = rt.state.context_menu.expect("right click should open menu");
+    assert_eq!(menu_state.target, ContextTarget::Channel(4));
+    assert!((menu_state.position[0] - click_x).abs() < 1.0);
+    assert!((menu_state.position[1] - click_y).abs() < 1.0);
+
+    let menu = rect(&rt, "context-menu");
+    assert!((menu[0] - click_x).abs() <= 8.0, "menu x {}", menu[0]);
+    assert!(
+        (menu[1] - click_y).abs() <= 8.0 || ((menu[1] + menu[3]) - click_y).abs() <= 8.0,
+        "menu should open at pointer: menu {menu:?}, pointer ({click_x}, {click_y})"
+    );
+    assert!(
+        menu[2] >= 220.0 && menu[2] <= 260.0,
+        "menu width {}",
+        menu[2]
+    );
+    assert!(
+        menu[1] < 600.0,
+        "menu should not be a bottom panel: {menu:?}"
+    );
+}

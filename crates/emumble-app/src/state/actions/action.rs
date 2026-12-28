@@ -72,6 +72,10 @@ pub enum UiAction {
     ShowChannelInfo(u32),
     CloseChannelInfo,
     OpenContextMenu(ContextTarget),
+    OpenContextMenuAt {
+        target: ContextTarget,
+        position: [f32; 2],
+    },
     CloseContextMenu,
     SetLocalUserVolume {
         session: u32,
@@ -137,8 +141,6 @@ pub enum UiAction {
         bytes: Vec<u8>,
     },
     SetComposer(String),
-    RecallOlder,
-    RecallNewer,
     WatchStream {
         stream_id: String,
         password: Option<String>,

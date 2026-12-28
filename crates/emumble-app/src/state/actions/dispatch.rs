@@ -58,6 +58,7 @@ impl AppState {
             | UiAction::ShowChannelInfo(_)
             | UiAction::CloseChannelInfo
             | UiAction::OpenContextMenu(_)
+            | UiAction::OpenContextMenuAt { .. }
             | UiAction::CloseContextMenu
             | UiAction::SetLocalUserVolume { .. }
             | UiAction::SetLocalUserMuted { .. }
@@ -86,8 +87,6 @@ impl AppState {
             | UiAction::SendChat
             | UiAction::SendChatImage { .. }
             | UiAction::SetComposer(_)
-            | UiAction::RecallOlder
-            | UiAction::RecallNewer
             | UiAction::WatchStream { .. }
             | UiAction::StopWatchingStream(_)
             | UiAction::SubmitStreamPassword { .. }
