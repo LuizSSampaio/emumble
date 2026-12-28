@@ -1,6 +1,6 @@
 use emumble_app::state::{AppState, UiAction};
 use emumble_core::{AppEvent, BackendCommand};
-use rune::Runtime;
+use rune::{Key, KeyEvent, Runtime};
 
 use super::chat_support::snapshot;
 use super::helpers::shell_runtime;
@@ -24,6 +24,13 @@ fn has_key(rt: &Runtime<AppState>, wanted: &str) -> bool {
     rt.elements()
         .into_iter()
         .any(|el| el.key.as_deref() == Some(wanted) && !el.exiting)
+}
+
+fn element(rt: &Runtime<AppState>, key: &str) -> rune::ElementInfo {
+    rt.elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some(key) && !el.exiting)
+        .unwrap_or_else(|| panic!("missing element {key}"))
 }
 
 #[test]
@@ -99,4 +106,42 @@ fn insert_emoji_action_ignores_empty_and_appends_to_existing_draft() {
     assert_eq!(state.chat.composer_edit().text, "hi 👋");
     assert!(!state.dispatch(UiAction::InsertEmoji(String::new())));
     assert_eq!(state.chat.composer, "hi 👋");
+}
+
+#[test]
+fn emoji_picker_has_active_button_state_close_button_and_escape_dismiss() {
+    let mut rt = emoji_runtime();
+    let inactive_fill = element(&rt, "chat-emoji-button").fill;
+
+    rt.click("chat-emoji-button");
+    rt.frame(DT);
+    let active = element(&rt, "chat-emoji-button");
+    assert_ne!(
+        active.fill, inactive_fill,
+        "open picker should highlight button"
+    );
+    assert_eq!(active.help.as_deref(), Some("Close emoji picker"));
+    assert!(has_key(&rt, "chat-emoji-header"));
+    assert_eq!(
+        element(&rt, "chat-emoji-title").text.as_deref(),
+        Some("Emoji")
+    );
+    assert!(has_key(&rt, "chat-emoji-close"));
+
+    rt.click("chat-emoji-close");
+    rt.frame(DT);
+    assert!(!rt.state.chat.emoji_picker_open);
+    assert!(!has_key(&rt, "chat-emoji-picker"));
+    for _ in 0..30 {
+        rt.frame(DT);
+    }
+    assert_eq!(element(&rt, "chat-emoji-button").fill, inactive_fill);
+
+    rt.click("chat-emoji-button");
+    rt.frame(DT);
+    assert!(rt.state.chat.emoji_picker_open);
+    rt.key(KeyEvent::from(Key::Escape));
+    rt.frame(DT);
+    assert!(!rt.state.chat.emoji_picker_open);
+    assert!(!has_key(&rt, "chat-emoji-picker"));
 }
