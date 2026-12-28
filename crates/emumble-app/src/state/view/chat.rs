@@ -3,6 +3,7 @@
 use super::super::theme;
 mod cards;
 mod composer;
+mod composer_controls;
 mod emoji;
 mod images;
 mod messages;
@@ -11,7 +12,7 @@ pub(super) fn init_images(waker: rune::Waker) {
     images::init(waker);
 }
 
-pub(super) use composer::handle_image_paste;
+pub(super) use composer_controls::handle_image_paste;
 
 use emumble_core::SanitizedTextMessage;
 use rune::tok::{self, type_};

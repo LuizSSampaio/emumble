@@ -226,3 +226,54 @@ fn sent_text_messages_echo_locally_and_render_with_sender() {
             .is_some_and(|t| t.starts_with("alice"))
     );
 }
+
+#[test]
+fn composer_groups_media_controls_left_of_input_and_send_on_right() {
+    let rt = chat_runtime();
+    let elements = rt.elements();
+    let find = |key: &str| {
+        elements
+            .iter()
+            .find(|el| el.key.as_deref() == Some(key) && !el.exiting)
+            .unwrap_or_else(|| panic!("missing element {key}"))
+    };
+    let emoji = find("chat-emoji-button");
+    let image = find("chat-attach-image-button");
+    let gif = find("chat-attach-gif-button");
+    let input = find("chat-composer-text");
+    let send = find("chat-send-button");
+
+    let right = |el: &rune::ElementInfo| el.rect[0] + el.rect[2];
+    assert!(
+        emoji.rect[0] < image.rect[0],
+        "emoji should precede image picker"
+    );
+    assert!(
+        image.rect[0] < gif.rect[0],
+        "image picker should precede gif picker"
+    );
+    assert!(
+        right(emoji) <= input.rect[0],
+        "emoji button should be left of input"
+    );
+    assert!(
+        right(image) <= input.rect[0],
+        "image button should be left of input"
+    );
+    assert!(
+        right(gif) <= input.rect[0],
+        "gif button should be left of input"
+    );
+    assert!(
+        input.rect[0] >= right(gif),
+        "input should sit right of media buttons"
+    );
+    assert!(
+        send.rect[0] >= right(input),
+        "send button should be right of input"
+    );
+
+    assert_eq!(find("chat-emoji-button-icon").role, "icon");
+    assert_eq!(find("chat-attach-image-button-icon").role, "icon");
+    assert_eq!(find("chat-attach-gif-button-icon").role, "icon");
+}
