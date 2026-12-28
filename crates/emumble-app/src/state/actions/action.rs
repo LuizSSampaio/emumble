@@ -142,6 +142,8 @@ pub enum UiAction {
         bytes: Vec<u8>,
     },
     SetComposer(String),
+    ToggleEmojiPicker,
+    InsertEmoji(String),
     WatchStream {
         stream_id: String,
         password: Option<String>,

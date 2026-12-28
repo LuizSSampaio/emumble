@@ -71,6 +71,7 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
     state.chat.unread.clear();
     state.chat.watched_streams.clear();
     state.chat.password_drafts.clear();
+    state.chat.emoji_picker_open = false;
     state.stage.controls.clear();
     state.stage.focused_stream = None;
     state.stage.layout = crate::state::StageLayout::Grid;

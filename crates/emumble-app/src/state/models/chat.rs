@@ -34,6 +34,7 @@ pub struct ChatState {
     pub unread: BTreeMap<ChatTab, usize>,
     pub composer: String,
     pub composer_edit: TextEdit,
+    pub emoji_picker_open: bool,
     pub history: Vec<String>,
     pub history_index: Option<usize>,
     pub password_drafts: BTreeMap<String, String>,
@@ -61,6 +62,14 @@ impl ChatState {
         self.composer = value.clone();
         self.composer_edit.replace_text(value);
         true
+    }
+
+    /// Appends a Unicode emoji to the composer draft.
+    pub fn insert_emoji(&mut self, emoji: &str) -> bool {
+        if emoji.is_empty() {
+            return false;
+        }
+        self.set_composer(format!("{}{emoji}", self.composer))
     }
 
     /// Copies edits from the Rune text model back into the plain composer draft string.

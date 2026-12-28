@@ -87,6 +87,8 @@ impl AppState {
             | UiAction::SendChat
             | UiAction::SendChatImage { .. }
             | UiAction::SetComposer(_)
+            | UiAction::ToggleEmojiPicker
+            | UiAction::InsertEmoji(_)
             | UiAction::WatchStream { .. }
             | UiAction::StopWatchingStream(_)
             | UiAction::SubmitStreamPassword { .. }

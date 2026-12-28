@@ -102,3 +102,25 @@ fn image_scanning_handles_quotes_case_whitespace_and_multiple_images() {
         vec![uri.clone(), uri.clone(), uri]
     );
 }
+
+#[test]
+fn gif_inline_images_roundtrip_and_sanitize_for_mumble_messages() {
+    let gif = b"GIF89a\x02\x00\x02\x00\x80\x00\x00\xff\x00\x00\x00\xff\x00\x21\xf9\x04\x00\x0a\x00\x00\x00\x2c\x00\x00\x00\x00\x02\x00\x02\x00\x00\x02\x02\x84\x51\x00\x3b";
+    assert_eq!(sniff_image_mime(gif), Some("image/gif"));
+    let uri = encode_image_data_uri("image/gif", gif).expect("gif data uri");
+    assert!(uri.starts_with("data:image/gif;base64,"));
+    let (mime, decoded) = decode_image_data_uri(&uri).expect("gif roundtrip");
+    assert_eq!(mime, "image/gif");
+    assert_eq!(decoded, gif);
+
+    let html = image_message_html("image/gif", gif).expect("gif html");
+    assert_eq!(html, format!("<img src=\"{uri}\"/>"));
+    assert!(contains_image_message(&html));
+    assert_eq!(extract_image_sources(&html), vec![uri.clone()]);
+
+    let raw = format!("<p>cat</p><img src=\"{uri}\" onerror=\"boom()\">");
+    let (clean, blocks) = sanitize_and_parse(&raw, true);
+    assert_eq!(blocks[0].spans[0].text, "cat");
+    assert!(!clean.contains("onerror"));
+    assert_eq!(extract_image_sources(&clean), vec![uri]);
+}

@@ -108,6 +108,11 @@ stroke_icon!(
     r#"<rect x="2" y="3" width="12" height="10" rx="1.25" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.75" cy="6.25" r="1" fill="currentColor"/><path d="M2.75 11.5l3-3 2.25 2.25 1.75-1.75 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#
 );
 stroke_icon!(
+    SMILE,
+    "shell-smile",
+    r#"<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.75" cy="6.25" r="0.75" fill="currentColor"/><circle cx="10.25" cy="6.25" r="0.75" fill="currentColor"/><path d="M5.25 9.5a3.25 3.25 0 0 0 5.5 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>"#
+);
+stroke_icon!(
     SEND,
     "shell-send",
     r#"<path d="M2 8l12-5.5L11 14l-3-4.5L2 8zM8 9.5L14 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#

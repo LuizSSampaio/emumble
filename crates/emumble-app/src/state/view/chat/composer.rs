@@ -6,7 +6,7 @@ use emumble_core::NoticeLevel;
 use emumble_mumble::MAX_CHAT_IMAGE_BYTES;
 use rune::file_dialog::FileDialogOptions;
 use rune::tok::{self, type_};
-use rune::{Align, Color, El, Tx, row, text_input};
+use rune::{Align, Color, El, Tx, col, row, text_input};
 
 use super::super::super::models::message_length_status;
 use super::super::super::theme;
@@ -57,7 +57,9 @@ pub(super) fn render_composer(s: &AppState) -> El {
                     s.dispatch(UiAction::SendChat);
                 }),
         )
+        .child(emoji_button())
         .child(attach_image_button())
+        .child(attach_gif_button())
         .child(icon_hover_button(
             "chat-send-button",
             "chat-send-button-icon",
@@ -74,31 +76,76 @@ pub(super) fn render_composer(s: &AppState) -> El {
             false,
         ));
     }
+    if s.chat.emoji_picker_open {
+        return col()
+            .key("chat-composer-area")
+            .w_full()
+            .gap(theme::current_space(tok::space::S1))
+            .child(composer)
+            .child(super::emoji::render_picker());
+    }
     composer
 }
 
+fn emoji_button() -> El {
+    icon_hover_button(
+        "chat-emoji-button",
+        "chat-emoji-button-icon",
+        "Insert Emoji",
+        &icons::SMILE,
+        theme::current_accent(4),
+        UiAction::ToggleEmojiPicker,
+    )
+}
+
 fn attach_image_button() -> El {
+    attach_media_button(
+        "chat-attach-image-button",
+        "Attach Image",
+        "Send image to chat",
+        "Images",
+        &["png", "jpg", "jpeg", "gif", "webp"],
+    )
+}
+
+fn attach_gif_button() -> El {
+    attach_media_button(
+        "chat-attach-gif-button",
+        "Attach GIF",
+        "Send GIF to chat",
+        "GIFs",
+        &["gif"],
+    )
+}
+
+fn attach_media_button(
+    key: &'static str,
+    label: &'static str,
+    title: &'static str,
+    filter_name: &'static str,
+    extensions: &'static [&'static str],
+) -> El {
     let t = theme::current_theme();
     rune::el()
-        .key("chat-attach-image-button")
+        .key(key)
         .px(theme::current_space(tok::space::S2))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
         .fill(t.control_track)
         .border(1.0, t.card_border)
-        .label("Attach Image")
-        .help("Attach Image")
+        .label(label)
+        .help(label)
         .child(
             rune::icon(&icons::IMAGE, 14.0)
-                .key("chat-attach-image-button-icon")
+                .key(format!("{key}-icon"))
                 .color(theme::current_accent(4)),
         )
-        .on_press(|_s: &mut AppState, tx: &mut Tx| {
+        .on_press(move |_s: &mut AppState, tx: &mut Tx| {
             let options = FileDialogOptions {
-                title: "Send image to chat".to_owned(),
+                title: title.to_owned(),
                 ..Default::default()
             }
-            .filter("Images", &["png", "jpg", "jpeg", "gif", "webp"]);
+            .filter(filter_name, extensions);
             tx.open_file(options, |s: &mut AppState, result, _| match result {
                 Ok(Some(path)) => send_image_path(s, path),
                 Ok(None) => {}

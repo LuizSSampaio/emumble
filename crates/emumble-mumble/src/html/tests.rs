@@ -184,3 +184,15 @@ fn parser_handles_entities_malformed_nesting_and_plain_escape_exactly() {
         Some("mumble://voice.example/Lobby")
     );
 }
+
+#[test]
+fn unicode_emoji_survive_html_sanitization_and_plain_text_parsing() {
+    let raw = "<p>Hello 👋🏽 ❤️ 🎉 家族</p>";
+    let (clean, blocks) = sanitize_and_parse(raw, true);
+    assert_eq!(clean, raw);
+    assert_eq!(blocks[0].spans[0].text, "Hello 👋🏽 ❤️ 🎉 家族");
+
+    let (plain, plain_blocks) = sanitize_and_parse("emoji 😀 & <tag>", false);
+    assert_eq!(plain, "emoji 😀 &amp; &lt;tag&gt;");
+    assert_eq!(plain_blocks[0].spans[0].text, "emoji 😀 & <tag>");
+}
