@@ -1,13 +1,12 @@
-//! Header, sidebar tabs, and footer chrome for the Settings popup.
+//! Header, search box, and save footer chrome for the Settings popup.
 
 use rune::tok::{self, type_};
-use rune::{Align, Color, El, col, el, icon, row, text, text_input};
+use rune::{Align, El, col, el, icon, row, text, text_input};
 
 use super::super::super::super::theme;
-use super::super::super::super::{AppState, SettingsTab, UiAction};
+use super::super::super::super::{AppState, UiAction};
 use super::super::super::icons;
 use super::controls::{primary_button, secondary_button, space};
-use super::tab_key;
 
 pub(super) fn header(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -21,6 +20,8 @@ pub(super) fn header(s: &AppState) -> El {
         .py(space(16.0))
         .child(
             col()
+                .grow(1.0)
+                .min_w(0.0)
                 .gap(2.0)
                 .child(
                     text("Settings")
@@ -29,7 +30,8 @@ pub(super) fn header(s: &AppState) -> El {
                         .color(t.text),
                 )
                 .child(
-                    text("Audio, voice, screen share, interface, and update preferences")
+                    text("Personalize emumble and tune how you sound, look, and connect")
+                        .key("settings-modal-subtitle")
                         .font(type_::LABEL)
                         .color(t.text_secondary),
                 ),
@@ -46,20 +48,26 @@ pub(super) fn header_controls(s: &AppState) -> El {
         .h(34.0)
         .grow(1.0)
         .min_w(0.0)
-        .px(space(10.0))
+        .px(space(tok::space::S1))
         .align_y(Align::Center)
         .color(t.text)
         .placeholder("Search settings…", t.text_secondary)
         .on_edit(|s: &mut AppState| s.settings_panel.search.edit_mut());
     let mut box_el = row()
         .key("settings-search-box")
-        .w(320.0)
+        .w(300.0)
         .h(34.0)
         .items_center()
         .gap(space(tok::space::S1))
+        .pl(space(tok::space::S2))
         .radius(tok::radius::SM)
         .fill(t.bg)
         .border(1.0, t.card_border)
+        .child(
+            icon(&icons::SEARCH, 14.0)
+                .key("settings-search-icon")
+                .color(t.text_secondary),
+        )
         .child(search);
     if !s.settings_panel.search.is_empty() {
         box_el = box_el.child(secondary_button(
@@ -70,6 +78,7 @@ pub(super) fn header_controls(s: &AppState) -> El {
     }
     row()
         .key("settings-header-actions")
+        .shrink()
         .gap(space(tok::space::S2))
         .items_center()
         .child(box_el)
@@ -78,54 +87,6 @@ pub(super) fn header_controls(s: &AppState) -> El {
             "Close",
             UiAction::CloseSettings,
         ))
-}
-
-pub(super) fn tab_item(tab: SettingsTab, active: bool) -> El {
-    let t = theme::current_theme();
-    let accent = theme::current_accent(4);
-    let glyph = match tab {
-        SettingsTab::AudioDevices => &icons::VOLUME,
-        SettingsTab::VoiceTransmission => &icons::MIC,
-        SettingsTab::ScreenShare => &icons::SCREEN_SHARE,
-        SettingsTab::Interface => &icons::COG,
-        SettingsTab::Updates => &icons::REFRESH,
-    };
-    el().key(format!("settings-tab-{}", tab_key(tab)))
-        .role("tab")
-        .label(tab.label())
-        .checked(active)
-        .focusable(true)
-        .w_full()
-        .px(space(tok::space::S3))
-        .py(space(tok::space::S2))
-        .radius(tok::radius::SM)
-        .fill(if active { t.card } else { Color::TRANSPARENT })
-        .border(1.0, if active { accent } else { Color::TRANSPARENT })
-        .hover(t.hover)
-        .press(t.press)
-        .on_press(move |s: &mut AppState| {
-            s.dispatch(UiAction::SelectSettingsTab(tab));
-        })
-        .child(
-            row()
-                .gap(space(tok::space::S2))
-                .items_center()
-                .child(el().size(6.0, 6.0).radius(3.0).fill(if active {
-                    accent
-                } else {
-                    t.text_secondary
-                }))
-                .child(
-                    icon(glyph, 14.0)
-                        .key(format!("settings-tab-{}-icon", tab_key(tab)))
-                        .color(if active { accent } else { t.text_secondary }),
-                )
-                .child(
-                    text(tab.label().to_owned())
-                        .font(type_::LABEL)
-                        .color(if active { t.text } else { t.text_secondary }),
-                ),
-        )
 }
 
 pub(super) fn render_footer(s: &AppState) -> El {
@@ -137,10 +98,20 @@ pub(super) fn render_footer(s: &AppState) -> El {
             .font(type_::LABEL)
             .color(theme::current_accent(2))
     } else if panel.dirty {
-        text("Unsaved changes")
-            .key("settings-dirty-status")
-            .font(type_::LABEL)
-            .color(theme::current_accent(3))
+        row()
+            .gap(space(tok::space::S1))
+            .items_center()
+            .child(
+                el().size(6.0, 6.0)
+                    .radius(3.0)
+                    .fill(theme::current_accent(3)),
+            )
+            .child(
+                text("Unsaved changes")
+                    .key("settings-dirty-status")
+                    .font(type_::LABEL)
+                    .color(theme::current_accent(3)),
+            )
     } else {
         row()
             .gap(space(tok::space::S1))
@@ -171,7 +142,7 @@ pub(super) fn render_footer(s: &AppState) -> El {
                 .items_center()
                 .child(secondary_button(
                     "settings-reset-button",
-                    "Reset",
+                    "Discard Changes",
                     UiAction::ResetSettingsDraft,
                 ))
                 .child(secondary_button(
@@ -181,7 +152,7 @@ pub(super) fn render_footer(s: &AppState) -> El {
                 ))
                 .child(primary_button(
                     "settings-save-button",
-                    "Save Settings",
+                    "Save Changes",
                     UiAction::SaveSettings,
                 )),
         )

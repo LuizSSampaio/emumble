@@ -57,7 +57,7 @@ fn quality_rows(draft: &emumble_core::AppSettingsSnapshot, filter: &Filter) -> V
     let mut presets = row()
         .key("settings-vdo-presets")
         .gap(space(tok::space::S1))
-        .wrap();
+        .flex_wrap();
     for (preset, label, key) in [
         (VdoPreset::P720_30, "720p30", "720p30"),
         (VdoPreset::P720_60, "720p60", "720p60"),
@@ -153,7 +153,7 @@ fn encoder_rows(draft: &emumble_core::AppSettingsSnapshot, filter: &Filter) -> V
     let mut encoders = row()
         .key("settings-vdo-encoders")
         .gap(space(tok::space::S1))
-        .wrap();
+        .flex_wrap();
     for (encoder, label, key) in [
         (VdoEncoderPreference::Auto, "Auto", "auto"),
         (VdoEncoderPreference::Nvenc, "NVENC", "nvenc"),

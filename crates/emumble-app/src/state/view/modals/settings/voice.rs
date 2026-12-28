@@ -68,7 +68,7 @@ pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
 fn modes_control(draft: &emumble_core::AppSettingsSnapshot) -> El {
     let current = draft.audio.transmission_mode;
     let mut control = row()
-        .key("settings-transmission-modes")
+        .key("settings-transmission-mode-options")
         .gap(space(tok::space::S1));
     for (label, value, key) in [
         ("Push-to-Talk", TransmissionMode::PushToTalk, "ptt"),

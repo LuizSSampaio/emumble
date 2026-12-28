@@ -78,7 +78,7 @@ fn color_scheme_renders_variant_for_active_theme_and_native_scheme_follows_theme
 fn bundled_schemes_are_listed_read_only_and_preview_on_hover() {
     let scheme = emumble_core::config::builtin_color_scheme("catppuccin").expect("catppuccin");
     let mut rt = shell_runtime(AppState::default());
-    open_interface(&mut rt);
+    open_appearance(&mut rt);
     scroll_to_key(&mut rt, "settings-color-scheme-catppuccin");
     let keys = element_keys(&rt);
     assert!(keys.contains("settings-color-scheme-catppuccin"));
@@ -115,7 +115,7 @@ fn hovering_theme_and_scheme_previews_independently() {
     state.settings.ui.theme = UiTheme::Dark;
     state.settings.ui.color_scheme = Some("ocean".to_owned());
     let mut rt = shell_runtime(state);
-    open_interface(&mut rt);
+    open_appearance(&mut rt);
 
     scroll_to_key(&mut rt, "settings-color-scheme-sunset");
     let rect = element_rect(&rt, "settings-color-scheme-sunset");

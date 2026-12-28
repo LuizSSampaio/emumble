@@ -4,7 +4,7 @@ use emumble_core::{AudioDeviceDirectionDto, BackendCommand};
 use rune::{Key, KeyEvent};
 
 use super::helpers::{
-    click_key, element_keys, open_settings, sample_device, scroll_settings, shell_runtime,
+    click_key, click_settings_key, element_keys, open_settings, sample_device, shell_runtime,
 };
 
 #[test]
@@ -28,11 +28,17 @@ fn settings_popup_has_centered_dialog_sidebar_search_and_working_filter() {
         "settings-dialog",
         "settings-sidebar",
         "settings-search-input",
-        "settings-tab-audio-devices",
-        "settings-tab-voice-transmission",
+        "settings-tab-voice-audio",
         "settings-tab-screen-share",
-        "settings-tab-interface",
+        "settings-tab-appearance",
+        "settings-tab-notifications",
+        "settings-tab-keybinds",
+        "settings-tab-general",
         "settings-tab-updates",
+        "settings-tab-advanced",
+        "settings-nav-group-audio-video",
+        "settings-nav-group-app",
+        "settings-nav-group-system",
     ] {
         assert!(
             keys.contains(expected),
@@ -57,8 +63,8 @@ fn settings_popup_has_centered_dialog_sidebar_search_and_working_filter() {
         "dialog centered y {dy}"
     );
 
-    click_key(&mut rt, "settings-tab-interface");
-    assert_eq!(rt.state.settings_panel.tab, SettingsTab::Interface);
+    click_key(&mut rt, "settings-tab-appearance");
+    assert_eq!(rt.state.settings_panel.tab, SettingsTab::Appearance);
     let keys = element_keys(&rt);
     assert!(keys.contains("settings-appearance-section"));
     assert!(keys.contains("settings-ui-theme"));
@@ -99,8 +105,8 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
     let mut rt = shell_runtime(state);
     open_settings(&mut rt);
 
-    click_key(&mut rt, "settings-input-picker-toggle");
-    click_key(&mut rt, "settings-input-select-mic-1");
+    click_settings_key(&mut rt, "settings-input-picker-toggle");
+    click_settings_key(&mut rt, "settings-input-select-mic-1");
     assert_eq!(
         rt.state
             .settings_panel
@@ -110,10 +116,10 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
             .as_deref(),
         Some("mic-1")
     );
-    click_key(&mut rt, "settings-input-picker-toggle");
-    click_key(&mut rt, "settings-input-default");
+    click_settings_key(&mut rt, "settings-input-picker-toggle");
+    click_settings_key(&mut rt, "settings-input-default");
     assert_eq!(rt.state.settings_panel.draft.audio.input_device_id, None);
-    click_key(&mut rt, "settings-volume-up");
+    click_settings_key(&mut rt, "settings-volume-up");
     assert_eq!(
         rt.state
             .settings_panel
@@ -122,8 +128,8 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
             .master_output_gain_millis,
         1_050
     );
-    click_key(&mut rt, "settings-loopback-started");
-    click_key(&mut rt, "settings-loopback-stop");
+    click_settings_key(&mut rt, "settings-loopback-started");
+    click_settings_key(&mut rt, "settings-loopback-stop");
     let commands = rt.state.take_pending_commands();
     assert!(
         commands
@@ -136,16 +142,14 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
             .any(|c| matches!(c, BackendCommand::StopAudioPreview))
     );
 
-    click_key(&mut rt, "settings-tab-voice-transmission");
-    click_key(&mut rt, "settings-mode-vad");
-    click_key(&mut rt, "settings-toggle-aec");
-    click_key(&mut rt, "settings-vad-threshold-up");
-    click_key(&mut rt, "settings-vad-hold-up");
-    click_key(&mut rt, "settings-vad-attack-up");
-    scroll_settings(&mut rt, -600.0);
-    click_key(&mut rt, "settings-opus-bitrate-64");
-    click_key(&mut rt, "settings-opus-frame-10");
-    click_key(&mut rt, "settings-opus-vbr-control");
+    click_settings_key(&mut rt, "settings-mode-vad");
+    click_settings_key(&mut rt, "settings-toggle-aec");
+    click_settings_key(&mut rt, "settings-vad-threshold-up");
+    click_settings_key(&mut rt, "settings-vad-hold-up");
+    click_settings_key(&mut rt, "settings-vad-attack-up");
+    click_settings_key(&mut rt, "settings-opus-bitrate-64");
+    click_settings_key(&mut rt, "settings-opus-frame-10");
+    click_settings_key(&mut rt, "settings-opus-vbr-control");
     {
         let audio = &rt.state.settings_panel.draft.audio;
         assert_eq!(
@@ -162,11 +166,10 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
     }
 
     click_key(&mut rt, "settings-tab-screen-share");
-    scroll_settings(&mut rt, 4_000.0);
-    click_key(&mut rt, "settings-vdo-preset-1080p60");
-    click_key(&mut rt, "settings-vdo-encoder-vaapi");
-    click_key(&mut rt, "settings-vdo-bitrate-up");
-    click_key(&mut rt, "settings-vdo-system-audio-toggle");
+    click_settings_key(&mut rt, "settings-vdo-preset-1080p60");
+    click_settings_key(&mut rt, "settings-vdo-encoder-vaapi");
+    click_settings_key(&mut rt, "settings-vdo-bitrate-up");
+    click_settings_key(&mut rt, "settings-vdo-system-audio-toggle");
     {
         let vdo = &rt.state.settings_panel.draft.vdo;
         assert_eq!(vdo.default_preset, VdoPreset::P1080_60);
@@ -175,14 +178,14 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
         assert!(vdo.include_system_audio);
     }
 
-    click_key(&mut rt, "settings-tab-interface");
-    scroll_settings(&mut rt, 4_000.0);
-    click_key(&mut rt, "settings-theme-light");
-    click_key(&mut rt, "settings-density-compact");
-    scroll_settings(&mut rt, -250.0);
-    click_key(&mut rt, "settings-ui-mute-shortcut-bind");
-    click_key(&mut rt, "settings-ui-deafen-shortcut-bind");
-    click_key(&mut rt, "settings-ui-minimize-tray-toggle");
+    click_key(&mut rt, "settings-tab-appearance");
+    click_settings_key(&mut rt, "settings-theme-light");
+    click_settings_key(&mut rt, "settings-density-compact");
+    click_key(&mut rt, "settings-tab-keybinds");
+    click_settings_key(&mut rt, "settings-ui-mute-shortcut-bind");
+    click_settings_key(&mut rt, "settings-ui-deafen-shortcut-bind");
+    click_key(&mut rt, "settings-tab-general");
+    click_settings_key(&mut rt, "settings-ui-minimize-tray-toggle");
     {
         let ui = &rt.state.settings_panel.draft.ui;
         assert_eq!(ui.theme, UiTheme::Light);
@@ -223,12 +226,11 @@ fn certificates_open_from_settings_instead_of_top_bar() {
     let mut rt = shell_runtime(AppState::default());
     open_settings(&mut rt);
     assert!(!element_keys(&rt).contains("client-certificates-button"));
-    click_key(&mut rt, "settings-tab-interface");
+    click_key(&mut rt, "settings-tab-advanced");
     let keys = element_keys(&rt);
     assert!(keys.contains("settings-certificates-section"));
     assert!(keys.contains("settings-certificates-button"));
-    scroll_settings(&mut rt, -600.0);
-    click_key(&mut rt, "settings-certificates-button");
+    click_settings_key(&mut rt, "settings-certificates-button");
     assert!(rt.state.identity_manager.open);
     assert!(element_keys(&rt).contains("identity-manager-modal"));
     click_key(&mut rt, "identity-manager-modal-close");

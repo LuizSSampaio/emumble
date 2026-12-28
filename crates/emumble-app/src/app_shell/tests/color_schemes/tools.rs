@@ -10,7 +10,7 @@ use super::support::*;
 #[test]
 fn editor_shows_live_swatches_preview_and_contrast_feedback() {
     let mut rt = shell_runtime(AppState::default());
-    open_interface(&mut rt);
+    open_appearance(&mut rt);
     scroll_to_key(&mut rt, "settings-color-scheme-new");
     click_key(&mut rt, "settings-color-scheme-new");
 
@@ -65,7 +65,7 @@ fn editor_shows_live_swatches_preview_and_contrast_feedback() {
 fn editor_presets_copy_and_reset_tools_update_both_variants() {
     let nord = builtin_color_scheme("nord").expect("nord");
     let mut rt = shell_runtime(AppState::default());
-    open_interface(&mut rt);
+    open_appearance(&mut rt);
     scroll_to_key(&mut rt, "settings-color-scheme-new");
     click_key(&mut rt, "settings-color-scheme-new");
 

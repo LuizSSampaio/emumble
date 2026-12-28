@@ -129,7 +129,7 @@ fn skip_wizard(state: &mut AppState) -> bool {
     apply_and_close(state, snapshot);
     state.push_notification(
         NoticeLevel::Info,
-        "Setup wizard skipped. You can reopen it from Settings > Interface.".to_owned(),
+        "Setup wizard skipped. You can reopen it from Settings > General.".to_owned(),
     );
     true
 }

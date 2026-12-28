@@ -1,20 +1,24 @@
-//! Centered Settings popup with category sidebar, live search, sectioned controls, and save bar.
+//! Centered Settings popup with grouped page navigation, live search, and a save bar.
 
-use rune::tok::{self, type_};
-use rune::{Color, El, ScrollSpec, col, el, row, text};
+use rune::tok;
+use rune::{Color, El, col, el, row};
 
 use super::super::super::{AppState, SettingsTab, UiAction};
 use super::super::theme;
-use super::settings::controls::{Filter, space};
+use super::settings::controls::Filter;
 
+mod advanced;
 mod appearance;
 pub(crate) mod audio;
 mod chrome;
 mod color_scheme_editor;
+mod content;
 pub(crate) mod controls;
-mod interface;
+mod general;
+mod keybinds;
+mod navigation;
 mod notifications;
-mod setup_entry;
+mod sidebar;
 mod updates;
 mod video;
 mod voice;
@@ -26,31 +30,15 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     let t = theme::current_theme();
     let panel = &s.settings_panel;
     let filter = Filter::new(panel.search.text());
+    let results = collect_results(s, &filter);
+    let match_counts: Vec<(SettingsTab, usize)> = results
+        .iter()
+        .map(|(tab, _, count)| (*tab, *count))
+        .collect();
 
     let header = chrome::header(s);
-
-    let sidebar = col()
-        .key("settings-sidebar")
-        .w(204.0)
-        .shrink()
-        .gap(space(tok::space::S1))
-        .padding(space(tok::space::S2))
-        .child(
-            text("Categories")
-                .key("settings-sidebar-title")
-                .font(type_::SECTION)
-                .color(t.text_secondary)
-                .px(space(tok::space::S1)),
-        );
-    let mut sidebar = sidebar;
-    for tab in SettingsTab::ALL {
-        sidebar = sidebar.child(chrome::tab_item(
-            tab,
-            panel.tab == tab && !filter.is_active(),
-        ));
-    }
-
-    let content = render_content(s, &filter);
+    let sidebar = sidebar::render(panel.tab, filter.is_active(), &match_counts);
+    let content = content::render_content(s, &filter, results);
     let body = row()
         .key("settings-body")
         .w_full()
@@ -58,6 +46,13 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         .min_h(0.0)
         .fill(t.bg)
         .child(sidebar)
+        .child(
+            el().key("settings-sidebar-divider")
+                .w(1.0)
+                .h_full()
+                .fill(t.separator)
+                .a11y_hidden(),
+        )
         .child(content);
 
     let footer = chrome::render_footer(s);
@@ -100,75 +95,42 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     )
 }
 
-fn render_content(s: &AppState, filter: &Filter) -> El {
-    let t = theme::current_theme();
-    let mut content = col()
-        .key("settings-content")
-        .grow(1.0)
-        .min_w(0.0)
-        .min_h(0.0)
-        .padding(space(16.0))
-        .gap(space(tok::space::S3))
-        .scroll(ScrollSpec::default());
-    let mut found = 0usize;
-    if filter.is_active() {
-        for tab in SettingsTab::ALL {
-            let sections = tab_sections(s, tab, filter);
-            if sections.is_empty() {
-                continue;
-            }
-            found += sections.len();
-            content = content.child(
-                text(format!("{} matches", tab.label()))
-                    .key(format!("settings-search-group-{}", tab_key(tab)))
-                    .font(type_::SECTION)
-                    .color(t.text_secondary),
-            );
-            for section in sections {
-                content = content.child(section);
-            }
-        }
-    } else {
-        for section in tab_sections(s, s.settings_panel.tab, filter) {
-            found += 1;
-            content = content.child(section);
+fn collect_results(s: &AppState, filter: &Filter) -> Vec<(SettingsTab, Vec<El>, usize)> {
+    if !filter.is_active() {
+        let page_filter = filter.for_page();
+        let sections = page_sections(s, s.settings_panel.tab, &page_filter);
+        let count = page_filter.matched_count();
+        return vec![(s.settings_panel.tab, sections, count)];
+    }
+    let mut out = Vec::new();
+    for tab in SettingsTab::ALL {
+        let page_filter = if navigation::page_matches(tab, filter) {
+            Filter::match_all()
+        } else {
+            filter.for_page()
+        };
+        let sections = page_sections(s, tab, &page_filter);
+        if !sections.is_empty() {
+            let count = page_filter.matched_count();
+            out.push((tab, sections, count));
         }
     }
-    if found == 0 {
-        content = content.child(
-            text(format!(
-                "No settings match \"{}\".",
-                s.settings_panel.search.text().trim()
-            ))
-            .key("settings-search-empty")
-            .font(type_::LABEL)
-            .color(t.text_secondary)
-            .padding(space(24.0)),
-        );
-    }
-    content
+    out
 }
 
-fn tab_sections(s: &AppState, tab: SettingsTab, filter: &Filter) -> Vec<El> {
+fn page_sections(s: &AppState, tab: SettingsTab, filter: &Filter) -> Vec<El> {
     match tab {
-        SettingsTab::AudioDevices => audio::sections(s, filter),
-        SettingsTab::VoiceTransmission => voice::sections(s, filter),
+        SettingsTab::VoiceAudio => {
+            let mut out = audio::sections(s, filter);
+            out.extend(voice::sections(s, filter));
+            out
+        }
         SettingsTab::ScreenShare => video::sections(s, filter),
-        SettingsTab::Interface => {
-            let mut sections = interface::sections(s, filter);
-            sections.extend(setup_entry::section(filter));
-            sections
-        }
+        SettingsTab::Appearance => appearance::sections(s, filter),
+        SettingsTab::Notifications => notifications::sections(s, filter),
+        SettingsTab::Keybinds => keybinds::sections(s, filter),
+        SettingsTab::General => general::sections(s, filter),
         SettingsTab::Updates => updates::sections(s, filter),
-    }
-}
-
-pub(super) fn tab_key(tab: SettingsTab) -> &'static str {
-    match tab {
-        SettingsTab::AudioDevices => "audio-devices",
-        SettingsTab::VoiceTransmission => "voice-transmission",
-        SettingsTab::ScreenShare => "screen-share",
-        SettingsTab::Interface => "interface",
-        SettingsTab::Updates => "updates",
+        SettingsTab::Advanced => advanced::sections(s, filter),
     }
 }

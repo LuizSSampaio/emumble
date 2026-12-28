@@ -1,4 +1,4 @@
-//! Inline color scheme editor section shown inside Settings > Interface.
+//! Inline color scheme editor section shown inside Settings > Appearance.
 
 use rune::tok::type_;
 use rune::{El, row, text};

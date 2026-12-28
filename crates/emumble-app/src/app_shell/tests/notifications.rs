@@ -4,7 +4,9 @@ use emumble_app::state::{AppState, UiAction};
 use emumble_core::{AppEvent, BackendCommand, NoticeLevel};
 use rune::{ElementInfo, Runtime};
 
-use super::helpers::{click_key, element_keys, open_settings, scroll_settings, shell_runtime};
+use super::helpers::{
+    click_key, click_settings_key, element_keys, open_settings, scroll_settings, shell_runtime,
+};
 
 fn element(rt: &Runtime<AppState>, key: &str) -> ElementInfo {
     rt.elements()
@@ -162,7 +164,7 @@ fn arriving_notification_shows_corner_toast_that_dismisses_independently() {
 fn notification_settings_control_toasts_and_notification_collection() {
     let mut rt = shell_runtime(AppState::default());
     open_settings(&mut rt);
-    click_key(&mut rt, "settings-tab-interface");
+    click_key(&mut rt, "settings-tab-notifications");
     scroll_settings(&mut rt, -4_000.0);
     let keys = element_keys(&rt);
     for expected in [
@@ -175,7 +177,7 @@ fn notification_settings_control_toasts_and_notification_collection() {
         assert!(keys.contains(expected), "missing {expected}");
     }
 
-    click_key(&mut rt, "settings-ui-toast-notifications-toggle");
+    click_settings_key(&mut rt, "settings-ui-toast-notifications-toggle");
     assert!(!rt.state.settings_panel.draft.ui.toast_notifications);
     click_key(&mut rt, "settings-save-button");
     assert!(!rt.state.settings.ui.toast_notifications);
@@ -200,7 +202,7 @@ fn notification_settings_control_toasts_and_notification_collection() {
     assert!(!element_keys(&rt).contains("notification-toast-stack"));
 
     scroll_settings(&mut rt, -4_000.0);
-    click_key(&mut rt, "settings-ui-notifications-enabled-toggle");
+    click_settings_key(&mut rt, "settings-ui-notifications-enabled-toggle");
     assert!(!rt.state.settings_panel.draft.ui.notifications_enabled);
     click_key(&mut rt, "settings-save-button");
     assert!(!rt.state.settings.ui.notifications_enabled);

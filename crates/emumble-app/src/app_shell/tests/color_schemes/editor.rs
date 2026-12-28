@@ -10,7 +10,7 @@ use super::support::*;
 #[test]
 fn editor_creates_edits_both_variants_validates_and_deletes_scheme() {
     let mut rt = shell_runtime(AppState::default());
-    open_interface(&mut rt);
+    open_appearance(&mut rt);
     scroll_to_key(&mut rt, "settings-color-scheme-new");
     click_key(&mut rt, "settings-color-scheme-new");
     assert!(rt.state.color_scheme_editor.is_some());
@@ -155,7 +155,7 @@ fn scheme_picker_shows_default_and_editor_variant_switches() {
     };
     state.settings.ui.color_scheme = Some("ocean".to_owned());
     let mut rt = shell_runtime(state);
-    open_interface(&mut rt);
+    open_appearance(&mut rt);
     let keys = element_keys(&rt);
     assert!(keys.contains("settings-color-scheme-default"));
     assert!(keys.contains("settings-color-scheme-ocean"));

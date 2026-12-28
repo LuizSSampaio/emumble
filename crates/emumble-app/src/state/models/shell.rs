@@ -8,33 +8,110 @@ use emumble_core::{
 };
 use rune::TextEdit;
 
-/// Tabs in the Settings modal/window.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum SettingsTab {
-    #[default]
-    AudioDevices,
-    VoiceTransmission,
-    ScreenShare,
-    Interface,
-    Updates,
+/// Sidebar sections that group related Settings pages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SettingsGroup {
+    AudioVideo,
+    App,
+    System,
 }
 
-impl SettingsTab {
-    pub const ALL: [Self; 5] = [
-        Self::AudioDevices,
-        Self::VoiceTransmission,
-        Self::ScreenShare,
-        Self::Interface,
-        Self::Updates,
-    ];
+impl SettingsGroup {
+    pub const ALL: [Self; 3] = [Self::AudioVideo, Self::App, Self::System];
+
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::AudioVideo => "audio-video",
+            Self::App => "app",
+            Self::System => "system",
+        }
+    }
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::AudioDevices => "Audio Devices",
-            Self::VoiceTransmission => "Voice & DSP",
-            Self::ScreenShare => "Screen Share & VDO.ninja",
-            Self::Interface => "Interface",
+            Self::AudioVideo => "Audio & Video",
+            Self::App => "Application",
+            Self::System => "System",
+        }
+    }
+}
+
+/// Pages in the Settings modal, grouped by [`SettingsGroup`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SettingsTab {
+    #[default]
+    VoiceAudio,
+    ScreenShare,
+    Appearance,
+    Notifications,
+    Keybinds,
+    General,
+    Updates,
+    Advanced,
+}
+
+impl SettingsTab {
+    pub const ALL: [Self; 8] = [
+        Self::VoiceAudio,
+        Self::ScreenShare,
+        Self::Appearance,
+        Self::Notifications,
+        Self::Keybinds,
+        Self::General,
+        Self::Updates,
+        Self::Advanced,
+    ];
+
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::VoiceAudio => "voice-audio",
+            Self::ScreenShare => "screen-share",
+            Self::Appearance => "appearance",
+            Self::Notifications => "notifications",
+            Self::Keybinds => "keybinds",
+            Self::General => "general",
+            Self::Updates => "updates",
+            Self::Advanced => "advanced",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::VoiceAudio => "Voice & Audio",
+            Self::ScreenShare => "Screen Share",
+            Self::Appearance => "Appearance",
+            Self::Notifications => "Notifications",
+            Self::Keybinds => "Keybinds",
+            Self::General => "General",
             Self::Updates => "Updates",
+            Self::Advanced => "Advanced",
+        }
+    }
+
+    pub const fn description(self) -> &'static str {
+        match self {
+            Self::VoiceAudio => {
+                "Choose your microphone and speakers, how you transmit, and how your voice is processed."
+            }
+            Self::ScreenShare => {
+                "Stream quality, encoder choice, desktop audio, and network relays."
+            }
+            Self::Appearance => "Theme mode, color schemes, and layout density.",
+            Self::Notifications => "Control the notification center and toast alerts.",
+            Self::Keybinds => "Keyboard shortcuts for call controls and push-to-talk.",
+            Self::General => "Window behavior and tools for revisiting first-time setup.",
+            Self::Updates => "Automatic update checks and manual release installs.",
+            Self::Advanced => "Certificates, diagnostics, and developer-oriented panels.",
+        }
+    }
+
+    pub const fn group(self) -> SettingsGroup {
+        match self {
+            Self::VoiceAudio | Self::ScreenShare => SettingsGroup::AudioVideo,
+            Self::Appearance | Self::Notifications | Self::Keybinds | Self::General => {
+                SettingsGroup::App
+            }
+            Self::Updates | Self::Advanced => SettingsGroup::System,
         }
     }
 }

@@ -4,15 +4,17 @@ use emumble_core::AppSettingsSnapshot;
 use rune::El;
 
 use super::super::super::super::AppState;
-use super::controls::{Filter, section as section_card, setting_row, toggle_control};
+use super::controls::{Filter, section, setting_row, toggle_control};
 
-pub(super) fn render_section(s: &AppState, filter: &Filter) -> Option<El> {
+pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     let draft = s.settings_panel.draft.clone();
-    section_card(
+    section(
         "settings-notifications-section",
         "Notifications",
         notification_rows(&draft, filter),
     )
+    .into_iter()
+    .collect()
 }
 
 fn notification_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
