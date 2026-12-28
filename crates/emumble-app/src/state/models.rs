@@ -11,7 +11,7 @@ mod stage;
 mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
-pub use color_scheme_editor::{ColorSchemeEditorState, unique_color_scheme_id};
+pub use color_scheme_editor::{ColorSchemeEditorState, contrast_report, unique_color_scheme_id};
 pub use notifications::{MAX_NOTIFICATION_TOASTS, NotificationCenterState, NotificationToast};
 pub use panels::{
     DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, MIN_PANEL_SIZE, PANEL_RESIZE_HANDLE_SUFFIX,

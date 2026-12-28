@@ -128,6 +128,9 @@ impl AppState {
             | UiAction::OpenColorSchemeEditor(_)
             | UiAction::CloseColorSchemeEditor
             | UiAction::SetColorSchemeEditorVariant(_)
+            | UiAction::ColorSchemeEditorCopyOtherVariant
+            | UiAction::ColorSchemeEditorResetVariant
+            | UiAction::ColorSchemeEditorApplyPreset(_)
             | UiAction::SaveColorScheme
             | UiAction::DeleteColorScheme(_)
             | UiAction::CheckForUpdates

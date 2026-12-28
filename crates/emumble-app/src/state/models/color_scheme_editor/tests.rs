@@ -1,4 +1,4 @@
-use emumble_core::config::{ColorScheme, ThemeVariantKind};
+use emumble_core::config::{ColorScheme, ThemeVariantKind, builtin_color_scheme};
 
 use super::super::unique_color_scheme_id;
 use super::{ColorSchemeEditorState, theme};
@@ -77,4 +77,42 @@ fn editor_builds_validated_scheme_and_syncs_both_variants() {
             .as_deref(),
         Some("dusk")
     );
+}
+
+#[test]
+fn editor_tools_apply_presets_copy_variants_and_reset_single_variant() {
+    let mut editor = ColorSchemeEditorState::new("Dusk");
+    editor.name = "Keep Me".to_owned();
+
+    let nord = builtin_color_scheme("nord").expect("nord");
+    assert!(editor.apply_preset("nord"));
+    assert_eq!(editor.dark, nord.dark);
+    assert_eq!(editor.light, nord.light);
+    assert_eq!(editor.dark.colors.bg, editor.color_bufs[0].edit.text);
+    assert_eq!(editor.name, "Keep Me");
+    assert!(!editor.apply_preset("not-a-preset"));
+
+    editor.color_bufs[0].edit.text = "#010203".to_owned();
+    editor.sync_all();
+    assert!(editor.set_variant(ThemeVariantKind::Light));
+    assert!(editor.copy_other_variant());
+    assert_eq!(editor.light.colors.bg, "#010203");
+    assert_eq!(editor.color_bufs[0].edit.text, "#010203");
+    assert_eq!(editor.dark.colors.bg, "#010203");
+
+    let template = theme::template_color_scheme("t", "T");
+    assert!(editor.reset_variant());
+    assert_eq!(editor.light, template.light);
+    assert_eq!(editor.color_bufs[0].edit.text, template.light.colors.bg);
+    assert_eq!(editor.dark.colors.bg, "#010203");
+
+    assert!(editor.set_variant(ThemeVariantKind::Dark));
+    assert!(editor.reset_variant());
+    assert_eq!(editor.dark, template.dark);
+    assert_eq!(editor.light, template.light);
+
+    let defaults = theme::template_color_scheme("d", "D");
+    assert!(!editor.apply_preset("default"));
+    assert_eq!(editor.dark, defaults.dark);
+    assert_eq!(editor.light, defaults.light);
 }
