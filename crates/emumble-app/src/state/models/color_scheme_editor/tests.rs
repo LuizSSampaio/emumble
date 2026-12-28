@@ -62,6 +62,11 @@ fn editor_builds_validated_scheme_and_syncs_both_variants() {
     assert_eq!(renamed.dark.colors.bg, "#010203");
     assert_eq!(renamed.light.colors.bg, "#fefefe");
 
+    let bundled_name = ColorSchemeEditorState::new("Catppuccin")
+        .build_scheme(&[])
+        .expect("colliding with a bundled scheme gets a suffix");
+    assert_eq!(bundled_name.id, "catppuccin-2");
+
     let mut invalid = ColorSchemeEditorState::from_custom(&built);
     invalid.color_bufs[0].edit.text = "bad".to_owned();
     invalid.sync_all();

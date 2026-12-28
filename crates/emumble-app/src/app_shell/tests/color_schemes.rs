@@ -74,6 +74,35 @@ fn color_scheme_renders_variant_for_active_theme_and_native_scheme_follows_theme
 }
 
 #[test]
+fn bundled_schemes_are_listed_read_only_and_preview_on_hover() {
+    let scheme = emumble_core::config::builtin_color_scheme("catppuccin").expect("catppuccin");
+    let mut rt = shell_runtime(AppState::default());
+    open_interface(&mut rt);
+    scroll_to_key(&mut rt, "settings-color-scheme-catppuccin");
+    let keys = element_keys(&rt);
+    assert!(keys.contains("settings-color-scheme-catppuccin"));
+    assert!(!keys.contains("settings-color-scheme-edit-catppuccin"));
+
+    let rect = element_rect(&rt, "settings-color-scheme-catppuccin");
+    rt.pointer_move(rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5);
+    rt.frame(DT);
+    rt.settle_all();
+    rt.frame(0.0);
+    let root = rt
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("app-root"))
+        .expect("root");
+    assert_eq!(root.fill, rune::hex(&scheme.dark.colors.bg).unwrap());
+
+    click_key(&mut rt, "settings-color-scheme-catppuccin");
+    assert_eq!(
+        rt.state.settings_panel.draft.ui.color_scheme.as_deref(),
+        Some("catppuccin")
+    );
+}
+
+#[test]
 fn hovering_theme_and_scheme_previews_independently() {
     let mut state = AppState {
         color_schemes: vec![

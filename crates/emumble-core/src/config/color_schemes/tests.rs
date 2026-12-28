@@ -26,6 +26,23 @@ fn sample_scheme(id: &str, name: &str) -> ColorScheme {
 }
 
 #[test]
+fn bundled_color_schemes_validate_are_unique_and_lookup_by_id() {
+    let schemes = builtin_color_schemes();
+    assert!(schemes.len() >= 5);
+    let ids: std::collections::BTreeSet<&str> = schemes.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids.len(), schemes.len());
+    for scheme in schemes {
+        scheme.validate().expect("bundled scheme must be valid");
+        assert!(is_builtin_color_scheme(&scheme.id));
+        assert_eq!(builtin_color_scheme(&scheme.id), Some(scheme));
+        assert_ne!(scheme.dark, scheme.light);
+    }
+    assert!(builtin_color_scheme("catppuccin").is_some());
+    assert!(builtin_color_scheme("gruvbox").is_some());
+    assert!(!is_builtin_color_scheme("ocean"));
+}
+
+#[test]
 fn color_scheme_json_roundtrip_contains_dark_and_light_variants() {
     let scheme = sample_scheme("ocean", "Ocean");
     scheme.validate().expect("valid scheme");

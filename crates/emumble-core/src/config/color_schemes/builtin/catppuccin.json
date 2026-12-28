@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "id": "catppuccin",
+  "name": "Catppuccin",
+  "dark": {
+    "colors": {
+      "bg": "#1e1e2e",
+      "card": "#313244",
+      "card_border": "#45475a",
+      "text": "#cdd6f4",
+      "text_secondary": "#a6adc8",
+      "separator": "#45475a",
+      "control_track": "#313244",
+      "control_off": "#45475a",
+      "indicator": "#585b70",
+      "knob": "#f5e0dc",
+      "hover": "#ffffff04",
+      "press": "#ffffff08",
+      "shadow": "#0000006b",
+      "shadow_soft": "#00000047",
+      "edge": "#0000004d",
+      "knob_shadow": "#0000004d"
+    },
+    "accents": ["#89b4fa", "#cba6f7", "#f5c2e7", "#fab387", "#a6e3a1", "#9399b2"]
+  },
+  "light": {
+    "colors": {
+      "bg": "#eff1f5",
+      "card": "#ffffff",
+      "card_border": "#bcc0cc",
+      "text": "#4c4f69",
+      "text_secondary": "#6c6f85",
+      "separator": "#ccd0da",
+      "control_track": "#ccd0da",
+      "control_off": "#bcc0cc",
+      "indicator": "#9ca0b0",
+      "knob": "#dc8a78",
+      "hover": "#4c4f690f",
+      "press": "#4c4f691f",
+      "shadow": "#00000033",
+      "shadow_soft": "#0000001f",
+      "edge": "#00000026",
+      "knob_shadow": "#00000026"
+    },
+    "accents": ["#1e66f5", "#8839ef", "#ea76cb", "#fe640b", "#40a02b", "#7c7f93"]
+  }
+}

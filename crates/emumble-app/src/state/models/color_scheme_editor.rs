@@ -4,7 +4,7 @@ use std::fmt;
 
 use emumble_core::config::{
     ACCENT_COUNT, CURRENT_COLOR_SCHEME_SCHEMA_VERSION, ColorScheme, ThemeColors, ThemeVariant,
-    ThemeVariantKind,
+    ThemeVariantKind, builtin_color_schemes,
 };
 
 use super::super::theme;
@@ -160,7 +160,16 @@ impl ColorSchemeEditorState {
     /// Builds a validated scheme using the existing id or a unique slug from the name.
     pub fn build_scheme(&self, existing: &[ColorScheme]) -> Result<ColorScheme, String> {
         let id = self.original_id.clone().unwrap_or_else(|| {
-            unique_color_scheme_id(&self.name, existing.iter().map(|scheme| scheme.id.as_str()))
+            let builtin_ids = builtin_color_schemes()
+                .iter()
+                .map(|scheme| scheme.id.as_str());
+            unique_color_scheme_id(
+                &self.name,
+                existing
+                    .iter()
+                    .map(|scheme| scheme.id.as_str())
+                    .chain(builtin_ids),
+            )
         });
         let mut dark = self.dark.clone();
         let mut light = self.light.clone();

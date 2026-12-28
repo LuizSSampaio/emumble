@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "id": "nord",
+  "name": "Nord",
+  "dark": {
+    "colors": {
+      "bg": "#2e3440",
+      "card": "#3b4252",
+      "card_border": "#434c5e",
+      "text": "#eceff4",
+      "text_secondary": "#d8dee9",
+      "separator": "#434c5e",
+      "control_track": "#3b4252",
+      "control_off": "#434c5e",
+      "indicator": "#4c566a",
+      "knob": "#eceff4",
+      "hover": "#ffffff04",
+      "press": "#ffffff08",
+      "shadow": "#0000006b",
+      "shadow_soft": "#00000047",
+      "edge": "#0000004d",
+      "knob_shadow": "#0000004d"
+    },
+    "accents": ["#5e81ac", "#b48ead", "#bf616a", "#d08770", "#a3be8c", "#81a1c1"]
+  },
+  "light": {
+    "colors": {
+      "bg": "#eceff4",
+      "card": "#ffffff",
+      "card_border": "#d8dee9",
+      "text": "#2e3440",
+      "text_secondary": "#4c566a",
+      "separator": "#d8dee9",
+      "control_track": "#e5e9f0",
+      "control_off": "#d8dee9",
+      "indicator": "#c0c8d6",
+      "knob": "#2e3440",
+      "hover": "#2e34400f",
+      "press": "#2e34401f",
+      "shadow": "#00000033",
+      "shadow_soft": "#0000001f",
+      "edge": "#00000026",
+      "knob_shadow": "#00000026"
+    },
+    "accents": ["#5e81ac", "#b48ead", "#bf616a", "#d08770", "#a3be8c", "#81a1c1"]
+  }
+}

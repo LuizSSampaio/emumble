@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "id": "gruvbox",
+  "name": "Gruvbox",
+  "dark": {
+    "colors": {
+      "bg": "#282828",
+      "card": "#3c3836",
+      "card_border": "#504945",
+      "text": "#ebdbb2",
+      "text_secondary": "#bdae93",
+      "separator": "#504945",
+      "control_track": "#3c3836",
+      "control_off": "#504945",
+      "indicator": "#665c54",
+      "knob": "#fbf1c7",
+      "hover": "#ffffff04",
+      "press": "#ffffff08",
+      "shadow": "#0000006b",
+      "shadow_soft": "#00000047",
+      "edge": "#0000004d",
+      "knob_shadow": "#0000004d"
+    },
+    "accents": ["#83a598", "#d3869b", "#fb4934", "#fe8019", "#b8bb26", "#a89984"]
+  },
+  "light": {
+    "colors": {
+      "bg": "#fbf1c7",
+      "card": "#ebdbb2",
+      "card_border": "#d5c4a1",
+      "text": "#3c3836",
+      "text_secondary": "#665c54",
+      "separator": "#d5c4a1",
+      "control_track": "#d5c4a1",
+      "control_off": "#bdae93",
+      "indicator": "#a89984",
+      "knob": "#282828",
+      "hover": "#3c38360f",
+      "press": "#3c38361f",
+      "shadow": "#00000033",
+      "shadow_soft": "#0000001f",
+      "edge": "#00000026",
+      "knob_shadow": "#00000026"
+    },
+    "accents": ["#458588", "#b16286", "#cc241d", "#d65d0e", "#98971a", "#7c6f64"]
+  }
+}

@@ -179,6 +179,7 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
     scroll_settings(&mut rt, 4_000.0);
     click_key(&mut rt, "settings-theme-light");
     click_key(&mut rt, "settings-density-compact");
+    scroll_settings(&mut rt, -250.0);
     click_key(&mut rt, "settings-ui-mute-shortcut-bind");
     click_key(&mut rt, "settings-ui-deafen-shortcut-bind");
     click_key(&mut rt, "settings-ui-minimize-tray-toggle");

@@ -1,7 +1,9 @@
 //! Appearance section: theme mode, color scheme picker, and layout density.
 
 use emumble_core::AppSettingsSnapshot;
-use emumble_core::config::{ColorScheme, UiDensity, UiTheme};
+use emumble_core::config::{
+    ColorScheme, UiDensity, UiTheme, builtin_color_scheme, builtin_color_schemes,
+};
 use rune::tok::{self, type_};
 use rune::{Color, El, col, el, row, text};
 
@@ -33,7 +35,12 @@ pub(super) fn rows(s: &AppState, draft: &AppSettingsSnapshot, filter: &Filter) -
         .ui
         .color_scheme
         .as_deref()
-        .and_then(|id| s.color_schemes.iter().find(|scheme| scheme.id == id))
+        .and_then(|id| {
+            s.color_schemes
+                .iter()
+                .find(|scheme| scheme.id == id)
+                .or_else(|| builtin_color_scheme(id))
+        })
         .map(|scheme| scheme.name.clone())
         .unwrap_or_else(|| "Default".to_owned());
     vec![
@@ -127,8 +134,14 @@ fn color_scheme_picker(s: &AppState, draft: &AppSettingsSnapshot) -> El {
                 .wrap(),
         );
     }
+    for scheme in builtin_color_schemes() {
+        if s.color_schemes.iter().any(|custom| custom.id == scheme.id) {
+            continue;
+        }
+        list = list.child(color_scheme_row(draft, scheme, true));
+    }
     for scheme in &s.color_schemes {
-        list = list.child(color_scheme_row(draft, scheme));
+        list = list.child(color_scheme_row(draft, scheme, false));
     }
     col()
         .key("settings-color-scheme-picker")
@@ -142,7 +155,7 @@ fn color_scheme_picker(s: &AppState, draft: &AppSettingsSnapshot) -> El {
         )))
 }
 
-fn color_scheme_row(draft: &AppSettingsSnapshot, scheme: &ColorScheme) -> El {
+fn color_scheme_row(draft: &AppSettingsSnapshot, scheme: &ColorScheme, builtin: bool) -> El {
     let mut next = draft.clone();
     next.ui.color_scheme = Some(scheme.id.clone());
     let selected = draft.ui.color_scheme.as_deref() == Some(scheme.id.as_str());
@@ -161,12 +174,14 @@ fn color_scheme_row(draft: &AppSettingsSnapshot, scheme: &ColorScheme) -> El {
             selected,
             UiAction::UpdateSettingsDraft(Box::new(next)),
             preview,
-        ))
-        .child(secondary_button(
+        ));
+    if !builtin {
+        row_el = row_el.child(secondary_button(
             &format!("settings-color-scheme-edit-{}", scheme.id),
             "Edit",
             UiAction::OpenColorSchemeEditor(scheme.id.clone()),
         ));
+    }
     for color in [
         scheme.dark.colors.bg.as_str(),
         scheme
