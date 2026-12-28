@@ -55,6 +55,9 @@ pub struct UiSettings {
     /// Debug/advanced: show the live Audio & Voice diagnostics panel (hidden by default).
     #[serde(default)]
     pub show_audio_voice_panel: bool,
+    /// Debug/advanced: show the Screen Share & Stream VDO.ninja debug panel (hidden by default).
+    #[serde(default)]
+    pub show_vdo_debug_panel: bool,
     /// Whether the first-use setup wizard has been completed or skipped.
     #[serde(default)]
     pub setup_wizard_completed: bool,
@@ -74,6 +77,7 @@ impl Default for UiSettings {
             toast_notifications: true,
             show_mumble_session_summary: false,
             show_audio_voice_panel: false,
+            show_vdo_debug_panel: false,
             setup_wizard_completed: false,
         }
     }
@@ -94,6 +98,7 @@ struct RawUiSettings {
     toast_notifications: bool,
     show_mumble_session_summary: bool,
     show_audio_voice_panel: bool,
+    show_vdo_debug_panel: bool,
     setup_wizard_completed: Option<bool>,
 }
 
@@ -111,6 +116,7 @@ impl Default for RawUiSettings {
             toast_notifications: true,
             show_mumble_session_summary: false,
             show_audio_voice_panel: false,
+            show_vdo_debug_panel: false,
             setup_wizard_completed: None,
         }
     }
@@ -132,6 +138,7 @@ impl TryFrom<RawUiSettings> for UiSettings {
             toast_notifications: raw.toast_notifications,
             show_mumble_session_summary: raw.show_mumble_session_summary,
             show_audio_voice_panel: raw.show_audio_voice_panel,
+            show_vdo_debug_panel: raw.show_vdo_debug_panel,
             // Older configs predate the wizard and are already set up.
             setup_wizard_completed: raw.setup_wizard_completed.unwrap_or(true),
         };
@@ -168,6 +175,7 @@ mod tests {
         assert!(def.toast_notifications);
         assert!(!def.show_mumble_session_summary);
         assert!(!def.show_audio_voice_panel);
+        assert!(!def.show_vdo_debug_panel);
         assert!(!def.setup_wizard_completed);
         def.validate().expect("default ui valid");
 
@@ -183,6 +191,7 @@ mod tests {
             toast_notifications: false,
             show_mumble_session_summary: true,
             show_audio_voice_panel: true,
+            show_vdo_debug_panel: true,
             setup_wizard_completed: true,
         };
         let toml_text = toml::to_string_pretty(&full).expect("toml ser");
@@ -208,6 +217,7 @@ mod tests {
         assert!(partial.toast_notifications);
         assert!(!partial.show_mumble_session_summary);
         assert!(!partial.show_audio_voice_panel);
+        assert!(!partial.show_vdo_debug_panel);
         assert!(partial.setup_wizard_completed);
 
         let fresh: UiSettings =
@@ -239,11 +249,13 @@ mod tests {
                 .expect("notification prefs");
         assert!(!muted.notifications_enabled);
         assert!(!muted.toast_notifications);
-        let debug: UiSettings =
-            toml::from_str("show_mumble_session_summary = true\nshow_audio_voice_panel = true\n")
-                .expect("debug ui");
+        let debug: UiSettings = toml::from_str(
+            "show_mumble_session_summary = true\nshow_audio_voice_panel = true\nshow_vdo_debug_panel = true\n",
+        )
+        .expect("debug ui");
         assert!(debug.show_mumble_session_summary);
         assert!(debug.show_audio_voice_panel);
+        assert!(debug.show_vdo_debug_panel);
 
         for bad in ["", "   ", "Ctrl\nM", "Ctrl\0D"] {
             let s1 = UiSettings {

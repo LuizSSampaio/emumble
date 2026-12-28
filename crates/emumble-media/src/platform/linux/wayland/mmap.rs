@@ -46,9 +46,15 @@ pub struct MappedFdGuard {
 }
 
 impl MappedFdGuard {
-    /// Maps `fd` for reading up to `map_len` bytes, issuing `DMA_BUF_IOCTL_SYNC` START if `DmaBuf`.
+    /// Maps `fd` for reading up to `map_len` bytes at page-aligned `map_offset`, issuing
+    /// `DMA_BUF_IOCTL_SYNC` START if `DmaBuf`.
     #[cfg(target_os = "linux")]
-    pub fn map_read(fd: RawFd, data_type: DataType, map_len: usize) -> Result<Self, MmapError> {
+    pub fn map_read(
+        fd: RawFd,
+        data_type: DataType,
+        map_offset: u32,
+        map_len: usize,
+    ) -> Result<Self, MmapError> {
         if fd < 0 {
             return Err(MmapError::InvalidFd);
         }
@@ -70,7 +76,7 @@ impl MappedFdGuard {
                 libc::PROT_READ,
                 libc::MAP_SHARED,
                 fd,
-                0,
+                libc::off_t::from(map_offset),
             )
         };
         if raw_ptr == libc::MAP_FAILED {
@@ -130,6 +136,15 @@ impl Drop for MappedFdGuard {
     }
 }
 
+/// Normalizes a PipeWire chunk offset by the buffer's data-plane size as required by SPA.
+pub const fn normalize_chunk_offset(offset: u32, maxsize: u32) -> u32 {
+    if maxsize == 0 {
+        offset
+    } else {
+        offset % maxsize
+    }
+}
+
 /// Validates `[offset .. offset + size]` against `total_len` using overflow-safe arithmetic.
 pub fn checked_chunk_range(
     offset: u32,
@@ -144,3 +159,6 @@ pub fn checked_chunk_range(
     }
     Ok(start..end)
 }
+
+#[cfg(test)]
+mod tests;

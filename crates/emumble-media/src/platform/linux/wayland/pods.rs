@@ -7,8 +7,8 @@ use pipewire::spa::param::ParamType;
 use pipewire::spa::param::format::{FormatProperties, MediaSubtype, MediaType};
 use pipewire::spa::param::video::VideoFormat;
 use pipewire::spa::pod::serialize::PodSerializer;
-use pipewire::spa::pod::{Object, Property, PropertyFlags, Value, object, property};
-use pipewire::spa::utils::{Fraction, Rectangle, SpaTypes};
+use pipewire::spa::pod::{ChoiceValue, Object, Property, PropertyFlags, Value, object, property};
+use pipewire::spa::utils::{Choice, ChoiceEnum, ChoiceFlags, Fraction, Rectangle, SpaTypes};
 
 use crate::capture::convert::{
     normalize_bgra_stride, normalize_bgrx_to_bgra, nv12_to_bgra_tight, rgba_to_bgra_tight,
@@ -113,22 +113,27 @@ pub(super) fn build_enum_format_pod(target_fps: u32) -> Vec<u8> {
     serialize_pod_object(&obj)
 }
 
-/// Builds a `SPA_PARAM_Buffers` pod preferring `MemFd | MemPtr`, with optional `DmaBuf`.
+/// Builds a single `SPA_PARAM_Buffers` pod requesting shared-memory `MemFd`/`MemPtr` planes.
+///
+/// DMA-BUF is intentionally not advertised: portal buffers may carry driver-specific modifiers
+/// that cannot be consumed through a plain CPU mapping.
 #[cfg(target_os = "linux")]
-pub(super) fn build_buffers_pod(allow_dmabuf: bool) -> Vec<u8> {
-    let mem_mask = (1i32 << spa::sys::SPA_DATA_MemFd) | (1i32 << spa::sys::SPA_DATA_MemPtr);
-    let mask = if allow_dmabuf {
-        mem_mask | (1i32 << spa::sys::SPA_DATA_DmaBuf)
-    } else {
-        mem_mask
-    };
+pub(super) fn build_buffers_pod() -> Vec<u8> {
+    let mask = (1i32 << spa::sys::SPA_DATA_MemFd) | (1i32 << spa::sys::SPA_DATA_MemPtr);
+    let data_type = Value::Choice(ChoiceValue::Int(Choice(
+        ChoiceFlags::empty(),
+        ChoiceEnum::Flags {
+            default: mask,
+            flags: Vec::new(),
+        },
+    )));
     let obj = Object {
         type_: SpaTypes::ObjectParamBuffers.as_raw(),
         id: ParamType::Buffers.as_raw(),
         properties: vec![Property {
             key: spa::sys::SPA_PARAM_BUFFERS_dataType,
             flags: PropertyFlags::empty(),
-            value: Value::Int(mask),
+            value: data_type,
         }],
     };
     serialize_pod_object(&obj)
@@ -140,3 +145,6 @@ fn serialize_pod_object(obj: &Object) -> Vec<u8> {
         .expect("pipewire SPA pod serialization should never fail");
     res.0.into_inner()
 }
+
+#[cfg(test)]
+mod tests;

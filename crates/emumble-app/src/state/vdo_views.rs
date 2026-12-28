@@ -1,4 +1,4 @@
-//! Read-only Phase 5 VDO.ninja screen share and stream summary card for `rune`.
+//! Read-only VDO.ninja screen share and stream debug panel for `rune`.
 
 use super::theme;
 use emumble_core::{VdoSignalingStateDto, VdoStreamStateDto};
@@ -17,7 +17,7 @@ fn signaling_label(state: VdoSignalingStateDto) -> &'static str {
     }
 }
 
-/// Renders a strictly read-only VDO.ninja stream summary card.
+/// Renders a strictly read-only VDO.ninja screen share and stream debug panel.
 ///
 /// Returns `None` when VDO signaling is disconnected and no active, discovered, or
 /// password-pending streams exist so headless baseline renders remain unaffected.
@@ -47,7 +47,8 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
-            text("Screen Share & Streams")
+            text("Screen Share & Stream Debug")
+                .key("vdo-debug-title")
                 .font(type_::SECTION)
                 .color(t.text_secondary),
         )
@@ -65,13 +66,22 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
         );
 
     for (idx, stream) in active_streams.iter().take(4).enumerate() {
+        let codec_part = stream
+            .video_codec
+            .map_or_else(|| "auto".to_owned(), |codec| format!("{codec:?}"));
         let metrics_part = s
             .vdo_metrics
             .get(&stream.stream_id)
             .map_or_else(String::new, |m| {
                 format!(
-                    " | {} kbps {}x{} RTT {} ms",
-                    m.bitrate_kbps, m.width, m.height, m.rtt_ms
+                    " | {} kbps {}x{} {} fps RTT {} ms loss {:.2}% ice {}",
+                    m.bitrate_kbps,
+                    m.width,
+                    m.height,
+                    m.fps_centi as f32 / 100.0,
+                    m.rtt_ms,
+                    m.packet_loss_bp as f32 / 100.0,
+                    m.ice_state
                 )
             });
         let frames_part = s
@@ -80,8 +90,19 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
             .map_or_else(String::new, |f| format!(" | frames {}", f.seq));
         card = card.child(
             text(format!(
-                "  {} [{:?}/{:?}]{}{}",
-                stream.label, stream.role, stream.state, metrics_part, frames_part
+                "  {} [{:?}/{:?} | {}{}]{} audio={}{}",
+                stream.label,
+                stream.role,
+                stream.state,
+                codec_part,
+                if stream.password_protected {
+                    " locked"
+                } else {
+                    ""
+                },
+                if stream.has_audio { "on" } else { "off" },
+                metrics_part,
+                frames_part
             ))
             .key(format!("vdo-active-stream-{idx}"))
             .font(type_::MONO_CAPTION.mono())

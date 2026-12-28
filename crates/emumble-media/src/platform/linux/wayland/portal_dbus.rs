@@ -8,12 +8,10 @@ use std::time::Duration;
 
 use emumble_core::error::EmumbleError;
 use tokio::sync::Notify;
-use tracing::warn;
 use zbus::proxy::SignalStream;
-use zbus::{
-    Array, Connection, Fd, ObjectPath, OwnedObjectPath, OwnedVariant, Proxy, Structure, Variant,
-};
+use zbus::{Connection, Fd, OwnedObjectPath, OwnedVariant, Proxy, Variant};
 
+use super::portal_parse::{extract_first_stream, extract_string};
 use crate::platform::linux::WaylandPortalPipeWireConfig;
 use crate::traits::{MediaError, ScreenCaptureConfig};
 
@@ -30,6 +28,7 @@ static TOKEN_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 pub(super) struct PortalOpened {
     pub(super) node_id: u32,
+    pub(super) pipewire_serial: Option<u64>,
     pub(super) pipewire_fd: OwnedFd,
     pub(super) restore_token: Option<String>,
 }
@@ -123,7 +122,7 @@ pub(super) async fn negotiate_screencast(
     let start_res =
         await_request_response(&mut start_sig, PORTAL_USER_PROMPT_TIMEOUT, stop_notify).await?;
 
-    let node_id = extract_first_stream_node(&start_res).ok_or_else(|| {
+    let stream = extract_first_stream(&start_res).ok_or_else(|| {
         MediaError::BackendUnavailable("portal Start returned zero PipeWire streams".to_owned())
     })?;
     let restore_token = extract_string(&start_res, "restore_token");
@@ -142,7 +141,8 @@ pub(super) async fn negotiate_screencast(
 
     Ok((
         PortalOpened {
-            node_id,
+            node_id: stream.node_id,
+            pipewire_serial: stream.pipewire_serial,
             pipewire_fd,
             restore_token,
         },
@@ -215,32 +215,4 @@ fn sender_dbus_segment(conn: &Connection) -> Result<String, EmumbleError> {
 fn next_token(prefix: &str) -> String {
     let seq = TOKEN_COUNTER.fetch_add(1, Ordering::Relaxed);
     format!("emumble_{prefix}_{seq}")
-}
-
-fn extract_string(map: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
-    let val = map.get(key)?;
-    <&str>::try_from(val).ok().map(str::to_owned).or_else(|| {
-        <&ObjectPath<'_>>::try_from(val)
-            .ok()
-            .map(|p| p.as_str().to_owned())
-    })
-}
-
-fn extract_first_stream_node(map: &HashMap<String, OwnedVariant>) -> Option<u32> {
-    let val = map.get("streams")?;
-    let arr: &Array<'_> = <&Array<'_>>::try_from(val).ok()?;
-    for item in arr.iter() {
-        if let Variant::Structure(s) = item
-            && let Some(Variant::U32(node_id)) = s.fields().first()
-        {
-            return Some(*node_id);
-        }
-        if let Ok(s) = <&Structure<'_>>::try_from(item)
-            && let Some(Variant::U32(node_id)) = s.fields().first()
-        {
-            return Some(*node_id);
-        }
-    }
-    warn!("portal Start streams array contained no recognizable node entry");
-    None
 }

@@ -5,6 +5,7 @@ mod pipewire_stream;
 mod pods;
 mod portal;
 mod portal_dbus;
+mod portal_parse;
 mod process;
 
 use emumble_core::error::EmumbleError;
@@ -108,6 +109,7 @@ impl ScreenCaptureHal for WaylandScreenCaptureHal {
         let pipewire = start_pipewire_stream(
             fd,
             portal.node_id,
+            portal.pipewire_serial,
             config.source_id.clone(),
             config.target_fps,
             config.include_cursor,

@@ -21,6 +21,7 @@ use crate::traits::{MediaError, ScreenCaptureConfig};
 /// Result of a negotiated Wayland ScreenCast portal session.
 pub struct PortalSessionHandle {
     pub node_id: u32,
+    pub pipewire_serial: Option<u64>,
     pub pipewire_fd: OwnedFd,
     pub restore_token: Option<String>,
     stop_flag: Arc<AtomicBool>,
@@ -31,7 +32,7 @@ pub struct PortalSessionHandle {
 impl Drop for PortalSessionHandle {
     fn drop(&mut self) {
         self.stop_flag.store(true, Ordering::Release);
-        self.stop_notify.notify_waiters();
+        self.stop_notify.notify_one();
         if let Some(handle) = self.thread.take() {
             let _ = handle.join();
         }
@@ -86,6 +87,7 @@ pub fn open_portal_screencast(
     match ready_rx.recv() {
         Ok(Ok(opened)) => Ok(PortalSessionHandle {
             node_id: opened.node_id,
+            pipewire_serial: opened.pipewire_serial,
             pipewire_fd: opened.pipewire_fd,
             restore_token: opened.restore_token,
             stop_flag,
@@ -94,13 +96,13 @@ pub fn open_portal_screencast(
         }),
         Ok(Err(err)) => {
             stop_flag.store(true, Ordering::Release);
-            stop_notify.notify_waiters();
+            stop_notify.notify_one();
             let _ = thread.join();
             Err(err)
         }
         Err(_) => {
             stop_flag.store(true, Ordering::Release);
-            stop_notify.notify_waiters();
+            stop_notify.notify_one();
             let _ = thread.join();
             Err(MediaError::BackendUnavailable(
                 "wayland portal thread exited before completing handshake".to_owned(),

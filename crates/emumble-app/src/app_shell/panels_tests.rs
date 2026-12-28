@@ -20,6 +20,7 @@ fn populated_state() -> AppState {
     let mut state = populated_session_state();
     state.settings.ui.show_mumble_session_summary = true;
     state.settings.ui.show_audio_voice_panel = true;
+    state.settings.ui.show_vdo_debug_panel = true;
     state
 }
 
@@ -140,7 +141,8 @@ fn conditional_panels_join_the_group_without_extra_trailing_handles() {
         assert!(element_rect(&hidden, panel_id).is_err());
         assert!(element_rect(&hidden, &panel_resize_handle_key(panel_id)).is_err());
     }
-    assert!(element_rect(&hidden, &panel_resize_handle_key("chat-panel")).is_ok());
+    assert!(element_rect(&hidden, &panel_resize_handle_key("video-stage")).is_ok());
+    assert!(element_rect(&hidden, &panel_resize_handle_key("chat-panel")).is_err());
     assert!(element_rect(&hidden, &panel_resize_handle_key("vdo-summary-card")).is_err());
 
     let mut shown = runtime(populated_state());

@@ -95,7 +95,7 @@ pub(super) fn handle_event(
         CaptureSessionEvent::Error { reason } => {
             warn!(reason = %reason, "screen capture session error");
             set_error(shared, reason);
-            false
+            true
         }
     }
 }

@@ -127,6 +127,16 @@ impl LiveScreenCapture {
         &self,
         config: ScreenCaptureConfig,
     ) -> Result<(), EmumbleError> {
+        let mut config = config;
+        if config.persist_token.is_none() {
+            config.persist_token = self
+                .shared
+                .status
+                .lock()
+                .expect("capture status lock")
+                .restore_token
+                .clone();
+        }
         config.validate()?;
         let _lifecycle = self.lifecycle.lock().expect("capture lifecycle lock");
         self.stop_capture_locked();

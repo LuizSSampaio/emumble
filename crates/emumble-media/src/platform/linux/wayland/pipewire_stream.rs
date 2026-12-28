@@ -15,7 +15,7 @@ use pipewire::stream::{StreamBox, StreamFlags, StreamState};
 use tokio::sync::mpsc;
 use tracing::warn;
 
-use super::pods::{build_buffers_pod, build_enum_format_pod};
+use super::pods::build_enum_format_pod;
 use super::process::{StreamUserData, handle_param_changed, handle_process};
 use crate::hal::CaptureSessionEvent;
 use crate::traits::{CapturedVideoFrame, MediaError, PixelFormat};
@@ -45,6 +45,7 @@ impl Drop for PipeWireVideoStream {
 pub fn start_pipewire_stream(
     pw_fd: OwnedFd,
     node_id: u32,
+    pipewire_serial: Option<u64>,
     source_id: String,
     target_fps: u32,
     include_cursor: bool,
@@ -62,6 +63,7 @@ pub fn start_pipewire_stream(
             run_pipewire_thread(
                 pw_fd,
                 node_id,
+                pipewire_serial,
                 source_id,
                 target_fps,
                 include_cursor,
@@ -101,6 +103,7 @@ pub fn start_pipewire_stream(
 fn run_pipewire_thread(
     pw_fd: OwnedFd,
     node_id: u32,
+    pipewire_serial: Option<u64>,
     source_id: String,
     target_fps: u32,
     include_cursor: bool,
@@ -132,11 +135,16 @@ fn run_pipewire_thread(
         return;
     };
 
-    let props = properties! {
+    let mut props = properties! {
         *pipewire::keys::MEDIA_TYPE => "Video",
         *pipewire::keys::MEDIA_CATEGORY => "Capture",
         *pipewire::keys::MEDIA_ROLE => "Screen",
+        *pipewire::keys::APP_NAME => "emumble",
     };
+    let target_object = target_object_value(pipewire_serial);
+    if let Some(target) = target_object.as_deref() {
+        props.insert("target.object", target);
+    }
     let Ok(stream) = StreamBox::new(&core, "emumble-wayland-capture", props) else {
         let _ = init_tx.send(Err(MediaError::BackendUnavailable(
             "pipewire StreamBox init failed".to_owned(),
@@ -184,16 +192,11 @@ fn run_pipewire_thread(
         .register();
 
     let fmt_pod = build_enum_format_pod(target_fps);
-    let buf_mem_pod = build_buffers_pod(false);
-    let buf_dma_pod = build_buffers_pod(true);
-    let mut params: [&spa::pod::Pod; 3] = [
-        Pod::from_bytes(&fmt_pod).expect("valid format pod"),
-        Pod::from_bytes(&buf_mem_pod).expect("valid mem buffers pod"),
-        Pod::from_bytes(&buf_dma_pod).expect("valid dma buffers pod"),
-    ];
+    let mut params: [&spa::pod::Pod; 1] = [Pod::from_bytes(&fmt_pod).expect("valid format pod")];
 
     let flags = StreamFlags::AUTOCONNECT | StreamFlags::MAP_BUFFERS;
-    if let Err(e) = stream.connect(Direction::Input, Some(node_id), flags, &mut params) {
+    let target_id = target_id_for(pipewire_serial, node_id);
+    if let Err(e) = stream.connect(Direction::Input, target_id, flags, &mut params) {
         let _ = init_tx.send(Err(MediaError::BackendUnavailable(format!(
             "pipewire stream connect failed: {e}"
         ))
@@ -203,4 +206,29 @@ fn run_pipewire_thread(
 
     let _ = init_tx.send(Ok(()));
     mainloop.run();
+}
+
+fn target_object_value(pipewire_serial: Option<u64>) -> Option<String> {
+    pipewire_serial.map(|serial| serial.to_string())
+}
+
+fn target_id_for(pipewire_serial: Option<u64>, node_id: u32) -> Option<u32> {
+    pipewire_serial.is_none().then_some(node_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{target_id_for, target_object_value};
+
+    #[test]
+    fn serial_targets_pipewire_object_without_deprecated_node_id() {
+        assert_eq!(target_object_value(Some(1234)), Some("1234".to_owned()));
+        assert_eq!(target_id_for(Some(1234), 42), None);
+    }
+
+    #[test]
+    fn legacy_portals_fall_back_to_node_id_target() {
+        assert_eq!(target_object_value(None), None);
+        assert_eq!(target_id_for(None, 42), Some(42));
+    }
 }

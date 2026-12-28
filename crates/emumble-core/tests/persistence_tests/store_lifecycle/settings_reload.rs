@@ -112,6 +112,7 @@ pub(super) fn exercise_settings_and_reload(
         toast_notifications: true,
         show_mumble_session_summary: true,
         show_audio_voice_panel: true,
+        show_vdo_debug_panel: true,
         setup_wizard_completed: true,
     };
     store.set_ui_settings(ui).expect("set ui");
