@@ -32,9 +32,10 @@ cross-compilation) and a statically linked C runtime:
 - `emumble-<version>-windows-x64-portable.zip`: portable archive containing
   `emumble.exe`, the FFmpeg runtime DLLs (`av*.dll`, `sw*.dll`), and
   license/readme files
-- `emumble-<version>-windows-x64-setup.exe`: NSIS installer that installs the
-  same files, creates Start Menu and desktop shortcuts, and registers an
-  uninstaller
+- `emumble-<version>-windows-x64-setup.exe`: per-user NSIS installer that
+  installs the same files under `%LOCALAPPDATA%\Programs\emumble` (no
+  elevation required, so in-app updates can replace the executable), creates
+  Start Menu and desktop shortcuts, and registers an uninstaller
 - `emumble-windows-x64.exe`: raw executable for users who already provide the
   required DLLs beside it or on `PATH`
 

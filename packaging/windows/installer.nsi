@@ -14,9 +14,9 @@ Unicode true
 
 Name "emumble"
 OutFile "${OUTFILE}"
-InstallDir "$PROGRAMFILES64\emumble"
-InstallDirRegKey HKLM "Software\emumble" "InstallDir"
-RequestExecutionLevel admin
+InstallDir "$LOCALAPPDATA\Programs\emumble"
+InstallDirRegKey HKCU "Software\emumble" "InstallDir"
+RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !define MUI_ABORTWARNING
@@ -46,15 +46,15 @@ Section "emumble" SecMain
   CreateShortCut "$SMPROGRAMS\emumble\Uninstall emumble.lnk" "$INSTDIR\uninstall.exe"
   CreateShortCut "$DESKTOP\emumble.lnk" "$INSTDIR\emumble.exe"
 
-  WriteRegStr HKLM "Software\emumble" "InstallDir" "$INSTDIR"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "DisplayName" "emumble"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "Publisher" "emumble contributors"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "DisplayIcon" "$INSTDIR\emumble.exe"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "UninstallString" '"$INSTDIR\uninstall.exe"'
-  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "NoModify" 1
-  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "NoRepair" 1
+  WriteRegStr HKCU "Software\emumble" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "DisplayName" "emumble"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "Publisher" "emumble contributors"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "DisplayIcon" "$INSTDIR\emumble.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "NoModify" 1
+  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "NoRepair" 1
 SectionEnd
 
 Section "Uninstall"
@@ -62,6 +62,6 @@ Section "Uninstall"
   Delete "$DESKTOP\emumble.lnk"
   RMDir /r "$SMPROGRAMS\emumble"
   RMDir /r "$INSTDIR"
-  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble"
-  DeleteRegKey HKLM "Software\emumble"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble"
+  DeleteRegKey HKCU "Software\emumble"
 SectionEnd

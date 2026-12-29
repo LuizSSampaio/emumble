@@ -30,7 +30,23 @@ pub(crate) fn shell_app_spec() -> AppSpec<AppState> {
     }
 }
 
+fn run_update_helper() -> Option<ExitCode> {
+    let parsed = emumble_app::updater::parse_apply_update_args(std::env::args_os())?;
+    let result = parsed
+        .and_then(|args| emumble_app::updater::apply_update_from_file(&args.source, &args.target));
+    Some(match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            let _ = writeln!(std::io::stderr(), "{err}");
+            ExitCode::FAILURE
+        }
+    })
+}
+
 fn main() -> ExitCode {
+    if let Some(code) = run_update_helper() {
+        return code;
+    }
     let paths_result = AppPaths::resolve();
     let _log_guard = init_logging(paths_result.as_ref().ok().map(|p| p.logs_dir.as_path()));
 
