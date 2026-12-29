@@ -37,6 +37,56 @@ pub(super) fn render(s: &AppState) -> El {
         theme::current_accent(4)
     };
 
+    let mut actions = row()
+        .gap(theme::current_space(tok::space::S1))
+        .items_center()
+        .child(icon_hover_button(
+            "self-mute-button",
+            "self-mute-icon",
+            if s.self_muted { "Unmute" } else { "Self Mute" },
+            mute_glyph,
+            mute_color,
+            UiAction::ToggleSelfMute,
+        ))
+        .child(icon_hover_button(
+            "self-deafen-button",
+            "self-deafen-icon",
+            if s.self_deafened {
+                "Undeafen"
+            } else {
+                "Self Deafen"
+            },
+            deafen_glyph,
+            deafen_color,
+            UiAction::ToggleSelfDeaf,
+        ))
+        .child(icon_hover_button(
+            "share-screen-button",
+            "share-screen-icon",
+            "Share Screen",
+            &icons::SCREEN_SHARE,
+            theme::current_accent(4),
+            UiAction::OpenSharePicker,
+        ));
+    if s.is_connected() {
+        actions = actions.child(icon_hover_button(
+            "disconnect-button",
+            "disconnect-icon",
+            "Disconnect",
+            &icons::DISCONNECT,
+            theme::current_accent(2),
+            UiAction::Disconnect,
+        ));
+    }
+    actions = actions.child(icon_hover_button(
+        "settings-button",
+        "settings-button-icon",
+        "Settings",
+        &icons::COG,
+        t.text_secondary,
+        UiAction::OpenSettings,
+    ));
+
     row()
         .key("top-action-bar")
         .w_full()
@@ -78,53 +128,5 @@ pub(super) fn render(s: &AppState) -> El {
                     t.control_track,
                 )),
         )
-        .child(
-            row()
-                .gap(theme::current_space(tok::space::S1))
-                .items_center()
-                .child(icon_hover_button(
-                    "self-mute-button",
-                    "self-mute-icon",
-                    if s.self_muted { "Unmute" } else { "Self Mute" },
-                    mute_glyph,
-                    mute_color,
-                    UiAction::ToggleSelfMute,
-                ))
-                .child(icon_hover_button(
-                    "self-deafen-button",
-                    "self-deafen-icon",
-                    if s.self_deafened {
-                        "Undeafen"
-                    } else {
-                        "Self Deafen"
-                    },
-                    deafen_glyph,
-                    deafen_color,
-                    UiAction::ToggleSelfDeaf,
-                ))
-                .child(icon_hover_button(
-                    "share-screen-button",
-                    "share-screen-icon",
-                    "Share Screen",
-                    &icons::SCREEN_SHARE,
-                    theme::current_accent(4),
-                    UiAction::OpenSharePicker,
-                ))
-                .child(icon_hover_button(
-                    "disconnect-button",
-                    "disconnect-icon",
-                    "Disconnect",
-                    &icons::DISCONNECT,
-                    theme::current_accent(2),
-                    UiAction::Disconnect,
-                ))
-                .child(icon_hover_button(
-                    "settings-button",
-                    "settings-button-icon",
-                    "Settings",
-                    &icons::COG,
-                    t.text_secondary,
-                    UiAction::OpenSettings,
-                )),
-        )
+        .child(actions)
 }
