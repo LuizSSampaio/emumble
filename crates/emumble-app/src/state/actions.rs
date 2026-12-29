@@ -6,6 +6,7 @@ mod chat;
 mod chat_image;
 mod dispatch;
 mod helpers;
+mod layout;
 mod notifications;
 mod panels;
 mod settings;

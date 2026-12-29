@@ -43,6 +43,7 @@ pub enum SettingsTab {
     VoiceAudio,
     ScreenShare,
     Appearance,
+    Layout,
     Notifications,
     Sounds,
     Keybinds,
@@ -52,10 +53,11 @@ pub enum SettingsTab {
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::VoiceAudio,
         Self::ScreenShare,
         Self::Appearance,
+        Self::Layout,
         Self::Notifications,
         Self::Sounds,
         Self::Keybinds,
@@ -69,6 +71,7 @@ impl SettingsTab {
             Self::VoiceAudio => "voice-audio",
             Self::ScreenShare => "screen-share",
             Self::Appearance => "appearance",
+            Self::Layout => "layout",
             Self::Notifications => "notifications",
             Self::Sounds => "sounds",
             Self::Keybinds => "keybinds",
@@ -83,6 +86,7 @@ impl SettingsTab {
             Self::VoiceAudio => "Voice & Audio",
             Self::ScreenShare => "Screen Share",
             Self::Appearance => "Appearance",
+            Self::Layout => "Layout",
             Self::Notifications => "Notifications",
             Self::Sounds => "Sounds",
             Self::Keybinds => "Keybinds",
@@ -101,6 +105,7 @@ impl SettingsTab {
                 "Stream quality, encoder choice, desktop audio, and network relays."
             }
             Self::Appearance => "Theme mode, color schemes, and layout density.",
+            Self::Layout => "Move, dock, split, add, and remove panels.",
             Self::Notifications => "Control the notification center and toast alerts.",
             Self::Sounds => {
                 "Personalize UI sound effects for connecting, voice controls, and other users."
@@ -116,6 +121,7 @@ impl SettingsTab {
         match self {
             Self::VoiceAudio | Self::ScreenShare => SettingsGroup::AudioVideo,
             Self::Appearance
+            | Self::Layout
             | Self::Notifications
             | Self::Sounds
             | Self::Keybinds

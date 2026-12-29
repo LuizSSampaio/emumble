@@ -2,6 +2,7 @@
 
 mod chat;
 mod color_scheme_editor;
+mod layout;
 mod notifications;
 mod panels;
 mod setup_wizard;
@@ -12,6 +13,11 @@ mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
 pub use color_scheme_editor::{ColorSchemeEditorState, contrast_report, unique_color_scheme_id};
+pub use layout::{
+    LAYOUT_PANEL_CATALOG, LAYOUT_ROOT_ID, LAYOUT_WORKSPACE_ID, LayoutAction, LayoutNode,
+    LayoutOrientation, LayoutPanelSpec, LayoutSplit, LayoutState, PanelDock, SplitKind,
+    default_layout_root, panel_label, panel_spec,
+};
 pub use notifications::{MAX_NOTIFICATION_TOASTS, NotificationCenterState, NotificationToast};
 pub use panels::{
     DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, MIN_PANEL_SIZE, PANEL_RESIZE_HANDLE_SUFFIX,
