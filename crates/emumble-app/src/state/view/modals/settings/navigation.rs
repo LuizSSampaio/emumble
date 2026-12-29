@@ -14,7 +14,7 @@ struct PageMeta {
     keywords: &'static [&'static str],
 }
 
-const PAGES: [PageMeta; 9] = [
+const PAGES: [PageMeta; 10] = [
     PageMeta {
         tab: SettingsTab::VoiceAudio,
         keywords: &[
@@ -107,6 +107,26 @@ const PAGES: [PageMeta; 9] = [
         ],
     },
     PageMeta {
+        tab: SettingsTab::Sounds,
+        keywords: &[
+            "sounds",
+            "sound",
+            "sound effects",
+            "effects",
+            "audio cue",
+            "cue",
+            "chime",
+            "earcon",
+            "volume",
+            "mute",
+            "deafen",
+            "connect",
+            "disconnect",
+            "user join",
+            "user leave",
+        ],
+    },
+    PageMeta {
         tab: SettingsTab::Keybinds,
         keywords: &[
             "keybinds",
@@ -172,6 +192,7 @@ pub(super) fn icon_for(tab: SettingsTab) -> &'static Icon {
         SettingsTab::Appearance => &icons::PALETTE,
         SettingsTab::Layout => &icons::GRID,
         SettingsTab::Notifications => &icons::BELL,
+        SettingsTab::Sounds => &icons::VOLUME,
         SettingsTab::Keybinds => &icons::KEYBOARD,
         SettingsTab::General => &icons::WINDOW,
         SettingsTab::Updates => &icons::REFRESH,

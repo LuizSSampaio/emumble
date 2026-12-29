@@ -1,7 +1,9 @@
 //! Non-blocking audio device enumeration, settings persistence, mixer overrides, and preview ops.
 
+use std::time::Duration;
+
 use emumble_audio::AudioDirection;
-use emumble_core::config::TransmissionMode;
+use emumble_core::config::{SoundEffect, TransmissionMode};
 use emumble_core::{
     AppEvent, AudioSettingsUpdateDto, ConnectionPhase, NoticeLevel, UserKey, UserOverrideKey,
 };
@@ -243,6 +245,33 @@ pub(super) fn spawn_start_audio_preview(services: &LiveServices, events: &EventE
 pub(super) fn spawn_stop_audio_preview(services: &LiveServices, events: &EventEmitter) {
     services.set_preview_active(false);
     spawn_sync_audio_streams(services, events);
+}
+
+pub(super) fn spawn_sound_effect(
+    services: &LiveServices,
+    effect: SoundEffect,
+    events: &EventEmitter,
+) {
+    if !services.sound_effects.play(effect) {
+        return;
+    }
+    let needs_stream =
+        !services.is_preview_active() && services.mumble.phase() != ConnectionPhase::Connected;
+    if !needs_stream {
+        return;
+    }
+    spawn_sync_audio_streams(services, events);
+    let services = services.clone();
+    let emitter = events.clone();
+    tokio::spawn(async move {
+        while services.sound_effects.is_playing() {
+            tokio::time::sleep(Duration::from_millis(40)).await;
+        }
+        if !services.is_preview_active() && services.mumble.phase() == ConnectionPhase::Disconnected
+        {
+            spawn_sync_audio_streams(&services, &emitter);
+        }
+    });
 }
 
 pub(super) fn spawn_sync_audio_streams(services: &LiveServices, events: &EventEmitter) {

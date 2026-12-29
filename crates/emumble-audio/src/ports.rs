@@ -57,6 +57,11 @@ pub trait AuxiliaryAudioTrack: Send + Sync {
     /// Whether this track is currently muted.
     fn is_muted(&self) -> bool;
 
+    /// Whether this track stays audible while self-deafened (e.g. UI sound effects).
+    fn audible_when_deafened(&self) -> bool {
+        false
+    }
+
     /// Pulls up to `out_interleaved.len()` interleaved stereo 48 kHz samples, returning samples written.
     fn pull_48khz_stereo(&self, out_interleaved: &mut [f32]) -> usize;
 }

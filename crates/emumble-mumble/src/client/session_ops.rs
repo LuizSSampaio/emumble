@@ -44,6 +44,7 @@ impl LiveMumbleClient {
         let handle = self.active_handle("set_self_deaf")?;
         session::set_self_deaf(&handle, deaf)?;
         self.core.voice_pipeline.set_self_deaf(deaf);
+        self.core.voice_pipeline.set_self_mute(deaf);
         Ok(())
     }
 

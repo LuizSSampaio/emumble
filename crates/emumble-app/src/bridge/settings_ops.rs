@@ -165,12 +165,14 @@ fn apply_settings(
             .set_audio_settings(audio.clone())
             .and_then(|()| guard.set_vdo_settings(snapshot.vdo.clone()))
             .and_then(|()| guard.set_ui_settings(snapshot.ui.clone()))
+            .and_then(|()| guard.set_sound_settings(snapshot.sounds.clone()))
             .and_then(|()| guard.save_config())
     } else {
         let mut guard = fallback.lock().unwrap_or_else(|e| e.into_inner());
         guard.settings.audio = audio.clone();
         guard.settings.vdo = snapshot.vdo.clone();
         guard.settings.ui = snapshot.ui.clone();
+        guard.settings.sounds = snapshot.sounds.clone();
         Ok(())
     };
     if let Err(err) = persist_res {
@@ -181,6 +183,7 @@ fn apply_settings(
         return;
     }
     sync_vdo_settings_override(services, &snapshot);
+    services.sound_effects.set_settings(snapshot.sounds.clone());
     handle_apply_audio_settings(services, snapshot.audio.clone(), events);
     events.emit(AppEvent::SettingsUpdated(snapshot));
 }
@@ -200,11 +203,13 @@ fn update_snapshot(
             .set_audio_settings(audio)
             .and_then(|()| guard.set_vdo_settings(snapshot.vdo.clone()))
             .and_then(|()| guard.set_ui_settings(snapshot.ui.clone()))
+            .and_then(|()| guard.set_sound_settings(snapshot.sounds.clone()))
             .and_then(|()| guard.save_config())?;
     } else {
         let mut guard = fallback.lock().unwrap_or_else(|e| e.into_inner());
         guard.settings.vdo = snapshot.vdo.clone();
         guard.settings.ui = snapshot.ui.clone();
+        guard.settings.sounds = snapshot.sounds.clone();
     }
     Ok(snapshot)
 }
@@ -217,6 +222,7 @@ fn finish_snapshot(
     match res {
         Ok(snapshot) => {
             sync_vdo_settings_override(services, &snapshot);
+            services.sound_effects.set_settings(snapshot.sounds.clone());
             events.emit(AppEvent::SettingsUpdated(snapshot));
         }
         Err(err) => {
@@ -251,11 +257,13 @@ fn current_snapshot(
         audio: services.current_audio_settings(),
         vdo: guard.settings.vdo.clone(),
         ui: guard.settings.ui.clone(),
+        sounds: guard.settings.sounds.clone(),
         ..AppConfig::default()
     };
     Ok(AppSettingsSnapshot {
         audio: AudioSettingsUpdateDto::try_from(&config.audio)?,
         vdo: config.vdo,
         ui: config.ui,
+        sounds: config.sounds,
     })
 }

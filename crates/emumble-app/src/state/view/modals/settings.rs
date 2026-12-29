@@ -20,6 +20,7 @@ mod layout;
 mod navigation;
 mod notifications;
 mod sidebar;
+mod sounds;
 mod updates;
 mod video;
 mod voice;
@@ -130,6 +131,7 @@ fn page_sections(s: &AppState, tab: SettingsTab, filter: &Filter) -> Vec<El> {
         SettingsTab::Appearance => appearance::sections(s, filter),
         SettingsTab::Layout => layout::sections(s, filter),
         SettingsTab::Notifications => notifications::sections(s, filter),
+        SettingsTab::Sounds => sounds::sections(s, filter),
         SettingsTab::Keybinds => keybinds::sections(s, filter),
         SettingsTab::General => general::sections(s, filter),
         SettingsTab::Updates => updates::sections(s, filter),

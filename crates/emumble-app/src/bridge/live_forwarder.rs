@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use emumble_core::config::SoundEffect;
 use emumble_core::events::{
     AppEvent, BackendCommand, ConnectionPhase, NoticeLevel, VdoMetricsDto, VdoRoleDto,
     VdoSignalingStateDto, VdoStreamInfoDto, VdoStreamStateDto, VdoVideoCodecDto,
@@ -16,7 +17,7 @@ use tokio::sync::broadcast;
 
 use crate::services::LiveServices;
 
-use super::audio_ops::spawn_sync_audio_streams;
+use super::audio_ops::{spawn_sound_effect, spawn_sync_audio_streams};
 use super::live_ops::spawn_session_command;
 use super::vdo_ops::shutdown_vdo_sync;
 use super::waker::EventEmitter;
@@ -53,8 +54,12 @@ pub(super) fn handle_self_audio_flag(
     let audio_res = if is_mute {
         services.audio.set_self_muted(enabled)
     } else {
-        services.audio.set_self_deafened(enabled)
+        services
+            .audio
+            .set_self_deafened(enabled)
+            .and_then(|()| services.audio.set_self_muted(enabled))
     };
+    let audio_ok = audio_res.is_ok();
     if let Err(err) = audio_res {
         events.emit(AppEvent::Notification {
             level: NoticeLevel::Error,
@@ -66,6 +71,7 @@ pub(super) fn handle_self_audio_flag(
         vp.set_self_mute(enabled);
     } else {
         vp.set_self_deaf(enabled);
+        vp.set_self_mute(enabled);
     }
     if services.mumble.phase() == ConnectionPhase::Connected {
         let cmd = if is_mute {
@@ -74,6 +80,14 @@ pub(super) fn handle_self_audio_flag(
             BackendCommand::SetSelfDeaf(enabled)
         };
         spawn_session_command(&services.mumble, cmd, events);
+    }
+    if audio_ok {
+        let effect = if is_mute {
+            SoundEffect::Mute
+        } else {
+            SoundEffect::Deafen
+        };
+        spawn_sound_effect(services, effect, events);
     }
 }
 
@@ -84,6 +98,9 @@ pub(super) fn spawn_live_forwarders(services: &LiveServices, events: &EventEmitt
         tokio::spawn(async move {
             while let Some(mut ev) = rx.recv().await {
                 svc.audio_bridge.on_app_event(&ev);
+                if let Some(effect) = svc.sound_effects.cue_for_event(&ev) {
+                    spawn_sound_effect(&svc, effect, &emitter);
+                }
                 match &mut ev {
                     AppEvent::ConnectionStateChanged(ConnectionPhase::Connecting) => {
                         svc.set_pending_connect(false);

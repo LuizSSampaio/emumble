@@ -45,6 +45,7 @@ pub enum SettingsTab {
     Appearance,
     Layout,
     Notifications,
+    Sounds,
     Keybinds,
     General,
     Updates,
@@ -52,12 +53,13 @@ pub enum SettingsTab {
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::VoiceAudio,
         Self::ScreenShare,
         Self::Appearance,
         Self::Layout,
         Self::Notifications,
+        Self::Sounds,
         Self::Keybinds,
         Self::General,
         Self::Updates,
@@ -71,6 +73,7 @@ impl SettingsTab {
             Self::Appearance => "appearance",
             Self::Layout => "layout",
             Self::Notifications => "notifications",
+            Self::Sounds => "sounds",
             Self::Keybinds => "keybinds",
             Self::General => "general",
             Self::Updates => "updates",
@@ -85,6 +88,7 @@ impl SettingsTab {
             Self::Appearance => "Appearance",
             Self::Layout => "Layout",
             Self::Notifications => "Notifications",
+            Self::Sounds => "Sounds",
             Self::Keybinds => "Keybinds",
             Self::General => "General",
             Self::Updates => "Updates",
@@ -103,6 +107,9 @@ impl SettingsTab {
             Self::Appearance => "Theme mode, color schemes, and layout density.",
             Self::Layout => "Move, dock, split, add, and remove panels.",
             Self::Notifications => "Control the notification center and toast alerts.",
+            Self::Sounds => {
+                "Personalize UI sound effects for connecting, voice controls, and other users."
+            }
             Self::Keybinds => "Keyboard shortcuts for call controls and push-to-talk.",
             Self::General => "Window behavior and tools for revisiting first-time setup.",
             Self::Updates => "Automatic update checks and manual release installs.",
@@ -116,6 +123,7 @@ impl SettingsTab {
             Self::Appearance
             | Self::Layout
             | Self::Notifications
+            | Self::Sounds
             | Self::Keybinds
             | Self::General => SettingsGroup::App,
             Self::Updates | Self::Advanced => SettingsGroup::System,
