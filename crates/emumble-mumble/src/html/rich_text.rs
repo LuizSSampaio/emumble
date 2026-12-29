@@ -2,6 +2,7 @@
 
 use emumble_core::events::{RichTextBlock, RichTextBlockKind, RichTextSpan, RichTextStyle};
 
+use super::autolink::autolink_text;
 use super::parser_helpers::{decode_named_or_numeric, extract_safe_href, find_tag_end, tag_name};
 use super::sanitize::sanitize_mumble_html;
 
@@ -114,6 +115,19 @@ impl ParserState {
         }
         let text = std::mem::take(&mut self.text);
         let (style, link_href) = self.active_style();
+        if link_href.is_some() || style.code {
+            self.push_span(text, style, link_href);
+            return;
+        }
+        for part in autolink_text(&text) {
+            self.push_span(part.text, style, part.href);
+        }
+    }
+
+    fn push_span(&mut self, text: String, style: RichTextStyle, link_href: Option<String>) {
+        if text.is_empty() {
+            return;
+        }
         if let Some(last) = self.spans.last_mut()
             && last.style == style
             && last.link_href == link_href

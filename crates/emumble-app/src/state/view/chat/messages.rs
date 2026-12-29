@@ -2,6 +2,7 @@
 
 use super::super::super::theme;
 use emumble_core::{RichTextBlock, RichTextStyle, SanitizedTextMessage};
+use emumble_mumble::{AutolinkPart, autolink_text};
 use rune::tok::{self, type_};
 use rune::{El, col, row, text};
 
@@ -72,34 +73,61 @@ fn render_block(block: &RichTextBlock, msg_idx: usize, block_idx: usize) -> El {
     }
     for (span_idx, span) in block.spans.iter().enumerate() {
         let key = format!("chat-span-{msg_idx}-{block_idx}-{span_idx}");
-        if let Some(url) = span.link_href.clone() {
-            let href = url.clone();
-            line_el = line_el.child(
-                text(span.text.clone())
-                    .key(key)
-                    .font(type_::LABEL)
-                    .color(theme::current_accent(0))
-                    .on_press(move |_s: &mut AppState, tx: &mut rune::Tx| {
-                        let _ = tx.open_url(&href);
-                    }),
-            );
+        if let Some(href) = span.link_href.clone() {
+            line_el = line_el.child(render_link(key, span.text.clone(), href));
+            continue;
+        }
+        let parts = if span.style.code {
+            vec![AutolinkPart {
+                text: span.text.clone(),
+                href: None,
+            }]
         } else {
-            let style = span.style;
-            let mut text_el = text(span.text.clone())
-                .key(key)
-                .font(span_font(style))
-                .color(if style.code {
-                    theme::current_accent(3)
-                } else {
-                    t.text
-                });
-            if style.underline {
-                text_el = text_el.color(theme::current_accent(0));
-            }
-            line_el = line_el.child(text_el);
+            autolink_text(&span.text)
+        };
+        if parts.is_empty() {
+            line_el = line_el.child(render_plain(key, String::new(), span.style, &t));
+            continue;
+        }
+        for (part_idx, part) in parts.into_iter().enumerate() {
+            let part_key = if part_idx == 0 {
+                key.clone()
+            } else {
+                format!("{key}-link-{part_idx}")
+            };
+            line_el = line_el.child(match part.href {
+                Some(href) => render_link(part_key, part.text, href),
+                None => render_plain(part_key, part.text, span.style, &t),
+            });
         }
     }
     line_el
+}
+
+fn render_link(key: String, content: String, href: String) -> El {
+    text(content)
+        .key(key)
+        .role("link")
+        .font(type_::LABEL)
+        .color(theme::current_accent(0))
+        .on_press(move |_s: &mut AppState, tx: &mut rune::Tx| {
+            let _ = tx.open_url(&href);
+        })
+}
+
+fn render_plain(key: String, content: String, style: RichTextStyle, t: &rune::tok::Theme) -> El {
+    let mut text_el = text(content)
+        .key(key)
+        .font(span_font(style))
+        .color(if style.code {
+            theme::current_accent(3)
+        } else {
+            t.text
+        });
+    if style.underline {
+        text_el = text_el.color(theme::current_accent(0));
+    }
+    text_el
 }
 
 fn span_font(style: RichTextStyle) -> rune::TextStyle {
