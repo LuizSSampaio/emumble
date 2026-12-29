@@ -54,7 +54,10 @@ pub(super) fn handle_self_audio_flag(
     let audio_res = if is_mute {
         services.audio.set_self_muted(enabled)
     } else {
-        services.audio.set_self_deafened(enabled)
+        services
+            .audio
+            .set_self_deafened(enabled)
+            .and_then(|()| services.audio.set_self_muted(enabled))
     };
     let audio_ok = audio_res.is_ok();
     if let Err(err) = audio_res {
@@ -68,6 +71,7 @@ pub(super) fn handle_self_audio_flag(
         vp.set_self_mute(enabled);
     } else {
         vp.set_self_deaf(enabled);
+        vp.set_self_mute(enabled);
     }
     if services.mumble.phase() == ConnectionPhase::Connected {
         let cmd = if is_mute {

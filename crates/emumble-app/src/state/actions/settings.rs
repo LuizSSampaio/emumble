@@ -162,6 +162,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
                 return false;
             }
             state.self_deafened = deaf;
+            state.self_muted = deaf;
             state.queue_command(BackendCommand::SetSelfDeaf(deaf));
             true
         }

@@ -3,6 +3,7 @@ mod lifecycle_race;
 mod mock_mumble_tls;
 mod preview_tone;
 mod ptt_controller;
+mod self_deafen;
 
 use std::sync::{Arc, Mutex};
 

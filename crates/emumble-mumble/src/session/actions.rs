@@ -17,6 +17,9 @@ pub fn set_self_mute(handle: &Handle, mute: bool) -> Result<(), SessionError> {
 
 pub fn set_self_deaf(handle: &Handle, deaf: bool) -> Result<(), SessionError> {
     handle.set_self_deaf(deaf)?;
+    if !deaf {
+        handle.set_self_mute(false)?;
+    }
     Ok(())
 }
 
