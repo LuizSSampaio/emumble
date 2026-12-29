@@ -75,7 +75,10 @@ fn connect_button_is_a_labeled_primary_action() {
 
 #[test]
 fn top_bar_icon_controls_have_delayed_hover_labels() {
-    let mut rt = shell_runtime(AppState::default());
+    let mut rt = shell_runtime(AppState {
+        connection_phase: ConnectionPhase::Connected,
+        ..AppState::default()
+    });
     rt.frame(0.0);
 
     for (key, label) in TOP_BAR_ICON_BUTTONS {
@@ -97,6 +100,29 @@ fn top_bar_icon_controls_have_delayed_hover_labels() {
 
     click_key(&mut rt, "self-mute-button");
     assert_icon_only_top_bar_button(&rt, "self-mute-button", "Unmute");
+}
+
+#[test]
+fn disconnect_button_hidden_unless_connected() {
+    for phase in [
+        ConnectionPhase::Disconnected,
+        ConnectionPhase::Connecting,
+        ConnectionPhase::TofuPromptRequired,
+        ConnectionPhase::Reconnecting,
+        ConnectionPhase::Disconnecting,
+    ] {
+        let mut rt = shell_runtime(AppState {
+            connection_phase: phase,
+            ..AppState::default()
+        });
+        rt.frame(0.0);
+        assert!(
+            rt.elements()
+                .iter()
+                .all(|el| el.key.as_deref() != Some("disconnect-button")),
+            "disconnect button must be hidden while {phase:?}"
+        );
+    }
 }
 
 #[test]
