@@ -5,8 +5,8 @@ use emumble_app::services::{LiveServices, NoopShortcutHost, init_tls_provider};
 use emumble_app::state::AppState;
 use emumble_audio::MockAudioHal;
 use emumble_core::config::{
-    TransmissionMode, TurnServerConfig, UiDensity, UiSettings, UiTheme, VdoEncoderPreference,
-    VdoPreset, VdoSettings,
+    SoundSettings, TransmissionMode, TurnServerConfig, UiDensity, UiSettings, UiTheme,
+    VdoEncoderPreference, VdoPreset, VdoSettings,
 };
 use emumble_core::{
     AppPaths, AppSettingsSnapshot, AudioSettingsUpdateDto, BackendCommand, ConfigStore,
@@ -67,7 +67,22 @@ fn full_settings() -> AppSettingsSnapshot {
         show_vdo_debug_panel: true,
         setup_wizard_completed: true,
     };
-    AppSettingsSnapshot { audio, vdo, ui }
+    let sounds = SoundSettings {
+        enabled: true,
+        volume_millis: 1_100,
+        connect: true,
+        disconnect: false,
+        mute: true,
+        deafen: false,
+        user_join: true,
+        user_leave: false,
+    };
+    AppSettingsSnapshot {
+        audio,
+        vdo,
+        ui,
+        sounds,
+    }
 }
 
 #[test]
@@ -141,6 +156,8 @@ fn settings_apply_persist_and_reach_live_services_and_individual_commands_work()
     assert!(!config.audio.aec_enabled);
     assert_eq!(config.vdo, settings.vdo);
     assert_eq!(config.ui, settings.ui);
+    assert_eq!(config.sounds, settings.sounds);
+    assert_eq!(services.sound_effects.settings(), settings.sounds);
     assert!(!format!("{:?}", config.vdo).contains("relay-secret"));
 
     let mut next_vdo = settings.vdo.clone();

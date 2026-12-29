@@ -22,5 +22,6 @@ mod settings_organization;
 mod setup_wizard;
 mod setup_wizard_startup;
 mod shortcuts;
+mod sounds;
 mod top_bar;
 mod updates;

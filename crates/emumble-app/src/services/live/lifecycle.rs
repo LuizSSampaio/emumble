@@ -85,7 +85,10 @@ impl LiveServices {
             .stream_sync_lock
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        if self.is_preview_active() || self.mumble.phase() == ConnectionPhase::Connected {
+        if self.is_preview_active()
+            || self.sound_effects.is_playing()
+            || self.mumble.phase() == ConnectionPhase::Connected
+        {
             let settings = self.current_audio_settings();
             start_streams_for_settings(&self.live_audio, &settings, &self.stream_open_error)
         } else {

@@ -4,6 +4,7 @@ pub mod color_schemes;
 pub mod identity;
 pub mod migration;
 pub mod overrides;
+pub mod sounds;
 pub mod tofu;
 pub mod ui;
 mod validation;
@@ -58,6 +59,10 @@ pub use overrides::{
     DEFAULT_USER_VOLUME, MAX_USER_VOLUME, MIN_USER_VOLUME, UserLocalOverride, UserOverridesStore,
     clamp_user_volume, validate_user_volume,
 };
+pub use sounds::{
+    DEFAULT_SOUND_VOLUME_MILLIS, MAX_SOUND_VOLUME_MILLIS, MIN_SOUND_VOLUME_MILLIS,
+    SOUND_VOLUME_STEP_MILLIS, SoundEffect, SoundSettings,
+};
 pub use tofu::{
     TofuCertStore, TofuLookup, TrustedServerCert, normalize_sha1_hex, normalize_sha256_hex,
 };
@@ -79,6 +84,8 @@ pub struct AppConfig {
     pub vdo: VdoSettings,
     #[serde(default)]
     pub ui: UiSettings,
+    #[serde(default)]
+    pub sounds: SoundSettings,
 }
 
 #[derive(Default, Deserialize)]
@@ -95,6 +102,8 @@ struct RawAppConfig {
     vdo: VdoSettings,
     #[serde(default)]
     ui: UiSettings,
+    #[serde(default)]
+    sounds: SoundSettings,
 }
 
 impl Default for AppConfig {
@@ -104,6 +113,7 @@ impl Default for AppConfig {
             audio: AudioSettings::default(),
             vdo: VdoSettings::default(),
             ui: UiSettings::default(),
+            sounds: SoundSettings::default(),
         }
     }
 }
@@ -119,6 +129,7 @@ impl TryFrom<RawAppConfig> for AppConfig {
             audio: raw.audio,
             vdo: raw.vdo,
             ui: raw.ui,
+            sounds: raw.sounds,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -136,6 +147,7 @@ impl AppConfig {
         self.audio.validate()?;
         self.vdo.validate()?;
         self.ui.validate()?;
+        self.sounds.validate()?;
         Ok(())
     }
 
@@ -183,6 +195,8 @@ mod tests {
         );
         cfg.ui.theme = UiTheme::Light;
         cfg.ui.minimize_to_tray_on_close = true;
+        cfg.sounds.volume_millis = 900;
+        cfg.sounds.mute = false;
 
         let debug = format!("{cfg:?}");
         assert!(!debug.contains("secret-turn"));
@@ -200,6 +214,8 @@ mod tests {
         let loaded = AppConfig::from_toml_str(&toml_text, Path::new("config.toml")).expect("load");
         assert!(!loaded.migrated);
         assert_eq!(loaded.value, cfg);
+        assert_eq!(loaded.value.sounds.volume_millis, 900);
+        assert!(!loaded.value.sounds.mute);
 
         let json_text = serde_json::to_string(&cfg).expect("json ser");
         let decoded_json: AppConfig = serde_json::from_str(&json_text).expect("json de");

@@ -17,6 +17,7 @@ use super::LiveServices;
 use crate::services::audio_init::build_live_audio;
 use crate::services::passphrase_cache::IdentityPassphraseCache;
 use crate::services::ptt::ShortcutHost;
+use crate::services::sound_effects::SoundEffects;
 use crate::services::vdo_audio::VdoAudioBridge;
 use crate::services::vdo_lifecycle::{VdoChannelLifecycle, VdoChannelLifecycleArgs};
 use crate::services::vdo_media_bridge::{VdoDecodedFrameStore, VdoMediaBridge};
@@ -47,6 +48,16 @@ pub(super) fn build_live_services(args: BuildInnerArgs) -> Result<LiveServices, 
 
     let (event_tx, event_rx) = mpsc::unbounded_channel();
     let settings = config.audio_settings.clone();
+    let sound_settings = config_store
+        .as_ref()
+        .map(|store| {
+            store
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .sound_settings()
+                .clone()
+        })
+        .unwrap_or_default();
     let mumble = Arc::new(
         LiveMumbleClient::new(
             tofu_store,
@@ -67,6 +78,8 @@ pub(super) fn build_live_services(args: BuildInnerArgs) -> Result<LiveServices, 
         shortcut_host,
     )?;
     let live_audio = audio_bundle.engine;
+    let sound_effects = Arc::new(SoundEffects::new(sound_settings));
+    live_audio.add_auxiliary_track(sound_effects.track());
     let audio_bridge = audio_bundle.bridge;
     let ptt = audio_bundle.ptt;
     let stream_open_error = audio_bundle.stream_open_error;
@@ -125,6 +138,7 @@ pub(super) fn build_live_services(args: BuildInnerArgs) -> Result<LiveServices, 
         vdo_media,
         vdo_audio,
         vdo_lifecycle,
+        sound_effects,
         updater: Arc::new(UpdateService::live()),
         audio_settings: Arc::new(Mutex::new(settings)),
         preview_active: Arc::new(AtomicBool::new(false)),

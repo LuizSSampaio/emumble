@@ -153,3 +153,47 @@ fn limiter_sanitizes_non_finite_values_is_symmetric_and_handles_bad_config() {
     assert!(SoftPeakLimiter::new(0.5, 0.75).process_in_place(&mut custom));
     assert!(custom.iter().all(|&s| s.abs() <= 0.75));
 }
+
+struct DeafExemptAuxTrack;
+
+impl AuxiliaryAudioTrack for DeafExemptAuxTrack {
+    fn track_id(&self) -> &str {
+        "deaf-exempt"
+    }
+
+    fn gain(&self) -> f32 {
+        1.0
+    }
+
+    fn is_muted(&self) -> bool {
+        false
+    }
+
+    fn audible_when_deafened(&self) -> bool {
+        true
+    }
+
+    fn pull_48khz_stereo(&self, out_interleaved: &mut [f32]) -> usize {
+        let len = out_interleaved.len().min(STEREO_10MS_SAMPLES);
+        out_interleaved[..len].fill(0.25);
+        len
+    }
+}
+
+#[test]
+fn self_deafened_mutes_normal_aux_but_keeps_exempt_ui_tracks() {
+    let mut mixer = MultiSpeakerMixer::new();
+    mixer.set_self_deafened(true);
+    let normal = TestAuxTrack {
+        id: "normal",
+        gain: 1.0,
+        muted: false,
+        sample: 0.5,
+    };
+    let exempt = DeafExemptAuxTrack;
+    let tracks: [&dyn AuxiliaryAudioTrack; 2] = [&normal, &exempt];
+    let mut out = [0.0_f32; STEREO_10MS_SAMPLES];
+    let (rms, peak, _) = mixer.mix_10ms(&[], &tracks, &mut out).unwrap();
+    assert!(out.iter().all(|&sample| (sample - 0.25).abs() < 1e-6));
+    assert!(rms > 0.2 && peak > 0.2);
+}

@@ -123,51 +123,50 @@ impl MultiSpeakerMixer {
         }
         self.mix_scratch.fill(0.0);
 
-        if self.self_deafened {
-            out_48khz_stereo[..STEREO_10MS_SAMPLES].fill(0.0);
-            self.last_output_rms = 0.0;
-            self.last_output_peak = 0.0;
-            self.last_limiter_engaged = false;
-            return Ok((0.0, 0.0, false));
-        }
-
-        for frame in speakers {
-            let idx = self.find_or_insert_speaker(&frame.user);
-            let gain = self.speakers[idx].gain;
-            let muted = self.speakers[idx].muted;
-            if muted || gain == 0.0 || frame.channels == 0 || frame.pcm_48khz.is_empty() {
-                continue;
-            }
-            let ch_count = usize::from(frame.channels);
-            let avail_frames = (frame.pcm_48khz.len() / ch_count).min(INTERNAL_FRAME_SAMPLES_MONO);
-            let entry = &mut self.speakers[idx];
-
-            if ch_count == 1 {
-                for i in 0..avail_frames {
-                    let s = sanitize_sample(frame.pcm_48khz[i]) * gain;
-                    self.mix_scratch[i * 2] += s;
-                    self.mix_scratch[i * 2 + 1] += s;
-                    entry.record_sample(s);
+        if !self.self_deafened {
+            for frame in speakers {
+                let idx = self.find_or_insert_speaker(&frame.user);
+                let gain = self.speakers[idx].gain;
+                let muted = self.speakers[idx].muted;
+                if muted || gain == 0.0 || frame.channels == 0 || frame.pcm_48khz.is_empty() {
+                    continue;
                 }
-            } else {
-                for i in 0..avail_frames {
-                    let base = i * ch_count;
-                    let left = sanitize_sample(frame.pcm_48khz[base]) * gain;
-                    let right = sanitize_sample(frame.pcm_48khz[base + 1]) * gain;
-                    self.mix_scratch[i * 2] += left;
-                    self.mix_scratch[i * 2 + 1] += right;
-                    entry.record_sample(0.5 * (left + right));
+                let ch_count = usize::from(frame.channels);
+                let avail_frames =
+                    (frame.pcm_48khz.len() / ch_count).min(INTERNAL_FRAME_SAMPLES_MONO);
+                let entry = &mut self.speakers[idx];
+
+                if ch_count == 1 {
+                    for i in 0..avail_frames {
+                        let s = sanitize_sample(frame.pcm_48khz[i]) * gain;
+                        self.mix_scratch[i * 2] += s;
+                        self.mix_scratch[i * 2 + 1] += s;
+                        entry.record_sample(s);
+                    }
+                } else {
+                    for i in 0..avail_frames {
+                        let base = i * ch_count;
+                        let left = sanitize_sample(frame.pcm_48khz[base]) * gain;
+                        let right = sanitize_sample(frame.pcm_48khz[base + 1]) * gain;
+                        self.mix_scratch[i * 2] += left;
+                        self.mix_scratch[i * 2 + 1] += right;
+                        entry.record_sample(0.5 * (left + right));
+                    }
                 }
             }
-        }
 
-        for entry in &mut self.speakers {
-            entry.finish_frame();
+            for entry in &mut self.speakers {
+                entry.finish_frame();
+            }
         }
 
         for aux in aux_tracks {
             let gain = aux.gain();
-            if aux.is_muted() || !gain.is_finite() || gain <= 0.0 {
+            if (self.self_deafened && !aux.audible_when_deafened())
+                || aux.is_muted()
+                || !gain.is_finite()
+                || gain <= 0.0
+            {
                 continue;
             }
             let aux_gain = gain.clamp(0.0, 2.0);
