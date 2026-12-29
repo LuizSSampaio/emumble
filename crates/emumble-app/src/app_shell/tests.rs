@@ -16,6 +16,7 @@ mod context_menu;
 mod debug_panels;
 mod helpers;
 mod icons;
+mod layout_customization;
 mod notifications;
 mod popup;
 mod settings_organization;

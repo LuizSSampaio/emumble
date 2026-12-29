@@ -3,6 +3,7 @@
 use super::UiAction;
 use super::bookmarks::dispatch as bookmarks_dispatch;
 use super::chat::dispatch as chat_dispatch;
+use super::layout::dispatch as layout_dispatch;
 use super::notifications::dispatch as notifications_dispatch;
 use super::panels::dispatch as panels_dispatch;
 use super::settings::dispatch as settings_dispatch;
@@ -154,6 +155,7 @@ impl AppState {
             action @ (UiAction::ResizePanel { .. }
             | UiAction::ResizePanelBy { .. }
             | UiAction::ResetPanelSize(_)) => panels_dispatch(self, action),
+            action @ UiAction::Layout(_) => layout_dispatch(self, action),
         }
     }
 }

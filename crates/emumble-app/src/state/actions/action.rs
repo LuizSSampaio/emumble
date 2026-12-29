@@ -7,7 +7,7 @@ use emumble_core::{
     IdentityFormatDto, IdentityId, MumbleBanEntry, ServerId,
 };
 
-use super::super::models::{ChatTab, ContextTarget, SettingsTab, StageLayout};
+use super::super::models::{ChatTab, ContextTarget, LayoutAction, SettingsTab, StageLayout};
 
 /// Every user- or test-triggered UI action handled without blocking.
 #[derive(Clone, Debug, PartialEq)]
@@ -241,4 +241,5 @@ pub enum UiAction {
         delta: f32,
     },
     ResetPanelSize(String),
+    Layout(LayoutAction),
 }

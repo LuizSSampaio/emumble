@@ -16,6 +16,7 @@ mod content;
 pub(crate) mod controls;
 mod general;
 mod keybinds;
+mod layout;
 mod navigation;
 mod notifications;
 mod sidebar;
@@ -127,6 +128,7 @@ fn page_sections(s: &AppState, tab: SettingsTab, filter: &Filter) -> Vec<El> {
         }
         SettingsTab::ScreenShare => video::sections(s, filter),
         SettingsTab::Appearance => appearance::sections(s, filter),
+        SettingsTab::Layout => layout::sections(s, filter),
         SettingsTab::Notifications => notifications::sections(s, filter),
         SettingsTab::Keybinds => keybinds::sections(s, filter),
         SettingsTab::General => general::sections(s, filter),

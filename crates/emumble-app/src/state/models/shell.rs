@@ -43,6 +43,7 @@ pub enum SettingsTab {
     VoiceAudio,
     ScreenShare,
     Appearance,
+    Layout,
     Notifications,
     Keybinds,
     General,
@@ -51,10 +52,11 @@ pub enum SettingsTab {
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::VoiceAudio,
         Self::ScreenShare,
         Self::Appearance,
+        Self::Layout,
         Self::Notifications,
         Self::Keybinds,
         Self::General,
@@ -67,6 +69,7 @@ impl SettingsTab {
             Self::VoiceAudio => "voice-audio",
             Self::ScreenShare => "screen-share",
             Self::Appearance => "appearance",
+            Self::Layout => "layout",
             Self::Notifications => "notifications",
             Self::Keybinds => "keybinds",
             Self::General => "general",
@@ -80,6 +83,7 @@ impl SettingsTab {
             Self::VoiceAudio => "Voice & Audio",
             Self::ScreenShare => "Screen Share",
             Self::Appearance => "Appearance",
+            Self::Layout => "Layout",
             Self::Notifications => "Notifications",
             Self::Keybinds => "Keybinds",
             Self::General => "General",
@@ -97,6 +101,7 @@ impl SettingsTab {
                 "Stream quality, encoder choice, desktop audio, and network relays."
             }
             Self::Appearance => "Theme mode, color schemes, and layout density.",
+            Self::Layout => "Move, dock, split, add, and remove panels.",
             Self::Notifications => "Control the notification center and toast alerts.",
             Self::Keybinds => "Keyboard shortcuts for call controls and push-to-talk.",
             Self::General => "Window behavior and tools for revisiting first-time setup.",
@@ -108,9 +113,11 @@ impl SettingsTab {
     pub const fn group(self) -> SettingsGroup {
         match self {
             Self::VoiceAudio | Self::ScreenShare => SettingsGroup::AudioVideo,
-            Self::Appearance | Self::Notifications | Self::Keybinds | Self::General => {
-                SettingsGroup::App
-            }
+            Self::Appearance
+            | Self::Layout
+            | Self::Notifications
+            | Self::Keybinds
+            | Self::General => SettingsGroup::App,
             Self::Updates | Self::Advanced => SettingsGroup::System,
         }
     }

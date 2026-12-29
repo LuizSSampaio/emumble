@@ -4,6 +4,7 @@ use super::theme;
 mod chat;
 mod context_menu;
 mod icons;
+mod layout;
 mod modals;
 mod notifications;
 mod panels;
@@ -17,7 +18,7 @@ mod workspace;
 use rune::tok;
 use rune::{El, col, icon, row, text};
 
-use super::{AppState, PanelAxis, VideoFramePresenter};
+use super::{AppState, VideoFramePresenter};
 
 /// Installs the Rune waker used for inline chat image decoding.
 pub(crate) fn init_chat_images(waker: rune::Waker) {
@@ -79,20 +80,7 @@ pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> E
         );
     }
 
-    let mut layout = row()
-        .key("main-layout")
-        .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .gap(theme::current_space(tok::space::S3))
-        .children(panels::resizable_panel(
-            s,
-            "channel-tree-sidebar",
-            PanelAxis::Width,
-            sidebar::render(s),
-        ));
-    layout = layout.child(workspace::render(s, frames));
-    root = root.child(layout);
+    root = root.child(layout::render(s, frames));
 
     root = root.child(status::render(s));
     for modal in modals::render(s) {

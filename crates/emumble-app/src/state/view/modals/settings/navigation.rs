@@ -14,7 +14,7 @@ struct PageMeta {
     keywords: &'static [&'static str],
 }
 
-const PAGES: [PageMeta; 8] = [
+const PAGES: [PageMeta; 9] = [
     PageMeta {
         tab: SettingsTab::VoiceAudio,
         keywords: &[
@@ -73,6 +73,26 @@ const PAGES: [PageMeta; 8] = [
             "layout",
             "accent",
             "custom",
+        ],
+    },
+    PageMeta {
+        tab: SettingsTab::Layout,
+        keywords: &[
+            "layout",
+            "panel",
+            "panels",
+            "move",
+            "dock",
+            "position",
+            "orientation",
+            "horizontal",
+            "vertical",
+            "split",
+            "tabs",
+            "add",
+            "remove",
+            "reset",
+            "customize",
         ],
     },
     PageMeta {
@@ -150,6 +170,7 @@ pub(super) fn icon_for(tab: SettingsTab) -> &'static Icon {
         SettingsTab::VoiceAudio => &icons::MIC,
         SettingsTab::ScreenShare => &icons::SCREEN_SHARE,
         SettingsTab::Appearance => &icons::PALETTE,
+        SettingsTab::Layout => &icons::GRID,
         SettingsTab::Notifications => &icons::BELL,
         SettingsTab::Keybinds => &icons::KEYBOARD,
         SettingsTab::General => &icons::WINDOW,
