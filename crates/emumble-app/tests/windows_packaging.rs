@@ -128,6 +128,27 @@ impl Drop for PackageFixture {
 }
 
 #[test]
+fn windows_installer_installs_per_user_without_elevation() {
+    let installer = fs::read_to_string(workspace_root().join("packaging/windows/installer.nsi"))
+        .expect("read installer.nsi");
+    assert!(installer.contains(r#"InstallDir "$LOCALAPPDATA\Programs\emumble""#));
+    assert!(installer.contains(r#"InstallDirRegKey HKCU "Software\emumble" "InstallDir""#));
+    assert!(installer.contains("RequestExecutionLevel user"));
+    assert!(!installer.contains("RequestExecutionLevel admin"));
+    assert!(!installer.contains("$PROGRAMFILES"));
+    assert!(!installer.contains("HKLM"));
+    assert!(
+        installer.contains(
+            r#"WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble" "InstallLocation" "$INSTDIR""#
+        )
+    );
+    assert!(installer.contains(
+        r#"DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\emumble""#
+    ));
+    assert!(installer.contains(r#"DeleteRegKey HKCU "Software\emumble""#));
+}
+
+#[test]
 fn windows_packaging_bundles_native_binary_and_ffmpeg_dlls() {
     let fixture = PackageFixture::new("win-pack-bundles");
     write_file(
