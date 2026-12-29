@@ -25,6 +25,7 @@ use self::builder::{BuildInnerArgs, build_live_services};
 use super::audio_bridge::MumbleAudioBridge;
 use super::passphrase_cache::IdentityPassphraseCache;
 use super::ptt::{NoopShortcutHost, PttController, ShortcutHost};
+use super::sound_effects::SoundEffects;
 use super::vdo_audio::VdoAudioBridge;
 use super::vdo_lifecycle::VdoChannelLifecycle;
 use super::vdo_media_bridge::{VdoDecodedFrameStore, VdoMediaBridge};
@@ -48,6 +49,7 @@ pub struct LiveServices {
     pub vdo_media: Arc<VdoMediaBridge>,
     pub vdo_audio: Arc<VdoAudioBridge>,
     pub vdo_lifecycle: Arc<VdoChannelLifecycle>,
+    pub sound_effects: Arc<SoundEffects>,
     pub updater: Arc<UpdateService>,
     audio_settings: Arc<Mutex<AudioSettings>>,
     preview_active: Arc<AtomicBool>,

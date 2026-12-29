@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::audio_dto::AudioSettingsUpdateDto;
-use crate::config::{AppConfig, AudioSettings, UiSettings, VdoSettings};
+use crate::config::{AppConfig, AudioSettings, SoundSettings, UiSettings, VdoSettings};
 use crate::error::Result;
 
 /// Complete settings snapshot exchanged between the UI and backend.
@@ -13,6 +13,8 @@ pub struct AppSettingsSnapshot {
     pub vdo: VdoSettings,
     #[serde(default)]
     pub ui: UiSettings,
+    #[serde(default)]
+    pub sounds: SoundSettings,
 }
 
 impl AppSettingsSnapshot {
@@ -21,6 +23,7 @@ impl AppSettingsSnapshot {
             audio: AudioSettingsUpdateDto::try_from(&config.audio)?,
             vdo: config.vdo.clone(),
             ui: config.ui.clone(),
+            sounds: config.sounds.clone(),
         })
     }
 
@@ -32,6 +35,7 @@ impl AppSettingsSnapshot {
         let _ = self.to_audio_settings()?;
         self.vdo.validate()?;
         self.ui.validate()?;
+        self.sounds.validate()?;
         Ok(())
     }
 }

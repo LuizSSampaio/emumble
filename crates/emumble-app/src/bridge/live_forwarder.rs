@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use emumble_core::config::SoundEffect;
 use emumble_core::events::{
     AppEvent, BackendCommand, ConnectionPhase, NoticeLevel, VdoMetricsDto, VdoRoleDto,
     VdoSignalingStateDto, VdoStreamInfoDto, VdoStreamStateDto, VdoVideoCodecDto,
@@ -16,7 +17,7 @@ use tokio::sync::broadcast;
 
 use crate::services::LiveServices;
 
-use super::audio_ops::spawn_sync_audio_streams;
+use super::audio_ops::{spawn_sound_effect, spawn_sync_audio_streams};
 use super::live_ops::spawn_session_command;
 use super::vdo_ops::shutdown_vdo_sync;
 use super::waker::EventEmitter;
@@ -55,6 +56,7 @@ pub(super) fn handle_self_audio_flag(
     } else {
         services.audio.set_self_deafened(enabled)
     };
+    let audio_ok = audio_res.is_ok();
     if let Err(err) = audio_res {
         events.emit(AppEvent::Notification {
             level: NoticeLevel::Error,
@@ -75,6 +77,14 @@ pub(super) fn handle_self_audio_flag(
         };
         spawn_session_command(&services.mumble, cmd, events);
     }
+    if audio_ok {
+        let effect = if is_mute {
+            SoundEffect::Mute
+        } else {
+            SoundEffect::Deafen
+        };
+        spawn_sound_effect(services, effect, events);
+    }
 }
 
 pub(super) fn spawn_live_forwarders(services: &LiveServices, events: &EventEmitter) {
@@ -84,6 +94,9 @@ pub(super) fn spawn_live_forwarders(services: &LiveServices, events: &EventEmitt
         tokio::spawn(async move {
             while let Some(mut ev) = rx.recv().await {
                 svc.audio_bridge.on_app_event(&ev);
+                if let Some(effect) = svc.sound_effects.cue_for_event(&ev) {
+                    spawn_sound_effect(&svc, effect, &emitter);
+                }
                 match &mut ev {
                     AppEvent::ConnectionStateChanged(ConnectionPhase::Connecting) => {
                         svc.set_pending_connect(false);

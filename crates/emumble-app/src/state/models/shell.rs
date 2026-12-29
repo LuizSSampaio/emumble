@@ -44,6 +44,7 @@ pub enum SettingsTab {
     ScreenShare,
     Appearance,
     Notifications,
+    Sounds,
     Keybinds,
     General,
     Updates,
@@ -51,11 +52,12 @@ pub enum SettingsTab {
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::VoiceAudio,
         Self::ScreenShare,
         Self::Appearance,
         Self::Notifications,
+        Self::Sounds,
         Self::Keybinds,
         Self::General,
         Self::Updates,
@@ -68,6 +70,7 @@ impl SettingsTab {
             Self::ScreenShare => "screen-share",
             Self::Appearance => "appearance",
             Self::Notifications => "notifications",
+            Self::Sounds => "sounds",
             Self::Keybinds => "keybinds",
             Self::General => "general",
             Self::Updates => "updates",
@@ -81,6 +84,7 @@ impl SettingsTab {
             Self::ScreenShare => "Screen Share",
             Self::Appearance => "Appearance",
             Self::Notifications => "Notifications",
+            Self::Sounds => "Sounds",
             Self::Keybinds => "Keybinds",
             Self::General => "General",
             Self::Updates => "Updates",
@@ -98,6 +102,9 @@ impl SettingsTab {
             }
             Self::Appearance => "Theme mode, color schemes, and layout density.",
             Self::Notifications => "Control the notification center and toast alerts.",
+            Self::Sounds => {
+                "Personalize UI sound effects for connecting, voice controls, and other users."
+            }
             Self::Keybinds => "Keyboard shortcuts for call controls and push-to-talk.",
             Self::General => "Window behavior and tools for revisiting first-time setup.",
             Self::Updates => "Automatic update checks and manual release installs.",
@@ -108,9 +115,11 @@ impl SettingsTab {
     pub const fn group(self) -> SettingsGroup {
         match self {
             Self::VoiceAudio | Self::ScreenShare => SettingsGroup::AudioVideo,
-            Self::Appearance | Self::Notifications | Self::Keybinds | Self::General => {
-                SettingsGroup::App
-            }
+            Self::Appearance
+            | Self::Notifications
+            | Self::Sounds
+            | Self::Keybinds
+            | Self::General => SettingsGroup::App,
             Self::Updates | Self::Advanced => SettingsGroup::System,
         }
     }

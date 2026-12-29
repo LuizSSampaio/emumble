@@ -1,5 +1,5 @@
 use super::ConfigStore;
-use crate::config::{AppConfig, AudioSettings, UiSettings, VdoSettings};
+use crate::config::{AppConfig, AudioSettings, SoundSettings, UiSettings, VdoSettings};
 use crate::error::Result;
 
 // -----------------------------------------------------------------------
@@ -44,6 +44,16 @@ impl ConfigStore {
     pub fn set_ui_settings(&mut self, settings: UiSettings) -> Result<()> {
         settings.validate()?;
         self.config.ui = settings;
+        Ok(())
+    }
+
+    pub fn sound_settings(&self) -> &SoundSettings {
+        &self.config.sounds
+    }
+
+    pub fn set_sound_settings(&mut self, settings: SoundSettings) -> Result<()> {
+        settings.validate()?;
+        self.config.sounds = settings;
         Ok(())
     }
 }
