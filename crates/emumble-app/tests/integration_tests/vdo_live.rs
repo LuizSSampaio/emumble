@@ -1,6 +1,7 @@
 mod contracts;
 mod fixtures;
 mod gate2_probes;
+mod password_watch_flow;
 
 use std::sync::Arc;
 use std::time::Duration;

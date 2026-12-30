@@ -127,3 +127,90 @@ fn password_prompt_cache_and_failure_reset() {
     assert!(fail_actions.contains(&LifecycleAction::RequestPassword("pw_stream".into())));
     assert!(!lc.get_stream("pw_stream").unwrap().unlocked);
 }
+
+#[test]
+fn request_subscribe_honors_discovered_password_mode_over_no_password_flag() {
+    let mut lc = ChannelStreamLifecycle::new();
+    lc.apply_snapshot(&sample_snapshot(10, 10));
+    let channel = ChatTarget {
+        channels: vec![10],
+        ..ChatTarget::default()
+    };
+
+    lc.handle_text_message(&plain_sanitized_message(
+        Some(2),
+        channel.clone(),
+        &announce_text("default_stream", &PasswordMode::Default, false),
+    ));
+    let (res, _) = lc.request_subscribe("default_stream", None, true).unwrap();
+    assert_eq!(
+        res,
+        SubscribeResolution::Ready {
+            stream_id: "default_stream".into(),
+            room_id: Some(VdoRoomId::new("room1").unwrap()),
+            password_mode: PasswordMode::Default,
+        },
+        "no_password must not override a discovered Default-encrypted stream"
+    );
+
+    lc.handle_text_message(&plain_sanitized_message(
+        Some(2),
+        channel.clone(),
+        &announce_text("disabled_stream", &PasswordMode::Disabled, false),
+    ));
+    let (res, _) = lc
+        .request_subscribe("disabled_stream", None, false)
+        .unwrap();
+    assert_eq!(
+        res,
+        SubscribeResolution::Ready {
+            stream_id: "disabled_stream".into(),
+            room_id: Some(VdoRoomId::new("room1").unwrap()),
+            password_mode: PasswordMode::Disabled,
+        }
+    );
+
+    lc.handle_text_message(&plain_sanitized_message(
+        Some(2),
+        channel.clone(),
+        &announce_text(
+            "locked_stream",
+            &PasswordMode::Custom("secret42".into()),
+            false,
+        ),
+    ));
+    let (res, actions) = lc.request_subscribe("locked_stream", None, true).unwrap();
+    assert_eq!(
+        res,
+        SubscribeResolution::PasswordRequired {
+            stream_id: "locked_stream".into(),
+        },
+        "no_password must not bypass the password prompt for a locked stream"
+    );
+    assert_eq!(
+        actions,
+        vec![LifecycleAction::RequestPassword("locked_stream".into())]
+    );
+
+    lc.handle_text_message(&plain_sanitized_message(
+        Some(2),
+        channel,
+        &announce_text(
+            "invite_pw_stream",
+            &PasswordMode::Custom("secret42".into()),
+            true,
+        ),
+    ));
+    let (res, _) = lc
+        .request_subscribe("invite_pw_stream", None, true)
+        .unwrap();
+    assert_eq!(
+        res,
+        SubscribeResolution::Ready {
+            stream_id: "invite_pw_stream".into(),
+            room_id: Some(VdoRoomId::new("room1").unwrap()),
+            password_mode: PasswordMode::Custom("secret42".into()),
+        },
+        "an unlocked invite stream must keep its embedded password mode"
+    );
+}

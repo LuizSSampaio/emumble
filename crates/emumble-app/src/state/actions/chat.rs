@@ -176,7 +176,7 @@ fn watch_stream(state: &mut AppState, stream_id: String, password: Option<String
     state.queue_command(BackendCommand::SubscribeVdoStream(VdoSubscribeArgsDto {
         stream_id,
         channel_id,
-        no_password: password.is_none(),
+        no_password: false,
         password,
     }));
     true

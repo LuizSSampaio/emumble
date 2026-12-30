@@ -20,6 +20,7 @@ mod icons;
 mod layout_customization;
 mod notifications;
 mod popup;
+mod screen_share_watch;
 mod settings_organization;
 mod setup_wizard;
 mod setup_wizard_startup;
