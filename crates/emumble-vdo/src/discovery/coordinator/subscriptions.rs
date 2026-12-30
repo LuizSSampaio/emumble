@@ -69,9 +69,6 @@ impl ChannelStreamLifecycle {
             self.passwords.insert(stream_id.to_owned(), pw.clone());
             return Ok(ready(mode));
         }
-        if no_password {
-            return Ok(ready(PasswordMode::Disabled));
-        }
         if let Some(cached) = self.passwords.get(stream_id) {
             return Ok(ready(PasswordMode::Custom(cached.clone())));
         }
@@ -83,7 +80,12 @@ impl ChannelStreamLifecycle {
                 vec![LifecycleAction::RequestPassword(stream_id.to_owned())],
             ));
         }
-        Ok(ready(entry.password_mode.unwrap_or(PasswordMode::Default)))
+        let fallback = if no_password {
+            PasswordMode::Disabled
+        } else {
+            PasswordMode::Default
+        };
+        Ok(ready(entry.password_mode.unwrap_or(fallback)))
     }
 
     /// Updates subscription status and marks password-protected streams unlocked once active.
