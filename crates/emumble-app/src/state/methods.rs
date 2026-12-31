@@ -62,6 +62,7 @@ impl AppState {
         n += usize::from(self.moderation.ban_list_open);
         n += usize::from(self.share_picker.open);
         n += usize::from(self.pending_tofu.is_some());
+        n += usize::from(self.chat.image_viewer.is_some());
         n
     }
 
@@ -81,6 +82,7 @@ impl AppState {
         self.moderation.channel_editor = None;
         self.moderation.ban_list_open = false;
         self.share_picker.open = false;
+        self.chat.image_viewer = None;
         self.context_menu = None;
         self.channel_tree.context_menu = None;
         had

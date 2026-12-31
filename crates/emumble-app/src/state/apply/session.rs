@@ -46,7 +46,8 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
         || state.vdo_password_prompt_stream.is_some()
         || state.channel_tree.active_channel.is_some()
         || state.channel_tree.selected_channel.is_some()
-        || state.chat.active_tab != ChatTab::Channel(0);
+        || state.chat.active_tab != ChatTab::Channel(0)
+        || state.chat.image_viewer.is_some();
 
     state.server_snapshot = None;
     state.channels.clear();
@@ -72,6 +73,7 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
     state.chat.watched_streams.clear();
     state.chat.password_drafts.clear();
     state.chat.emoji_picker_open = false;
+    state.chat.image_viewer = None;
     state.stage.controls.clear();
     state.stage.focused_stream = None;
     state.stage.layout = crate::state::StageLayout::Grid;

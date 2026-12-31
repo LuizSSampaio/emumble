@@ -12,6 +12,10 @@ pub(super) fn init_images(waker: rune::Waker) {
     images::init(waker);
 }
 
+pub(super) fn viewer_image(src: &str) -> Option<rune::Image> {
+    images::viewer_image(src)
+}
+
 pub(super) use composer_controls::handle_image_paste;
 
 use emumble_core::SanitizedTextMessage;

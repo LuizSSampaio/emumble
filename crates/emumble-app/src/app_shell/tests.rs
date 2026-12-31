@@ -11,6 +11,7 @@ mod chat;
 mod chat_channel;
 mod chat_emoji;
 mod chat_gif;
+mod chat_image_viewer;
 mod chat_images;
 mod chat_links;
 mod chat_support;

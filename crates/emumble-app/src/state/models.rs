@@ -2,6 +2,7 @@
 
 mod chat;
 mod color_scheme_editor;
+mod image_viewer;
 mod layout;
 mod moderation;
 mod notifications;
@@ -14,6 +15,10 @@ mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
 pub use color_scheme_editor::{ColorSchemeEditorState, contrast_report, unique_color_scheme_id};
+pub use image_viewer::{
+    ChatImageViewerState, DEFAULT_IMAGE_VIEWER_ZOOM, IMAGE_VIEWER_DOUBLE_CLICK_ZOOM,
+    IMAGE_VIEWER_ZOOM_STEP, ImageViewerAction, MAX_IMAGE_VIEWER_ZOOM, MIN_IMAGE_VIEWER_ZOOM,
+};
 pub use layout::{
     LAYOUT_PANEL_CATALOG, LAYOUT_ROOT_ID, LAYOUT_WORKSPACE_ID, LayoutAction, LayoutNode,
     LayoutOrientation, LayoutPanelSpec, LayoutSplit, LayoutState, PanelDock, SplitKind,
