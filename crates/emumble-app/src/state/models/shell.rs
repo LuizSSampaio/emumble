@@ -50,10 +50,11 @@ pub enum SettingsTab {
     General,
     Updates,
     Advanced,
+    About,
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::VoiceAudio,
         Self::ScreenShare,
         Self::Appearance,
@@ -64,6 +65,7 @@ impl SettingsTab {
         Self::General,
         Self::Updates,
         Self::Advanced,
+        Self::About,
     ];
 
     pub const fn key(self) -> &'static str {
@@ -78,6 +80,7 @@ impl SettingsTab {
             Self::General => "general",
             Self::Updates => "updates",
             Self::Advanced => "advanced",
+            Self::About => "about",
         }
     }
 
@@ -93,6 +96,7 @@ impl SettingsTab {
             Self::General => "General",
             Self::Updates => "Updates",
             Self::Advanced => "Advanced",
+            Self::About => "About",
         }
     }
 
@@ -114,6 +118,9 @@ impl SettingsTab {
             Self::General => "Window behavior and tools for revisiting first-time setup.",
             Self::Updates => "Automatic update checks and manual release installs.",
             Self::Advanced => "Certificates, diagnostics, and developer-oriented panels.",
+            Self::About => {
+                "Version, build details, project links, and local application data locations."
+            }
         }
     }
 
@@ -126,7 +133,7 @@ impl SettingsTab {
             | Self::Sounds
             | Self::Keybinds
             | Self::General => SettingsGroup::App,
-            Self::Updates | Self::Advanced => SettingsGroup::System,
+            Self::Updates | Self::Advanced | Self::About => SettingsGroup::System,
         }
     }
 }

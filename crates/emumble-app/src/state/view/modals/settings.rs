@@ -7,6 +7,7 @@ use super::super::super::{AppState, SettingsTab, UiAction};
 use super::super::theme;
 use super::settings::controls::Filter;
 
+mod about;
 mod advanced;
 mod appearance;
 pub(crate) mod audio;
@@ -136,5 +137,6 @@ fn page_sections(s: &AppState, tab: SettingsTab, filter: &Filter) -> Vec<El> {
         SettingsTab::General => general::sections(s, filter),
         SettingsTab::Updates => updates::sections(s, filter),
         SettingsTab::Advanced => advanced::sections(s, filter),
+        SettingsTab::About => about::sections(s, filter),
     }
 }

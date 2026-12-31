@@ -14,7 +14,7 @@ struct PageMeta {
     keywords: &'static [&'static str],
 }
 
-const PAGES: [PageMeta; 10] = [
+const PAGES: [PageMeta; 11] = [
     PageMeta {
         tab: SettingsTab::VoiceAudio,
         keywords: &[
@@ -176,6 +176,28 @@ const PAGES: [PageMeta; 10] = [
             "developer",
         ],
     },
+    PageMeta {
+        tab: SettingsTab::About,
+        keywords: &[
+            "about",
+            "information",
+            "info",
+            "version",
+            "build",
+            "license",
+            "licence",
+            "github",
+            "repository",
+            "source",
+            "links",
+            "data",
+            "paths",
+            "config",
+            "logs",
+            "platform",
+            "credits",
+        ],
+    },
 ];
 
 fn meta_for(tab: SettingsTab) -> &'static PageMeta {
@@ -197,6 +219,7 @@ pub(super) fn icon_for(tab: SettingsTab) -> &'static Icon {
         SettingsTab::General => &icons::WINDOW,
         SettingsTab::Updates => &icons::REFRESH,
         SettingsTab::Advanced => &icons::SLIDERS,
+        SettingsTab::About => &icons::INFO,
     }
 }
 

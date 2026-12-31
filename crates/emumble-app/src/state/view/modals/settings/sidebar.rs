@@ -1,7 +1,7 @@
 //! Grouped sidebar navigation for the Settings popup.
 
 use rune::tok::{self, type_};
-use rune::{Color, El, col, el, icon, row, text};
+use rune::{Color, El, ScrollSpec, col, el, icon, row, text};
 
 use super::super::super::super::{AppState, SettingsGroup, SettingsTab, UiAction, theme};
 use super::controls::space;
@@ -19,7 +19,9 @@ pub(super) fn render(
         .label("Settings categories")
         .w(220.0)
         .h_full()
+        .min_h(0.0)
         .shrink()
+        .scroll(ScrollSpec::default())
         .gap(space(tok::space::S3))
         .padding(space(tok::space::S3))
         .fill(t.bg)
@@ -70,7 +72,7 @@ fn tab_item(tab: SettingsTab, active: bool, match_count: Option<usize>) -> El {
         .checked(active)
         .focusable(true)
         .w_full()
-        .h(34.0)
+        .h(32.0)
         .items_center()
         .gap(space(tok::space::S2))
         .pl(space(tok::space::S1))

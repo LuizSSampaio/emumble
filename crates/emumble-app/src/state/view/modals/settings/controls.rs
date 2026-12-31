@@ -49,7 +49,7 @@ impl Filter {
         self.matched.get()
     }
 
-    fn record_match(&self) {
+    pub(crate) fn record_match(&self) {
         self.matched.set(self.matched.get() + 1);
     }
 
