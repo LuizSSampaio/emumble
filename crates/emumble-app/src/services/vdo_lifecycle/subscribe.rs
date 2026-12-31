@@ -30,6 +30,7 @@ impl VdoChannelLifecycle {
             return Ok(());
         };
 
+        let join_room = room_id.clone();
         let resolved_room = match room_id {
             Some(r) => r,
             None => {
@@ -45,16 +46,21 @@ impl VdoChannelLifecycle {
                 default_channel_room(ch)?
             }
         };
-        self.ensure_joined_room(&resolved_room).await?;
+        let sig_cfg = self.signaling_config();
         let req = VdoSubscribeRequest {
             room_id: resolved_room,
             stream_id: stream_id.clone(),
             password: dto.password,
         };
+        let sub_gen = self.bump_sub_generation(&stream_id);
         self.live_vdo
-            .subscribe_with_options(req, password_mode)
+            .subscribe_with_config(sig_cfg, req, join_room, password_mode)
             .await?;
 
+        if !self.is_sub_gen_current(&stream_id, sub_gen) {
+            let _ = self.live_vdo.unsubscribe(stream_id).await;
+            return Ok(());
+        }
         let post_actions = self
             .lifecycle
             .lock()
@@ -67,6 +73,7 @@ impl VdoChannelLifecycle {
     /// Unsubscribes from `stream_id` and cleans up its decoder, frame buffer, and audio track.
     pub async fn unsubscribe_stream(&self, stream_id: &str) -> Result<(), EmumbleError> {
         emumble_media::validate_non_empty_id("stream_id", stream_id)?;
+        self.bump_sub_generation(stream_id);
         self.vdo_media.cleanup_stream(stream_id);
         self.vdo_audio.remove_stream(stream_id);
         let actions = self

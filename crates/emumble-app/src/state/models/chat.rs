@@ -4,6 +4,7 @@ use emumble_core::SanitizedTextMessage;
 use rune::TextEdit;
 
 use super::image_viewer::ChatImageViewerState;
+use super::shell_fields::FieldBuffer;
 
 /// Chat tab identity: a channel conversation, the server log, or a private DM.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -30,7 +31,7 @@ impl ChatTab {
 }
 
 /// Chat tabs, unread badges, composer draft/history, and stream card inputs.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default)]
 pub struct ChatState {
     pub active_tab: ChatTab,
     pub unread: BTreeMap<ChatTab, usize>,
@@ -40,13 +41,95 @@ pub struct ChatState {
     pub history: Vec<String>,
     pub history_index: Option<usize>,
     pub password_drafts: BTreeMap<String, String>,
+    pub(crate) password_edits: BTreeMap<String, FieldBuffer>,
     pub watched_streams: BTreeSet<String>,
     pub image_viewer: Option<ChatImageViewerState>,
+}
+
+impl std::fmt::Debug for ChatState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChatState")
+            .field("active_tab", &self.active_tab)
+            .field("unread", &self.unread)
+            .field("composer", &self.composer)
+            .field("emoji_picker_open", &self.emoji_picker_open)
+            .field("history", &self.history)
+            .field("history_index", &self.history_index)
+            .field("password_draft_count", &self.password_drafts.len())
+            .field("watched_streams", &self.watched_streams)
+            .field("image_viewer", &self.image_viewer)
+            .finish()
+    }
+}
+
+impl PartialEq for ChatState {
+    fn eq(&self, other: &Self) -> bool {
+        self.active_tab == other.active_tab
+            && self.unread == other.unread
+            && self.composer == other.composer
+            && self.composer_edit == other.composer_edit
+            && self.emoji_picker_open == other.emoji_picker_open
+            && self.history == other.history
+            && self.history_index == other.history_index
+            && self.password_drafts == other.password_drafts
+            && self.watched_streams == other.watched_streams
+            && self.image_viewer == other.image_viewer
+    }
 }
 
 impl Eq for ChatState {}
 
 impl ChatState {
+    pub(crate) fn password_edit(&self, stream_id: &str) -> &TextEdit {
+        static EMPTY: std::sync::OnceLock<TextEdit> = std::sync::OnceLock::new();
+        self.password_edits
+            .get(stream_id)
+            .map(|buf| &buf.edit)
+            .unwrap_or_else(|| {
+                EMPTY.get_or_init(|| {
+                    let mut edit = TextEdit::new(String::new());
+                    edit.set_secure(true);
+                    edit
+                })
+            })
+    }
+
+    pub(crate) fn password_edit_mut(&mut self, stream_id: &str) -> &mut TextEdit {
+        let seed = self
+            .password_drafts
+            .get(stream_id)
+            .cloned()
+            .unwrap_or_default();
+        &mut self
+            .password_edits
+            .entry(stream_id.to_owned())
+            .or_insert_with(|| FieldBuffer::secure(seed))
+            .edit
+    }
+
+    pub(crate) fn sync_password_from_edit(&mut self, stream_id: &str) {
+        if let Some(buf) = self.password_edits.get_mut(stream_id) {
+            let draft = self
+                .password_drafts
+                .entry(stream_id.to_owned())
+                .or_default();
+            buf.sync_to(draft);
+        }
+    }
+
+    pub(crate) fn set_stream_password_draft(&mut self, stream_id: &str, password: String) {
+        let buf = self
+            .password_edits
+            .entry(stream_id.to_owned())
+            .or_insert_with(|| FieldBuffer::secure(password.clone()));
+        buf.sync_from(&password);
+        self.password_drafts.insert(stream_id.to_owned(), password);
+    }
+
+    pub(crate) fn clear_stream_password_draft(&mut self, stream_id: &str) {
+        self.password_drafts.remove(stream_id);
+        self.password_edits.remove(stream_id);
+    }
     /// Editable Rune text model backing the chat composer input.
     pub fn composer_edit(&self) -> &TextEdit {
         &self.composer_edit

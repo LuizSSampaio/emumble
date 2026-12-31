@@ -93,17 +93,17 @@ pub(super) fn decode_inbound_audio(
     controls: &Mutex<HashMap<String, (u16, bool)>>,
     packet: VdoInboundAudioPacket,
 ) {
-    let (gain_millis, muted) = controls
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&packet.stream_id)
-        .copied()
-        .unwrap_or((1_000, false));
-
+    // Lock order: inbound -> controls (never controls -> inbound).
     let mut guard = inbound.lock().unwrap_or_else(|e| e.into_inner());
     let stream = match guard.entry(packet.stream_id.clone()) {
         std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
         std::collections::hash_map::Entry::Vacant(vacant) => {
+            let (gain_millis, muted) = controls
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&packet.stream_id)
+                .copied()
+                .unwrap_or((1_000, false));
             let decoder = match Decoder::new(48_000, Channels::Stereo) {
                 Ok(dec) => dec,
                 Err(err) => {

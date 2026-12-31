@@ -57,7 +57,9 @@ impl LiveVdoCoordinator {
         Self {
             inner: Arc::new(CoordinatorInner {
                 session_gen: AtomicU64::new(0),
+                teardown_gen: AtomicU64::new(0),
                 state: Mutex::new(CoordinatorState::default()),
+                peer_cfg_lock: tokio::sync::Mutex::new(()),
                 keyframe_sink: Arc::new(Mutex::new(None)),
                 video_sink: Arc::new(Mutex::new(None)),
                 audio_sink: Arc::new(Mutex::new(None)),
@@ -97,10 +99,29 @@ impl LiveVdoCoordinator {
         self.inner.events_tx.subscribe()
     }
 
+    /// Requests an immediate RTCP PLI keyframe from the remote publisher for `stream_id`.
+    pub fn request_remote_keyframe(&self, stream_id: &str) {
+        let sub = self
+            .inner
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .subscribers
+            .get(stream_id)
+            .map(|entry| Arc::clone(&entry.session));
+        if let Some(session) = sub {
+            session.request_keyframe();
+        }
+    }
+
     pub fn push_video_frame(&self, frame: VdoEncodedVideoFrame) -> Result<(), EmumbleError> {
         let pubs: Vec<Arc<PublisherSession>> = {
             let guard = self.inner.state.lock().unwrap_or_else(|e| e.into_inner());
-            guard.publishers.values().cloned().collect()
+            guard
+                .publishers
+                .values()
+                .map(|entry| Arc::clone(&entry.session))
+                .collect()
         };
         for session in pubs {
             session.push_video_frame(&frame);
@@ -115,7 +136,11 @@ impl LiveVdoCoordinator {
     ) -> Result<(), EmumbleError> {
         let pubs: Vec<Arc<PublisherSession>> = {
             let guard = self.inner.state.lock().unwrap_or_else(|e| e.into_inner());
-            guard.publishers.values().cloned().collect()
+            guard
+                .publishers
+                .values()
+                .map(|entry| Arc::clone(&entry.session))
+                .collect()
         };
         for session in pubs {
             session.push_opus_audio(&opus_packet, duration);

@@ -78,6 +78,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.share_picker.preset = state.settings.vdo.default_preset.clone();
             state.share_picker.encoder = state.settings.vdo.preferred_encoder;
             state.share_picker.include_system_audio = state.settings.vdo.include_system_audio;
+            state.share_picker.sync_from_fields();
             state.queue_command(BackendCommand::RefreshCaptureSources);
             true
         }
@@ -123,17 +124,17 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
                 return false;
             }
             state.share_picker.password = password;
+            state.share_picker.sync_from_fields();
             true
         }
         UiAction::StartSharing => start_sharing(state),
         UiAction::StopSharing => {
+            state.stage.share_audio_muted = false;
             state.queue_command(BackendCommand::StopScreenShare);
             true
         }
         UiAction::ToggleShareAudioMute => {
-            let muted = !state.stage.share_audio_muted;
-            state.stage.share_audio_muted = muted;
-            if let Some(stream_id) = state
+            let Some(stream_id) = state
                 .vdo_streams
                 .values()
                 .find(|stream| {
@@ -141,9 +142,12 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
                         && stream.state != emumble_core::VdoStreamStateDto::Stopped
                 })
                 .map(|stream| stream.stream_id.clone())
-            {
-                state.queue_command(BackendCommand::SetVdoStreamMuted { stream_id, muted });
-            }
+            else {
+                return false;
+            };
+            let muted = !state.stage.share_audio_muted;
+            state.stage.share_audio_muted = muted;
+            state.queue_command(BackendCommand::SetVdoStreamMuted { stream_id, muted });
             true
         }
         _ => unreachable!("non-stage action routed to actions::stage"),
@@ -151,6 +155,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
 }
 
 fn start_sharing(state: &mut AppState) -> bool {
+    state.share_picker.collect_fields();
     let Some(source_id) = state.share_picker.selected_source.clone() else {
         state.share_picker.error = Some("Select a screen or window to share.".to_owned());
         return false;
@@ -181,6 +186,9 @@ fn start_sharing(state: &mut AppState) -> bool {
     }
     state.share_picker.error = None;
     state.share_picker.open = false;
+    state.share_picker.password.clear();
+    state.share_picker.sync_from_fields();
+    state.stage.share_audio_muted = false;
     state.queue_command(BackendCommand::StartScreenShare(dto));
     true
 }

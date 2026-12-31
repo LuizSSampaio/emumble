@@ -63,6 +63,19 @@ impl RemoteIceBuffer {
     }
 }
 
+/// Generates an 8-character `[0-9a-z]` VDO.ninja peer connection session ID.
+pub fn generate_session_id() -> String {
+    const ALPHABET: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    let mut bytes = [0u8; 8];
+    if aws_lc_rs::rand::fill(&mut bytes).is_err() {
+        return "sess0001".to_owned();
+    }
+    bytes
+        .into_iter()
+        .map(|b| ALPHABET[(b as usize) % ALPHABET.len()] as char)
+        .collect()
+}
+
 /// Encrypts and transmits an SDP description over `SignalingClient`.
 pub fn send_sdp_description(
     signaling: &SignalingClient,
@@ -82,7 +95,7 @@ pub fn send_sdp_description(
         payload: PeerPayload {
             data,
             vector,
-            kind: Some(sdp_type.to_owned()),
+            kind: None,
         },
     })
 }
@@ -108,11 +121,12 @@ pub fn send_ice_candidate(
     })
 }
 
-/// Sends a local ICE candidate for the peer's hashed stream route, ignoring transport failures.
-pub fn send_local_ice_candidate(
+/// Sends a publisher ICE candidate (`type: "local"`) to a viewer peer.
+pub fn send_publisher_ice_candidate(
     signaling: &SignalingClient,
     peer_uuid: &str,
     hashed_stream_id: &str,
+    session_id: Option<&str>,
     mode: &PasswordMode,
     candidate: &WireIceCandidate,
 ) {
@@ -121,11 +135,51 @@ pub fn send_local_ice_candidate(
         PeerRoute {
             peer_uuid: peer_uuid.to_owned(),
             stream_id: Some(hashed_stream_id.to_owned()),
-            session: None,
+            session: session_id.map(str::to_owned),
         },
         candidate,
         mode,
         "local",
+    );
+}
+
+/// Sends a viewer ICE candidate (`type: "remote"`) to a publisher peer.
+pub fn send_viewer_ice_candidate(
+    signaling: &SignalingClient,
+    peer_uuid: &str,
+    hashed_stream_id: &str,
+    session_id: Option<&str>,
+    mode: &PasswordMode,
+    candidate: &WireIceCandidate,
+) {
+    let _ = send_ice_candidate(
+        signaling,
+        PeerRoute {
+            peer_uuid: peer_uuid.to_owned(),
+            stream_id: Some(hashed_stream_id.to_owned()),
+            session: session_id.map(str::to_owned),
+        },
+        candidate,
+        mode,
+        "remote",
+    );
+}
+
+/// Sends a local ICE candidate for the peer's hashed stream route, ignoring transport failures.
+pub fn send_local_ice_candidate(
+    signaling: &SignalingClient,
+    peer_uuid: &str,
+    hashed_stream_id: &str,
+    mode: &PasswordMode,
+    candidate: &WireIceCandidate,
+) {
+    send_publisher_ice_candidate(
+        signaling,
+        peer_uuid,
+        hashed_stream_id,
+        None,
+        mode,
+        candidate,
     );
 }
 

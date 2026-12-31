@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::VdoCoordinatorEvent;
+use super::signal_dispatch::mark_publisher_idle_if_empty;
 use super::state::{CoordinatorInner, unsubscribe_with_reason};
 use crate::traits::VdoStreamState;
 use crate::webrtc::{PublisherObserver, ViewerObserver};
@@ -23,7 +24,7 @@ pub(crate) fn build_pub_observer(
                 .state
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .latest_metrics
+                .pub_metrics
                 .insert(stream_id.to_owned(), metrics.clone());
             i_metrics.emit(VdoCoordinatorEvent::MetricsUpdated {
                 stream_id: stream_id.to_owned(),
@@ -41,10 +42,15 @@ pub(crate) fn build_pub_observer(
                 .unwrap_or_else(|e| e.into_inner())
                 .publishers
                 .get(stream_id)
-                .cloned();
+                .map(|entry| Arc::clone(&entry.session));
             if let Some(session) = session {
                 let peer_owned = peer_uuid.to_owned();
-                tokio::spawn(async move { session.remove_peer(&peer_owned).await });
+                let ic = Arc::clone(&i_closed);
+                let sid = stream_id.to_owned();
+                tokio::spawn(async move {
+                    session.remove_peer(&peer_owned).await;
+                    mark_publisher_idle_if_empty(&ic, &sid, generation, session.peer_count());
+                });
             }
             i_closed.emit(VdoCoordinatorEvent::PeerClosed {
                 stream_id: stream_id.to_owned(),
@@ -73,7 +79,7 @@ pub(crate) fn build_sub_observer(
                 .state
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .latest_metrics
+                .sub_metrics
                 .insert(stream_id.to_owned(), metrics.clone());
             i_metrics.emit(VdoCoordinatorEvent::MetricsUpdated {
                 stream_id: stream_id.to_owned(),
@@ -87,7 +93,7 @@ pub(crate) fn build_sub_observer(
             }
             let updated = {
                 let mut guard = i_active.state.lock().unwrap_or_else(|e| e.into_inner());
-                guard.stream_infos.get_mut(stream_id).map(|info| {
+                guard.sub_stream_infos.get_mut(stream_id).map(|info| {
                     info.peer_id = Some(peer_uuid.to_owned());
                     info.state = VdoStreamState::Active;
                     if codec.is_some() {

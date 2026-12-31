@@ -29,8 +29,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         } => {
             state
                 .chat
-                .password_drafts
-                .insert(stream_id.clone(), password.clone());
+                .set_stream_password_draft(&stream_id, password.clone());
             watch_stream(state, stream_id, Some(password))
         }
         UiAction::CopyStreamLink(stream_id) => copy_stream_link(state, &stream_id),
@@ -165,7 +164,7 @@ fn watch_stream(state: &mut AppState, stream_id: String, password: Option<String
         .or_else(|| state.current_channel_id());
     let password = password.filter(|p| !p.is_empty());
     state.chat.watched_streams.insert(stream_id.clone());
-    state.chat.password_drafts.remove(&stream_id);
+    state.chat.clear_stream_password_draft(&stream_id);
     state.vdo_password_prompt_stream = state
         .vdo_password_prompt_stream
         .take()

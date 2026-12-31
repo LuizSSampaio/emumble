@@ -31,6 +31,7 @@ pub(super) struct BuildInnerArgs {
     pub(super) waker: Arc<dyn UiWaker>,
     pub(super) config: LiveMumbleConfig,
     pub(super) hal: Option<Arc<dyn AudioHal>>,
+    pub(super) live_media: Option<Arc<LiveMediaPipeline>>,
     pub(super) shortcut_host: Arc<dyn ShortcutHost>,
 }
 
@@ -43,6 +44,7 @@ pub(super) fn build_live_services(args: BuildInnerArgs) -> Result<LiveServices, 
         waker,
         config,
         hal,
+        live_media,
         shortcut_host,
     } = args;
 
@@ -88,7 +90,7 @@ pub(super) fn build_live_services(args: BuildInnerArgs) -> Result<LiveServices, 
     // Lazy live media pipeline: never opens display/loopback devices on construction,
     // and local loopback capture is never wired into `live_audio`'s speaker playback
     // (`AuxiliaryAudioTrack`) so local echo/feedback loops cannot occur.
-    let live_media = Arc::new(LiveMediaPipeline::new());
+    let live_media = live_media.unwrap_or_else(|| Arc::new(LiveMediaPipeline::new()));
     let media: Arc<dyn MediaPipeline> = live_media.clone();
 
     let live_vdo = Arc::new(LiveVdoCoordinator::with_waker(Arc::clone(&waker)));
@@ -118,8 +120,26 @@ pub(super) fn build_live_services(args: BuildInnerArgs) -> Result<LiveServices, 
         vdo_audio: Arc::clone(&vdo_audio),
         config_store: config_store.clone(),
         event_tx: event_tx.clone(),
-        waker,
+        waker: Arc::clone(&waker),
     }));
+    let lc_weak = Arc::downgrade(&vdo_lifecycle);
+    let end_tx = event_tx.clone();
+    let end_waker = Arc::clone(&waker);
+    vdo_media.set_capture_ended_cb(Some(Arc::new(move |reason| {
+        if let Some(lc) = lc_weak.upgrade() {
+            let _ = end_tx.send(emumble_core::AppEvent::Notification {
+                level: emumble_core::NoticeLevel::Warning,
+                message: format!("Screen share ended: {reason}"),
+            });
+            end_waker.wake();
+            lc.invalidate_share_generation();
+            if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                handle.spawn(async move {
+                    let _ = lc.stop_screen_share().await;
+                });
+            }
+        }
+    })));
     let vdo: Arc<dyn VdoCoordinator> = live_vdo.clone();
 
     Ok(LiveServices {

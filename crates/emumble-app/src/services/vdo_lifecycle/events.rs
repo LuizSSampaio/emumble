@@ -3,14 +3,26 @@
 use emumble_core::events::{
     MumbleServerConfig, MumbleServerSnapshot, MumbleUser, SanitizedTextMessage,
 };
+use emumble_media::SystemAudioCapture;
 use emumble_vdo::{VdoCoordinator, VdoSignalingState};
 
 use super::VdoChannelLifecycle;
 
 impl VdoChannelLifecycle {
     pub fn set_stream_gain_millis(&self, stream_id: &str, gain_millis: u16) {
-        self.vdo_audio
-            .set_stream_gain_millis(stream_id, gain_millis);
+        let is_local = {
+            let guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
+            guard
+                .local_share()
+                .is_some_and(|share| share.stream_id == stream_id)
+        };
+        if is_local {
+            let gain = (f32::from(gain_millis) / 1_000.0).clamp(0.0, 2.0);
+            let _ = self.live_media.set_gain(gain);
+        } else {
+            self.vdo_audio
+                .set_stream_gain_millis(stream_id, gain_millis);
+        }
         let actions = self
             .lifecycle
             .lock()
@@ -20,7 +32,17 @@ impl VdoChannelLifecycle {
     }
 
     pub fn set_stream_muted(&self, stream_id: &str, muted: bool) {
-        self.vdo_audio.set_stream_muted(stream_id, muted);
+        let is_local = {
+            let guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
+            guard
+                .local_share()
+                .is_some_and(|share| share.stream_id == stream_id)
+        };
+        if is_local {
+            self.live_media.set_muted(muted);
+        } else {
+            self.vdo_audio.set_stream_muted(stream_id, muted);
+        }
         let actions = self
             .lifecycle
             .lock()

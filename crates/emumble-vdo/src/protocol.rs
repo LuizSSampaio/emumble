@@ -129,9 +129,10 @@ pub fn classify_inbound_value(val: Value) -> InboundSignalMessage {
             raw: val,
         };
     }
-    if req.as_deref() == Some("listing") {
+    if matches!(req.as_deref(), Some("listing" | "transferred")) {
         let streams = obj
-            .get("streams")
+            .get("list")
+            .or_else(|| obj.get("streams"))
             .map(extract_listing_streams)
             .unwrap_or_default();
         return InboundSignalMessage::Listing { streams, raw: val };

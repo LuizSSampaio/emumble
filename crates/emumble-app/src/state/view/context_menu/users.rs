@@ -25,42 +25,60 @@ pub(super) fn populate_menu(s: &AppState, session: u32, menu: &mut FloatingConte
     let channel_id = user.channel_id;
     let sharing_stream = s
         .vdo_channel_streams
-        .values()
+        .get(&channel_id)
+        .into_iter()
         .flatten()
-        .find(|stream| {
-            stream.publisher_session == Some(session)
-                || stream.publisher_name.as_deref() == Some(name.as_str())
+        .find(|stream| stream.publisher_session == Some(session))
+        .or_else(|| {
+            s.vdo_channel_streams
+                .get(&channel_id)
+                .into_iter()
+                .flatten()
+                .find(|stream| {
+                    stream.publisher_session.is_none()
+                        && stream.publisher_name.as_deref() == Some(name.as_str())
+                })
         })
-        .map(|stream| stream.stream_id.clone());
+        .map(|stream| (stream.stream_id.clone(), stream.local_owned));
 
     menu.push(ContextMenuEntry::header(
         "context-user-name",
         format!("User: {name} (session {session})"),
     ));
-    if let Some(stream_id) = sharing_stream {
-        let watched = s.chat.watched_streams.contains(&stream_id);
-        menu.push(ContextMenuEntry::action(
-            "context-watch-screen-share",
-            if watched {
-                "Stop Screen Share"
-            } else {
-                "Watch Screen Share"
-            },
-            if watched {
-                &icons::CLOSE
-            } else {
-                &icons::SCREEN_SHARE
-            },
-            if watched { red } else { green },
-            if watched {
-                UiAction::StopWatchingStream(stream_id)
-            } else {
-                UiAction::WatchStream {
-                    stream_id,
-                    password: None,
-                }
-            },
-        ));
+    if let Some((stream_id, local_owned)) = sharing_stream {
+        if local_owned {
+            menu.push(ContextMenuEntry::action(
+                "context-watch-screen-share",
+                "Stop Sharing Screen",
+                &icons::CLOSE,
+                red,
+                UiAction::StopSharing,
+            ));
+        } else {
+            let watched = s.chat.watched_streams.contains(&stream_id);
+            menu.push(ContextMenuEntry::action(
+                "context-watch-screen-share",
+                if watched {
+                    "Stop Watching Screen Share"
+                } else {
+                    "Watch Screen Share"
+                },
+                if watched {
+                    &icons::CLOSE
+                } else {
+                    &icons::SCREEN_SHARE
+                },
+                if watched { red } else { green },
+                if watched {
+                    UiAction::StopWatchingStream(stream_id)
+                } else {
+                    UiAction::WatchStream {
+                        stream_id,
+                        password: None,
+                    }
+                },
+            ));
+        }
     }
 
     let local = s

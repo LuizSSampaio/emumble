@@ -14,8 +14,8 @@ use emumble_media::LiveMediaPipeline;
 use emumble_mumble::LiveMumbleClient;
 use emumble_vdo::protocol::sanitize::{PasswordMode, sanitize_stream_id};
 use emumble_vdo::{
-    ChannelStreamLifecycle, LiveVdoCoordinator, LocalShareConfig, VdoCoordinator,
-    VdoPublishRequest, VdoRoomId, VdoSignalingConfig, VdoSignalingState,
+    ChannelStreamLifecycle, LiveVdoCoordinator, LocalShareConfig, VdoPublishRequest, VdoRoomId,
+    VdoSignalingConfig,
 };
 use tokio::sync::mpsc;
 
@@ -37,9 +37,9 @@ pub struct VdoChannelLifecycle {
     pub(super) signaling_override: Mutex<Option<VdoSignalingConfig>>,
     pub(super) settings_override: Mutex<Option<VdoSettings>>,
     pub(super) active_room: Mutex<Option<VdoRoomId>>,
-    room_lock: tokio::sync::Mutex<()>,
     pub(super) share_op_lock: tokio::sync::Mutex<()>,
     share_generation: AtomicU64,
+    sub_generations: Mutex<std::collections::HashMap<String, u64>>,
 }
 
 /// Construction arguments for [`VdoChannelLifecycle`].
@@ -69,10 +69,29 @@ impl VdoChannelLifecycle {
             signaling_override: Mutex::new(None),
             settings_override: Mutex::new(None),
             active_room: Mutex::new(None),
-            room_lock: tokio::sync::Mutex::new(()),
             share_op_lock: tokio::sync::Mutex::new(()),
             share_generation: AtomicU64::new(0),
+            sub_generations: Mutex::new(std::collections::HashMap::new()),
         }
+    }
+
+    pub(super) fn bump_sub_generation(&self, stream_id: &str) -> u64 {
+        let mut guard = self
+            .sub_generations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let next = guard.get(stream_id).copied().unwrap_or(0).saturating_add(1);
+        guard.insert(stream_id.to_owned(), next);
+        next
+    }
+
+    pub(super) fn is_sub_gen_current(&self, stream_id: &str, gen_id: u64) -> bool {
+        self.sub_generations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(stream_id)
+            .copied()
+            == Some(gen_id)
     }
 
     /// Atomically reserves a new screen-share generation token for an upcoming start.
@@ -93,31 +112,12 @@ impl VdoChannelLifecycle {
         self.vdo_media.stop_outbound();
         self.vdo_audio.stop_outbound(&self.live_media);
         if let Some(stream_id) = stream_id {
-            let _ = self.live_vdo.stop_publish(stream_id.to_owned()).await;
-        }
-    }
-
-    pub(super) async fn ensure_joined_room(&self, room_id: &VdoRoomId) -> Result<(), EmumbleError> {
-        let _guard = self.room_lock.lock().await;
-        let same_room = self
-            .active_room
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            == Some(room_id);
-        let state = self.live_vdo.signaling_state();
-        if same_room
-            && !matches!(
-                state,
-                VdoSignalingState::Disconnected | VdoSignalingState::Disconnecting
+            let _ = emumble_vdo::VdoCoordinator::stop_publish(
+                self.live_vdo.as_ref(),
+                stream_id.to_owned(),
             )
-        {
-            return Ok(());
+            .await;
         }
-        let sig_cfg = self.signaling_config();
-        self.live_vdo.join_room(sig_cfg, room_id.clone()).await?;
-        *self.active_room.lock().unwrap_or_else(|e| e.into_inner()) = Some(room_id.clone());
-        Ok(())
     }
 
     /// Starts screen capture, optional desktop audio loopback, WebRTC publish, and Mumble discovery.
@@ -159,11 +159,12 @@ impl VdoChannelLifecycle {
         let settings = self.current_vdo_settings();
         let stream_id = sanitize_stream_id("");
         let room_id = default_channel_room(channel_id)?;
-        let codec_kind = self.vdo_media.resolve_codec(dto.codec);
+        let codec_kind = self.vdo_media.resolve_codec_for(dto.codec, dto.encoder);
         let vdo_codec = media_to_vdo_codec(codec_kind);
 
         self.vdo_media
-            .start_outbound(&dto, settings.custom_bitrate_kbps, codec_kind)?;
+            .start_outbound_async(&dto, settings.custom_bitrate_kbps, codec_kind)
+            .await?;
 
         let has_audio = if dto.include_system_audio {
             match self.vdo_audio.start_outbound(&self.live_media) {
@@ -183,10 +184,6 @@ impl VdoChannelLifecycle {
             false
         };
 
-        if let Err(err) = self.ensure_joined_room(&room_id).await {
-            self.abort_outbound(None).await;
-            return Err(err);
-        }
         if !self.is_share_gen_current(gen_id) {
             self.abort_outbound(None).await;
             return Ok(());
@@ -201,23 +198,19 @@ impl VdoChannelLifecycle {
             password: dto.password.clone(),
             preferred_codec: Some(vdo_codec),
         };
+        let sig_cfg = self.signaling_config();
         if let Err(err) = self
             .live_vdo
-            .start_publish_with_options(publish_req, password_mode.clone())
+            .start_publish_with_config(sig_cfg, publish_req, password_mode.clone())
             .await
         {
             self.abort_outbound(None).await;
             return Err(err);
         }
-        if !self.is_share_gen_current(gen_id) {
-            self.abort_outbound(Some(&stream_id)).await;
-            return Ok(());
-        }
-
         let quality_summary = preset_quality_summary(&dto.preset, settings.custom_bitrate_kbps);
         let share_cfg = LocalShareConfig {
             stream_id: stream_id.clone(),
-            room_id: Some(room_id),
+            room_id: Some(room_id.clone()),
             channel_id,
             label: dto.label,
             quality_summary,
@@ -228,7 +221,15 @@ impl VdoChannelLifecycle {
         };
         let start_res = {
             let mut guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
-            guard.start_local_share(share_cfg)
+            if !self.is_share_gen_current(gen_id) {
+                None
+            } else {
+                Some(guard.start_local_share(share_cfg))
+            }
+        };
+        let Some(start_res) = start_res else {
+            self.abort_outbound(Some(&stream_id)).await;
+            return Ok(());
         };
         let actions = match start_res {
             Ok(actions) => actions,
@@ -237,6 +238,7 @@ impl VdoChannelLifecycle {
                 return Err(err);
             }
         };
+        *self.active_room.lock().unwrap_or_else(|e| e.into_inner()) = Some(room_id);
         self.execute_actions(actions).await;
         Ok(())
     }
@@ -244,6 +246,7 @@ impl VdoChannelLifecycle {
     async fn stop_local_share_locked(&self) {
         self.vdo_media.stop_outbound();
         self.vdo_audio.stop_outbound(&self.live_media);
+        *self.active_room.lock().unwrap_or_else(|e| e.into_inner()) = None;
         let actions = self
             .lifecycle
             .lock()

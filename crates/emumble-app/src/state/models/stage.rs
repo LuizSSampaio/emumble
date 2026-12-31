@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
+use std::fmt;
 
 use emumble_core::CaptureSourceDto;
 use emumble_core::config::{VdoEncoderPreference, VdoPreset};
+
+use super::shell_fields::FieldBuffer;
 
 const DEFAULT_GAIN_MILLIS: u16 = 1_000;
 
@@ -72,7 +75,7 @@ pub fn grid_dimensions(count: usize) -> (usize, usize) {
 }
 
 /// Screen share source picker state.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct SharePickerState {
     pub open: bool,
     pub loading: bool,
@@ -84,21 +87,83 @@ pub struct SharePickerState {
     pub include_system_audio: bool,
     pub password: String,
     pub error: Option<String>,
+    pub(crate) label_buf: FieldBuffer,
+    pub(crate) password_buf: FieldBuffer,
 }
 
 impl Default for SharePickerState {
     fn default() -> Self {
+        let label = "Screen Share".to_owned();
         Self {
             open: false,
             loading: false,
             sources: Vec::new(),
             selected_source: None,
-            label: "Screen Share".to_owned(),
+            label_buf: FieldBuffer::new(label.clone()),
+            password_buf: FieldBuffer::secure(String::new()),
+            label,
             preset: VdoPreset::default(),
             encoder: VdoEncoderPreference::default(),
             include_system_audio: false,
             password: String::new(),
             error: None,
         }
+    }
+}
+
+impl PartialEq for SharePickerState {
+    fn eq(&self, other: &Self) -> bool {
+        self.open == other.open
+            && self.loading == other.loading
+            && self.sources == other.sources
+            && self.selected_source == other.selected_source
+            && self.label == other.label
+            && self.preset == other.preset
+            && self.encoder == other.encoder
+            && self.include_system_audio == other.include_system_audio
+            && self.password == other.password
+            && self.error == other.error
+    }
+}
+
+impl Eq for SharePickerState {}
+
+impl fmt::Debug for SharePickerState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SharePickerState")
+            .field("open", &self.open)
+            .field("loading", &self.loading)
+            .field("sources", &self.sources)
+            .field("selected_source", &self.selected_source)
+            .field("label", &self.label)
+            .field("preset", &self.preset)
+            .field("encoder", &self.encoder)
+            .field("include_system_audio", &self.include_system_audio)
+            .field(
+                "password",
+                &(!self.password.is_empty()).then_some("[REDACTED]"),
+            )
+            .field("error", &self.error)
+            .finish()
+    }
+}
+
+impl SharePickerState {
+    pub(crate) fn sync_from_fields(&mut self) {
+        self.label_buf.sync_from(&self.label);
+        self.password_buf.sync_from(&self.password);
+    }
+
+    pub(crate) fn sync_label(&mut self) {
+        self.label_buf.sync_to(&mut self.label);
+    }
+
+    pub(crate) fn sync_password(&mut self) {
+        self.password_buf.sync_to(&mut self.password);
+    }
+
+    pub(crate) fn collect_fields(&mut self) {
+        self.label_buf.reconcile(&mut self.label);
+        self.password_buf.reconcile(&mut self.password);
     }
 }

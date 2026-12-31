@@ -116,24 +116,43 @@ fn watched_streams(s: &AppState) -> Vec<VdoStreamInfoDto> {
     }
     ids.into_iter()
         .map(|id| {
-            s.vdo_streams
-                .get(&id)
-                .cloned()
-                .unwrap_or_else(|| VdoStreamInfoDto {
+            let discovered = s
+                .vdo_channel_streams
+                .values()
+                .flatten()
+                .find(|stream| stream.stream_id == id);
+            match s.vdo_streams.get(&id).cloned() {
+                Some(mut info) => {
+                    if let Some(disc) = discovered {
+                        if info.publisher_name.is_none() {
+                            info.publisher_name = disc.publisher_name.clone();
+                        }
+                        if info.label.is_empty() || info.label == info.stream_id {
+                            info.label = disc.label.clone();
+                        }
+                        info.has_audio |= disc.has_audio;
+                        info.password_protected |= disc.password_protected;
+                    }
+                    info
+                }
+                None => VdoStreamInfoDto {
                     stream_id: id.clone(),
                     room_id: String::new(),
-                    label: id,
+                    label: discovered.map_or_else(|| id.clone(), |d| d.label.clone()),
                     peer_id: None,
-                    publisher_name: None,
+                    publisher_name: discovered.and_then(|d| d.publisher_name.clone()),
                     role: VdoRoleDto::Subscribe,
                     state: VdoStreamStateDto::Negotiating,
-                    channel_id: s.current_channel_id(),
-                    has_audio: true,
-                    password_protected: false,
+                    channel_id: discovered
+                        .map(|d| d.channel_id)
+                        .or_else(|| s.current_channel_id()),
+                    has_audio: discovered.is_none_or(|d| d.has_audio),
+                    password_protected: discovered.is_some_and(|d| d.password_protected),
                     video_codec: None,
                     width: None,
                     height: None,
-                })
+                },
+            }
         })
         .collect()
 }
