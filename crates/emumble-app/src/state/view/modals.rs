@@ -2,6 +2,7 @@
 
 mod bookmarks;
 mod identity;
+mod image_viewer;
 mod moderation;
 mod settings;
 mod setup_wizard;
@@ -33,6 +34,9 @@ pub(super) fn render(s: &AppState) -> Vec<El> {
         modals.push(el);
     }
     if let Some(el) = share_picker::render(s) {
+        modals.push(el);
+    }
+    if let Some(el) = image_viewer::render(s) {
         modals.push(el);
     }
     modals

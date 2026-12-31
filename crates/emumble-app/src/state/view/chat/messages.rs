@@ -49,7 +49,7 @@ pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usiz
         .iter()
         .enumerate()
     {
-        if let Some(image) = images::render_image(idx, img_idx, src) {
+        if let Some(image) = images::render_image(idx, img_idx, &sender, src) {
             body = body.child(image);
         }
     }

@@ -3,6 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use emumble_core::SanitizedTextMessage;
 use rune::TextEdit;
 
+use super::image_viewer::ChatImageViewerState;
+
 /// Chat tab identity: a channel conversation, the server log, or a private DM.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ChatTab {
@@ -39,6 +41,7 @@ pub struct ChatState {
     pub history_index: Option<usize>,
     pub password_drafts: BTreeMap<String, String>,
     pub watched_streams: BTreeSet<String>,
+    pub image_viewer: Option<ChatImageViewerState>,
 }
 
 impl Eq for ChatState {}
