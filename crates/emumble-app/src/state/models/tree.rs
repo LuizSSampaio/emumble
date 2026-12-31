@@ -1,7 +1,5 @@
 use std::collections::BTreeSet;
 
-use emumble_core::MumbleBanEntry;
-
 const DEFAULT_USER_GAIN_MILLIS: u16 = 1_000;
 
 /// Expand/collapse, selection, and context-menu state for the channel/user tree.
@@ -38,6 +36,7 @@ impl ChannelTreeState {
 pub enum ContextTarget {
     User(u32),
     Channel(u32),
+    ChannelTree,
 }
 
 /// Open right-click context menu target and pointer anchor in window points.
@@ -76,36 +75,4 @@ impl Default for LocalUserControl {
             muted: false,
         }
     }
-}
-
-/// Active moderation dialog state.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ModerationState {
-    pub kick_ban: Option<KickBanDialog>,
-    pub channel_editor: Option<ChannelEditorState>,
-    pub ban_list_open: bool,
-    pub ban_list_draft: Vec<MumbleBanEntry>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KickBanDialog {
-    pub session: u32,
-    pub username: String,
-    pub ban: bool,
-    pub reason: String,
-    pub duration_secs: Option<u32>,
-    pub ip_mask: Option<String>,
-    pub error: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChannelEditorState {
-    pub editing_channel: Option<u32>,
-    pub parent_id: u32,
-    pub name: String,
-    pub description: String,
-    pub temporary: bool,
-    pub position: i32,
-    pub max_users: Option<u32>,
-    pub error: Option<String>,
 }

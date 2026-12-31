@@ -47,7 +47,6 @@ fn shell_controls_and_badges_include_icons() {
         "share-screen-icon",
         "settings-button-icon",
         "channel-tree-icon",
-        "channel-create-button-icon",
         "status-mic-icon",
         "notification-center-icon",
     ] {
