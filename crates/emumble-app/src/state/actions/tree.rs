@@ -1,9 +1,11 @@
 //! Channel tree, user context menu, local overrides, and moderation UI actions.
 
-use emumble_core::{AdminUserAction, BackendCommand, ChannelCreateSpec, ChannelEditSpec};
+use emumble_core::AdminUserAction;
 
-use super::super::models::{ChannelEditorState, ChatTab, ContextTarget, KickBanDialog};
+use super::super::models::{ChatTab, ContextMenuState, ContextTarget};
 use super::{AppState, UiAction};
+
+mod moderation;
 
 const MAX_LOCAL_GAIN_MILLIS: u16 = 2_000;
 
@@ -27,7 +29,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         }
         UiAction::JoinChannel(channel_id) => {
             state.channel_tree.selected_channel = Some(channel_id);
-            state.queue_command(BackendCommand::JoinChannel { channel_id });
+            state.queue_command(emumble_core::BackendCommand::JoinChannel { channel_id });
             true
         }
         UiAction::ShowChannelInfo(channel_id) => {
@@ -56,7 +58,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             }
             control.gain_millis = gain;
             let user = state.user_key_for(session);
-            state.queue_command(BackendCommand::SetParticipantGainMillis {
+            state.queue_command(emumble_core::BackendCommand::SetParticipantGainMillis {
                 user,
                 gain_millis: gain,
             });
@@ -69,7 +71,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             }
             control.muted = muted;
             let user = state.user_key_for(session);
-            state.queue_command(BackendCommand::SetParticipantMuted { user, muted });
+            state.queue_command(emumble_core::BackendCommand::SetParticipantMuted { user, muted });
             true
         }
         UiAction::ToggleLocalUserMuted(session) => {
@@ -91,7 +93,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             session,
             stats_only,
         } => {
-            state.queue_command(BackendCommand::RequestUserStats {
+            state.queue_command(emumble_core::BackendCommand::RequestUserStats {
                 session,
                 stats_only,
             });
@@ -103,184 +105,68 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.chat.switch_tab(ChatTab::Private(session))
         }
         UiAction::AdminSetMute { session, muted } => {
-            admin_action(state, session, AdminUserAction::SetMute(muted))
+            moderation::admin_action(state, session, AdminUserAction::SetMute(muted))
         }
         UiAction::AdminSetDeaf { session, deaf } => {
-            admin_action(state, session, AdminUserAction::SetDeaf(deaf))
+            moderation::admin_action(state, session, AdminUserAction::SetDeaf(deaf))
         }
         UiAction::AdminSetPrioritySpeaker { session, enabled } => {
-            admin_action(state, session, AdminUserAction::SetPrioritySpeaker(enabled))
+            moderation::admin_action(state, session, AdminUserAction::SetPrioritySpeaker(enabled))
         }
         UiAction::AdminSetSuppress {
             session,
             suppressed,
-        } => admin_action(state, session, AdminUserAction::SetSuppress(suppressed)),
+        } => moderation::admin_action(state, session, AdminUserAction::SetSuppress(suppressed)),
         UiAction::AdminMoveToChannel {
             session,
             channel_id,
-        } => admin_action(state, session, AdminUserAction::MoveToChannel(channel_id)),
+        } => moderation::move_user_to_channel(state, session, channel_id),
         UiAction::AdminRegisterUser { session } => {
-            admin_action(state, session, AdminUserAction::Register)
+            moderation::admin_action(state, session, AdminUserAction::Register)
         }
         UiAction::AdminKick { session, reason } => {
-            state.queue_command(BackendCommand::KickUser { session, reason });
+            state.queue_command(emumble_core::BackendCommand::KickUser { session, reason });
             true
         }
         UiAction::AdminBan { session, reason } => {
-            state.queue_command(BackendCommand::BanUser { session, reason });
+            state.queue_command(emumble_core::BackendCommand::BanUser { session, reason });
             true
         }
         UiAction::OpenKickBanDialog { session, ban } => {
-            let username = state
-                .users
-                .get(&session)
-                .map(|u| u.name.clone())
-                .unwrap_or_else(|| format!("session-{session}"));
-            state.moderation.kick_ban = Some(KickBanDialog {
-                session,
-                username,
-                ban,
-                reason: String::new(),
-                duration_secs: None,
-                ip_mask: None,
-                error: None,
-            });
-            true
+            moderation::open_kick_ban(state, session, ban)
         }
-        UiAction::SubmitKickBanDialog => submit_kick_ban(state),
+        UiAction::SubmitKickBanDialog => moderation::submit_kick_ban(state),
         UiAction::CloseKickBanDialog => state.moderation.kick_ban.take().is_some(),
         UiAction::OpenChannelEditor(channel_id) => {
-            let editor = match channel_id.and_then(|id| state.channels.get(&id)) {
-                Some(channel) => ChannelEditorState {
-                    editing_channel: Some(channel.id),
-                    parent_id: channel.parent_id.unwrap_or(0),
-                    name: channel.name.clone(),
-                    description: channel
-                        .description_spans
-                        .iter()
-                        .flat_map(|b| b.spans.iter())
-                        .map(|s| s.text.as_str())
-                        .collect::<Vec<_>>()
-                        .join(" "),
-                    temporary: channel.temporary,
-                    position: channel.position,
-                    max_users: (channel.max_users > 0).then_some(channel.max_users),
-                    error: None,
-                },
-                None => ChannelEditorState {
-                    editing_channel: None,
-                    parent_id: state.current_channel_id().unwrap_or(0),
-                    name: String::new(),
-                    description: String::new(),
-                    temporary: false,
-                    position: 0,
-                    max_users: None,
-                    error: None,
-                },
+            moderation::open_channel_editor(state, channel_id, None)
+        }
+        UiAction::OpenChannelEditorIn(parent_id) => {
+            moderation::open_channel_editor(state, None, Some(parent_id))
+        }
+        UiAction::RemoveChannel(channel_id) => moderation::remove_channel(state, channel_id),
+        UiAction::SubmitChannelEditor => moderation::submit_channel_editor(state),
+        UiAction::ToggleChannelEditorTemporary => {
+            let Some(editor) = state.moderation.channel_editor.as_mut() else {
+                return false;
             };
-            state.moderation.channel_editor = Some(editor);
+            editor.temporary = !editor.temporary;
+            editor.error = None;
             true
         }
-        UiAction::RemoveChannel(channel_id) => {
-            state.queue_command(BackendCommand::RemoveChannel { channel_id });
-            true
-        }
-        UiAction::SubmitChannelEditor => submit_channel_editor(state),
         UiAction::CloseChannelEditor => state.moderation.channel_editor.take().is_some(),
-        UiAction::OpenBanList => {
-            state.moderation.ban_list_open = true;
-            state.moderation.ban_list_draft = state.ban_list.clone();
-            state.queue_command(BackendCommand::QueryBanList);
-            true
-        }
-        UiAction::CloseBanList => {
-            let had = state.moderation.ban_list_open;
-            state.moderation.ban_list_open = false;
-            had
-        }
-        UiAction::ReplaceBanList(bans) => {
-            state.ban_list = bans.clone();
-            state.moderation.ban_list_draft = bans.clone();
-            state.queue_command(BackendCommand::ReplaceBanList { bans });
-            true
-        }
+        UiAction::OpenMoveUserDialog { session } => moderation::open_move_user(state, session),
+        UiAction::CloseMoveUserDialog => moderation::close_move_user(state),
+        UiAction::OpenBanList => moderation::open_ban_list(state),
+        UiAction::CloseBanList => moderation::close_ban_list(state),
+        UiAction::ReplaceBanList(bans) => moderation::replace_ban_list(state, bans),
+        UiAction::RemoveBanEntry(index) => moderation::remove_ban_entry(state, index),
         _ => unreachable!("non-tree action routed to actions::tree"),
     }
 }
 
 fn open_context_menu(state: &mut AppState, target: ContextTarget, position: [f32; 2]) -> bool {
-    let menu = super::super::models::ContextMenuState::new(target, position);
+    let menu = ContextMenuState::new(target, position);
     state.context_menu = Some(menu);
     state.channel_tree.context_menu = Some(menu);
-    true
-}
-
-fn admin_action(state: &mut AppState, session: u32, action: AdminUserAction) -> bool {
-    state.context_menu = None;
-    state.channel_tree.context_menu = None;
-    state.queue_command(BackendCommand::AdminUser { session, action });
-    true
-}
-
-fn submit_kick_ban(state: &mut AppState) -> bool {
-    let Some(dialog) = state.moderation.kick_ban.clone() else {
-        return false;
-    };
-    if dialog.reason.trim().is_empty() && dialog.ban {
-        if let Some(pending) = &mut state.moderation.kick_ban {
-            pending.error = Some("a reason is required for bans".to_owned());
-        }
-        return false;
-    }
-    let reason = (!dialog.reason.trim().is_empty()).then(|| dialog.reason.trim().to_owned());
-    let cmd = if dialog.ban {
-        BackendCommand::BanUser {
-            session: dialog.session,
-            reason,
-        }
-    } else {
-        BackendCommand::KickUser {
-            session: dialog.session,
-            reason,
-        }
-    };
-    state.queue_command(cmd);
-    state.moderation.kick_ban = None;
-    true
-}
-
-fn submit_channel_editor(state: &mut AppState) -> bool {
-    let Some(editor) = state.moderation.channel_editor.clone() else {
-        return false;
-    };
-    if editor.name.trim().is_empty() {
-        if let Some(pending) = &mut state.moderation.channel_editor {
-            pending.error = Some("channel name cannot be empty".to_owned());
-        }
-        return false;
-    }
-    let description =
-        (!editor.description.trim().is_empty()).then(|| editor.description.trim().to_owned());
-    let cmd = match editor.editing_channel {
-        Some(channel_id) => BackendCommand::EditChannel(ChannelEditSpec {
-            channel_id,
-            name: Some(editor.name.trim().to_owned()),
-            description,
-            position: Some(editor.position),
-            max_users: editor.max_users,
-            links_add: Vec::new(),
-            links_remove: Vec::new(),
-        }),
-        None => BackendCommand::CreateChannel(ChannelCreateSpec {
-            parent_id: editor.parent_id,
-            name: editor.name.trim().to_owned(),
-            description,
-            temporary: editor.temporary,
-            position: editor.position,
-            max_users: editor.max_users,
-        }),
-    };
-    state.queue_command(cmd);
-    state.moderation.channel_editor = None;
     true
 }

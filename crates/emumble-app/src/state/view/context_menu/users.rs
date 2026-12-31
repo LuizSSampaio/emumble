@@ -193,10 +193,7 @@ pub(super) fn populate_menu(s: &AppState, session: u32, menu: &mut FloatingConte
             "Move to Channel",
             &icons::ARROW_RIGHT,
             blue,
-            UiAction::AdminMoveToChannel {
-                session,
-                channel_id: s.current_channel_id().unwrap_or(channel_id),
-            },
+            UiAction::OpenMoveUserDialog { session },
         ));
     }
     if has_permission(mask, KICK) {

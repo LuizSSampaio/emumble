@@ -4,6 +4,7 @@ use super::super::theme;
 use std::collections::BTreeSet;
 
 use emumble_core::MumbleChannel;
+use emumble_core::permissions::{WRITE, has_permission};
 use rune::tok::{self, type_};
 use rune::{El, col, icon, row, spacer, text};
 
@@ -21,11 +22,19 @@ pub(super) fn render(s: &AppState) -> El {
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
+        .on_secondary_press(
+            move |s: &mut AppState, press: rune::PointerPress, _tx: &mut rune::Tx| {
+                s.dispatch(UiAction::OpenContextMenuAt {
+                    target: ContextTarget::ChannelTree,
+                    position: [press.x, press.y],
+                });
+            },
+        )
         .child(
             row()
+                .key("channel-tree-header")
                 .w_full()
                 .items_center()
-                .justify_between()
                 .child(
                     row()
                         .gap(theme::current_space(tok::space::S1))
@@ -41,15 +50,7 @@ pub(super) fn render(s: &AppState) -> El {
                                 .font(type_::SECTION)
                                 .color(t.text_secondary),
                         ),
-                )
-                .child(icon_button(
-                    "channel-create-button",
-                    "channel-create-button-icon",
-                    "New Channel",
-                    &icons::PLUS,
-                    theme::current_accent(4),
-                    UiAction::OpenChannelEditor(None),
-                )),
+                ),
         );
 
     if s.channels.is_empty() {
@@ -176,39 +177,40 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
             .map(|span| span.text.as_str())
             .collect::<Vec<_>>()
             .join(" ");
-        section = section.child(
-            col()
-                .key(format!("channel-info-card-{channel_id}"))
-                .padding(theme::current_space(tok::space::S2))
-                .gap(2.0)
-                .radius(tok::radius::SM)
-                .fill(t.control_track)
-                .child(line(
-                    &format!("channel-description-{channel_id}"),
-                    if description.is_empty() {
-                        "No channel description"
-                    } else {
-                        &description
-                    },
-                    true,
-                ))
-                .child(icon_button(
-                    &format!("channel-edit-{channel_id}"),
-                    &format!("channel-edit-{channel_id}-icon"),
-                    "Edit Channel",
-                    &icons::EDIT,
-                    theme::current_accent(0),
-                    UiAction::OpenChannelEditor(Some(channel_id)),
-                ))
-                .child(icon_button(
-                    &format!("channel-info-close-{channel_id}"),
-                    &format!("channel-info-close-{channel_id}-icon"),
-                    "Close Info",
-                    &icons::CLOSE,
-                    theme::current_accent(2),
-                    UiAction::CloseChannelInfo,
-                )),
-        );
+        let mut info = col()
+            .key(format!("channel-info-card-{channel_id}"))
+            .padding(theme::current_space(tok::space::S2))
+            .gap(2.0)
+            .radius(tok::radius::SM)
+            .fill(t.control_track)
+            .child(line(
+                &format!("channel-description-{channel_id}"),
+                if description.is_empty() {
+                    "No channel description"
+                } else {
+                    &description
+                },
+                true,
+            ));
+        if has_permission(s.channel_permissions(channel_id), WRITE) {
+            info = info.child(icon_button(
+                &format!("channel-edit-{channel_id}"),
+                &format!("channel-edit-{channel_id}-icon"),
+                "Edit Channel",
+                &icons::EDIT,
+                theme::current_accent(0),
+                UiAction::OpenChannelEditor(Some(channel_id)),
+            ));
+        }
+        info = info.child(icon_button(
+            &format!("channel-info-close-{channel_id}"),
+            &format!("channel-info-close-{channel_id}-icon"),
+            "Close Info",
+            &icons::CLOSE,
+            theme::current_accent(2),
+            UiAction::CloseChannelInfo,
+        ));
+        section = section.child(info);
     }
 
     for user in users_here {

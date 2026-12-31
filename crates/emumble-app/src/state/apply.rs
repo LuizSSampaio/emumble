@@ -172,12 +172,15 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
             }
         }
         AppEvent::BanListReceived(bans) => {
-            if state.ban_list == bans {
-                false
-            } else {
-                state.ban_list = bans;
-                true
+            let mut changed = state.ban_list != bans;
+            if changed {
+                state.ban_list = bans.clone();
             }
+            if state.moderation.ban_list_open && state.moderation.ban_list_draft != bans {
+                state.moderation.ban_list_draft = bans;
+                changed = true;
+            }
+            changed
         }
         AppEvent::VoiceTransportChanged(kind) => {
             if state.voice_transport == Some(kind) {

@@ -1,7 +1,7 @@
-//! Channel context menu actions with permission gating.
+//! Channel context menu actions with Mumble ACL permission gating.
 
 use super::super::super::theme;
-use emumble_core::permissions::{MAKE_CHANNEL, has_permission};
+use emumble_core::permissions::{MAKE_CHANNEL, WRITE, has_permission};
 
 use super::super::super::{AppState, UiAction};
 use super::super::icons;
@@ -42,15 +42,21 @@ pub(super) fn populate_menu(s: &AppState, channel_id: u32, menu: &mut FloatingCo
         UiAction::ShowChannelInfo(channel_id),
     ));
     let mask = s.channel_permissions(channel_id);
-    if has_permission(mask, MAKE_CHANNEL) {
-        menu.push(ContextMenuEntry::divider("context-channel-divider"));
+    let can_make = has_permission(mask, MAKE_CHANNEL);
+    let can_write = has_permission(mask, WRITE);
+    if can_make || can_write {
+        menu.push(ContextMenuEntry::divider("context-channel-admin-divider"));
+    }
+    if can_make {
         menu.push(ContextMenuEntry::action(
-            "context-create-subchannel",
-            "Create Subchannel",
+            "context-create-channel",
+            "Create Channel",
             &icons::PLUS,
             green,
-            UiAction::OpenChannelEditor(None),
+            UiAction::OpenChannelEditorIn(channel_id),
         ));
+    }
+    if can_write {
         menu.push(ContextMenuEntry::action(
             "context-edit-channel",
             "Edit Channel",
@@ -58,6 +64,8 @@ pub(super) fn populate_menu(s: &AppState, channel_id: u32, menu: &mut FloatingCo
             blue,
             UiAction::OpenChannelEditor(Some(channel_id)),
         ));
+    }
+    if can_make && channel_id != 0 {
         menu.push(ContextMenuEntry::action(
             "context-remove-channel",
             "Remove Channel",

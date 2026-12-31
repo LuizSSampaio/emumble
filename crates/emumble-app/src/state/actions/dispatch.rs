@@ -78,12 +78,17 @@ impl AppState {
             | UiAction::SubmitKickBanDialog
             | UiAction::CloseKickBanDialog
             | UiAction::OpenChannelEditor(_)
+            | UiAction::OpenChannelEditorIn(_)
             | UiAction::RemoveChannel(_)
             | UiAction::SubmitChannelEditor
+            | UiAction::ToggleChannelEditorTemporary
             | UiAction::CloseChannelEditor
+            | UiAction::OpenMoveUserDialog { .. }
+            | UiAction::CloseMoveUserDialog
             | UiAction::OpenBanList
             | UiAction::CloseBanList
-            | UiAction::ReplaceBanList(_)) => tree_dispatch(self, action),
+            | UiAction::ReplaceBanList(_)
+            | UiAction::RemoveBanEntry(_)) => tree_dispatch(self, action),
             action @ (UiAction::SwitchChatTab(_)
             | UiAction::SendChat
             | UiAction::SendChatImage { .. }
