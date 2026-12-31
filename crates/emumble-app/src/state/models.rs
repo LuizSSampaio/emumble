@@ -3,6 +3,7 @@
 mod chat;
 mod color_scheme_editor;
 mod layout;
+mod moderation;
 mod notifications;
 mod panels;
 mod setup_wizard;
@@ -18,6 +19,7 @@ pub use layout::{
     LayoutOrientation, LayoutPanelSpec, LayoutSplit, LayoutState, PanelDock, SplitKind,
     default_layout_root, panel_label, panel_spec,
 };
+pub use moderation::{ChannelEditorState, KickBanDialog, ModerationState, MoveUserDialog};
 pub use notifications::{MAX_NOTIFICATION_TOASTS, NotificationCenterState, NotificationToast};
 pub use panels::{
     DEFAULT_PANEL_SIZE, MAX_PANEL_SIZE, MIN_PANEL_SIZE, PANEL_RESIZE_HANDLE_SUFFIX,
@@ -30,7 +32,4 @@ pub use shell::{
     SettingsPanelState, SettingsSearch, SettingsTab, UiEffect,
 };
 pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};
-pub use tree::{
-    ChannelEditorState, ChannelTreeState, ContextMenuState, ContextTarget, KickBanDialog,
-    LocalUserControl, ModerationState,
-};
+pub use tree::{ChannelTreeState, ContextMenuState, ContextTarget, LocalUserControl};
