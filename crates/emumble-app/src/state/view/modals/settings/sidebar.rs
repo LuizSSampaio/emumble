@@ -70,7 +70,7 @@ fn tab_item(tab: SettingsTab, active: bool, match_count: Option<usize>) -> El {
         .checked(active)
         .focusable(true)
         .w_full()
-        .h(34.0)
+        .h(32.0)
         .items_center()
         .gap(space(tok::space::S2))
         .pl(space(tok::space::S1))
