@@ -261,6 +261,7 @@ fn link_button(key: &str, label: &str, url: &'static str) -> El {
     el().key(key.to_owned())
         .role("link")
         .label(label.to_owned())
+        .focusable(true)
         .px(space(tok::space::S3))
         .py(space(tok::space::S2))
         .radius(tok::radius::SM)
