@@ -3,7 +3,8 @@
 mod buttons;
 
 pub(super) use buttons::{
-    button, close_button, icon_action, icon_button, icon_hover_button, primary_icon_button,
+    button, choice_button, close_button, icon_action, icon_button, icon_hover_button,
+    primary_button, primary_icon_button,
 };
 
 use super::super::theme;

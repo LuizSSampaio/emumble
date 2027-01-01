@@ -1,4 +1,5 @@
 use emumble_app::state::{AppState, UiAction};
+use emumble_core::config::VdoPreset;
 use emumble_core::{
     AppEvent, BackendCommand, CaptureSourceDto, CaptureSourceKindDto, VdoChannelStreamDto,
     VdoMetricsDto,
@@ -8,7 +9,7 @@ use super::helpers::{click_key, element_keys, open_settings, shell_runtime};
 use super::screen_share_preview::connected_snapshot;
 
 #[test]
-fn display_selector_opens_only_when_no_native_selector_or_advanced() {
+fn share_picker_opens_for_quality_on_native_and_non_native_selectors() {
     let mut state = AppState::default();
     state.apply_event(AppEvent::ServerSynced(connected_snapshot()));
     state.share_picker.has_native_display_selector = false;
@@ -20,8 +21,10 @@ fn display_selector_opens_only_when_no_native_selector_or_advanced() {
     let keys = element_keys(&rt);
     assert!(keys.contains("share-picker-sources"));
     assert!(keys.contains("share-picker-refresh"));
+    assert!(keys.contains("share-picker-presets"));
 
-    // Native selector skips modal in normal mode and hides fake source list if opened.
+    // Native selector (Wayland) still opens the modal so users can choose quality before starting,
+    // while hiding the synthetic display list and refresh button.
     let mut wayland = AppState::default();
     wayland.apply_event(AppEvent::CaptureSourcesUpdated {
         sources: vec![CaptureSourceDto {
@@ -34,30 +37,36 @@ fn display_selector_opens_only_when_no_native_selector_or_advanced() {
         }],
         has_native_display_selector: true,
     });
+    wayland.apply_event(AppEvent::ServerSynced(connected_snapshot()));
     let mut rt = shell_runtime(wayland);
     rt.frame(0.0);
-    click_key(&mut rt, "share-screen-button");
-    assert!(!rt.state.share_picker.open);
-    assert!(!rt.state.notifications.is_empty());
-
-    rt.state
-        .apply_event(AppEvent::ServerSynced(connected_snapshot()));
     let _ = rt.state.take_pending_commands();
+
     click_key(&mut rt, "share-screen-button");
+    assert!(rt.state.share_picker.open);
+    assert!(
+        !rt.state
+            .take_pending_commands()
+            .iter()
+            .any(|cmd| matches!(cmd, BackendCommand::StartScreenShare(_)))
+    );
+    let keys = element_keys(&rt);
+    assert!(keys.contains("share-picker-native-selector-note"));
+    assert!(keys.contains("share-picker-presets"));
+    assert!(!keys.contains("share-picker-sources"));
+    assert!(!keys.contains("share-picker-refresh"));
+
+    click_key(&mut rt, "share-preset-1080p60");
+    assert_eq!(rt.state.share_picker.preset, VdoPreset::P1080_60);
+    click_key(&mut rt, "share-start-button");
     assert!(!rt.state.share_picker.open);
     assert!(rt.state.take_pending_commands().iter().any(|cmd| matches!(
         cmd,
-        BackendCommand::StartScreenShare(dto) if dto.source_id == "wayland-portal" && dto.no_password
+        BackendCommand::StartScreenShare(dto)
+            if dto.source_id == "wayland-portal"
+                && dto.preset == VdoPreset::P1080_60
+                && dto.no_password
     )));
-
-    rt.update(|s, _| {
-        s.dispatch(UiAction::OpenSharePicker);
-    });
-    rt.frame(0.0);
-    let keys = element_keys(&rt);
-    assert!(keys.contains("share-picker-native-selector-note"));
-    assert!(!keys.contains("share-picker-sources"));
-    assert!(!keys.contains("share-picker-refresh"));
 }
 
 #[test]

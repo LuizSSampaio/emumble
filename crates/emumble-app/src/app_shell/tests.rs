@@ -25,6 +25,7 @@ mod layout_customization;
 mod notifications;
 mod popup;
 mod screen_share_preview;
+mod screen_share_quality;
 mod screen_share_ui;
 mod screen_share_visibility;
 mod screen_share_watch;

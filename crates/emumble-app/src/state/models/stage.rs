@@ -7,6 +7,7 @@ use emumble_core::config::{VdoEncoderPreference, VdoPreset};
 use super::shell_fields::FieldBuffer;
 
 const DEFAULT_GAIN_MILLIS: u16 = 1_000;
+const DEFAULT_SHARE_CUSTOM_BITRATE_KBPS: u32 = 4_000;
 
 /// Video stage arrangement mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -110,6 +111,7 @@ pub struct SharePickerState {
     pub show_advanced: bool,
     pub label: String,
     pub preset: VdoPreset,
+    pub custom_bitrate_kbps: u32,
     pub encoder: VdoEncoderPreference,
     pub include_system_audio: bool,
     pub password: String,
@@ -132,6 +134,7 @@ impl Default for SharePickerState {
             password_buf: FieldBuffer::secure(String::new()),
             label,
             preset: VdoPreset::default(),
+            custom_bitrate_kbps: DEFAULT_SHARE_CUSTOM_BITRATE_KBPS,
             encoder: VdoEncoderPreference::default(),
             include_system_audio: false,
             password: String::new(),
@@ -150,6 +153,7 @@ impl PartialEq for SharePickerState {
             && self.show_advanced == other.show_advanced
             && self.label == other.label
             && self.preset == other.preset
+            && self.custom_bitrate_kbps == other.custom_bitrate_kbps
             && self.encoder == other.encoder
             && self.include_system_audio == other.include_system_audio
             && self.password == other.password
@@ -173,6 +177,7 @@ impl fmt::Debug for SharePickerState {
             .field("show_advanced", &self.show_advanced)
             .field("label", &self.label)
             .field("preset", &self.preset)
+            .field("custom_bitrate_kbps", &self.custom_bitrate_kbps)
             .field("encoder", &self.encoder)
             .field("include_system_audio", &self.include_system_audio)
             .field(

@@ -27,6 +27,54 @@ pub(crate) fn button(key: &str, label: impl Into<String>, action: UiAction) -> E
     )
 }
 
+pub(crate) fn choice_button(
+    key: &str,
+    label: impl Into<String>,
+    selected: bool,
+    action: UiAction,
+) -> El {
+    let t = theme::current_theme();
+    let accent = theme::current_accent(4);
+    let label = label.into();
+    el().key(key.to_owned())
+        .role("button")
+        .label(label.clone())
+        .px(theme::current_space(tok::space::S3))
+        .py(theme::current_space(tok::space::S1))
+        .radius(tok::radius::SM)
+        .fill(if selected { accent } else { t.control_track })
+        .border(1.0, if selected { accent } else { t.card_border })
+        .hover(if selected { accent } else { t.hover })
+        .press(t.press)
+        .on_press(move |s: &mut AppState| {
+            s.dispatch(action.clone());
+        })
+        .child(
+            text(label)
+                .font(type_::LABEL)
+                .color(if selected { Color::WHITE } else { t.text }),
+        )
+}
+
+pub(crate) fn primary_button(key: &str, label: impl Into<String>, action: UiAction) -> El {
+    let accent = theme::current_accent(4);
+    let label = label.into();
+    el().key(key.to_owned())
+        .role("button")
+        .label(label.clone())
+        .px(theme::current_space(tok::space::S3))
+        .py(theme::current_space(tok::space::S1))
+        .radius(tok::radius::SM)
+        .fill(accent)
+        .border(1.0, accent)
+        .hover(accent)
+        .press(accent)
+        .on_press(move |s: &mut AppState| {
+            s.dispatch(action.clone());
+        })
+        .child(text(label).font(type_::LABEL).color(Color::WHITE))
+}
+
 pub(crate) fn icon_button(
     key: &str,
     icon_key: &str,
