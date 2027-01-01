@@ -70,6 +70,7 @@ fn share_watch_stop_rewatch_and_locked_plain_fallback() {
             bob_audio_peak = bob_audio_peak.max(bob.pull_audio_peak(&sid1));
             bob.services.vdo_frames.latest(&sid1).is_some()
                 && bob.presenter.pixels(&sid1).is_some()
+                && bob.ui.vdo_frames.contains_key(&sid1)
                 && bob_audio_peak > 0.001
         }),
         "Bob should decode RGBA8 video frames and pull non-zero Opus audio"

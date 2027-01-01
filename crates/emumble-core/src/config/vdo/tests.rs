@@ -10,12 +10,14 @@ fn defaults_presets_roundtrip_and_redaction() {
     assert_eq!(def.custom_bitrate_kbps, None);
     assert_eq!(def.preferred_encoder, VdoEncoderPreference::Auto);
     assert!(!def.include_system_audio);
+    assert!(def.auto_pause_preview_in_background);
     def.validate().expect("default vdo settings valid");
 
     let full = VdoSettings {
         signaling_url: "wss://relay.example.org/ws".to_owned(),
         preferred_encoder: VdoEncoderPreference::Nvenc,
         include_system_audio: true,
+        auto_pause_preview_in_background: false,
         custom_bitrate_kbps: Some(6_000),
         stun_servers: vec!["stun:stun.example.org:3478".to_owned()],
         default_preset: VdoPreset::Custom { bitrate_kbps: 4500 },
@@ -77,6 +79,7 @@ fn defaults_presets_roundtrip_and_redaction() {
         toml::from_str("include_system_audio = true\nfuture_flag = 1\n").expect("partial");
     assert_eq!(partial.signaling_url, DEFAULT_VDO_SIGNALING_URL);
     assert!(partial.include_system_audio);
+    assert!(partial.auto_pause_preview_in_background);
 }
 
 #[test]

@@ -68,6 +68,13 @@ pub trait MediaPipeline: ScreenCaptureProvider + LoopbackCaptureProvider + Send 
     /// Returns static metadata describing the active platform media backend seam.
     fn platform_info(&self) -> MediaPlatformInfo;
 
+    /// Returns `true` when the active capture backend provides a native OS display selector.
+    fn has_native_display_selector(&self) -> bool {
+        self.platform_info()
+            .display_server
+            .has_native_display_selector()
+    }
+
     /// Grabs a single `RGBA8` thumbnail preview for `source_id` without starting streaming.
     fn grab_thumbnail(&self, source_id: &str) -> Result<Option<ThumbnailPreview>, EmumbleError> {
         validate_non_empty_id("source_id", source_id)?;

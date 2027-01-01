@@ -38,6 +38,7 @@ fn full_settings() -> AppSettingsSnapshot {
         signaling_url: "wss://signal.example.org/ws".to_owned(),
         preferred_encoder: VdoEncoderPreference::MediaFoundation,
         include_system_audio: true,
+        auto_pause_preview_in_background: false,
         custom_bitrate_kbps: Some(12_000),
         stun_servers: vec!["stun:stun.example.org:3478".to_owned()],
         default_preset: VdoPreset::Custom {
@@ -65,6 +66,7 @@ fn full_settings() -> AppSettingsSnapshot {
         show_mumble_session_summary: true,
         show_audio_voice_panel: true,
         show_vdo_debug_panel: true,
+        show_advanced_screen_share: true,
         setup_wizard_completed: true,
     };
     let sounds = SoundSettings {

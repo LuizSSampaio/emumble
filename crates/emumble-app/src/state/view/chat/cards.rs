@@ -65,6 +65,7 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
     let t = theme::current_theme();
     let sid = stream.stream_id.clone();
     let watched = s.chat.watched_streams.contains(&sid);
+    let show_advanced = s.settings.ui.show_advanced_screen_share;
     let metrics = s.vdo_metrics.get(&sid);
     let mut children = vec![
         line(
@@ -86,7 +87,7 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
             true,
         ),
     ];
-    if let Some(m) = metrics {
+    if show_advanced && let Some(m) = metrics {
         children.push(badge(
             &format!("stream-card-stats-{sid}"),
             format!(
@@ -197,14 +198,16 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
             },
         ));
     }
-    actions = actions.child(icon_button(
-        &format!("stream-card-copy-{sid}"),
-        &format!("stream-card-copy-{sid}-icon"),
-        "Copy Browser Link",
-        &icons::LINK,
-        theme::current_accent(0),
-        UiAction::CopyStreamLink(sid.clone()),
-    ));
+    if show_advanced {
+        actions = actions.child(icon_button(
+            &format!("stream-card-copy-{sid}"),
+            &format!("stream-card-copy-{sid}-icon"),
+            "Copy Browser Link",
+            &icons::LINK,
+            theme::current_accent(0),
+            UiAction::CopyStreamLink(sid.clone()),
+        ));
+    }
     if !stream.local_owned && stream.password_protected && !stream.unlocked {
         let sid_edit = sid.clone();
         let sid_change = sid.clone();
@@ -261,7 +264,11 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
     children.push(actions);
     card(
         &format!("vdo-stream-card-{sid}"),
-        "VDO.ninja Screen Share",
+        if show_advanced {
+            "VDO.ninja Screen Share"
+        } else {
+            "Screen Share"
+        },
         children,
     )
 }

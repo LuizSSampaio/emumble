@@ -59,7 +59,24 @@ fn advanced_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>
     audio_next.ui.show_audio_voice_panel = !draft.ui.show_audio_voice_panel;
     let mut vdo_next = draft.clone();
     vdo_next.ui.show_vdo_debug_panel = !draft.ui.show_vdo_debug_panel;
+    let mut advanced_share_next = draft.clone();
+    advanced_share_next.ui.show_advanced_screen_share = !draft.ui.show_advanced_screen_share;
     vec![
+        setting_row(
+            "settings-ui-show-advanced-screen-share",
+            filter,
+            "Show advanced screen share options",
+            "Show encoder, custom bitrate, relay, password, browser link, and stream stats controls.",
+            &[
+                "advanced", "vdo", "screen", "share", "encoder", "bitrate", "stats", "relay",
+            ],
+            toggle_control(
+                "settings-ui-show-advanced-screen-share-toggle",
+                "Advanced screen share options",
+                draft.ui.show_advanced_screen_share,
+                advanced_share_next,
+            ),
+        ),
         setting_row(
             "settings-ui-show-mumble-summary",
             filter,

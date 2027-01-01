@@ -14,6 +14,7 @@ pub(super) fn effective_dims(
     stream: &VdoStreamInfoDto,
     metrics: Option<&VdoMetricsDto>,
     frame_meta: Option<&VdoFrameInfo>,
+    presented_dims: Option<(u32, u32)>,
 ) -> Option<(u32, u32)> {
     if let Some(m) = metrics
         && m.width > 0
@@ -33,7 +34,7 @@ pub(super) fn effective_dims(
     {
         return Some((w, h));
     }
-    None
+    presented_dims.filter(|&(w, h)| w > 0 && h > 0)
 }
 
 pub(super) fn render_badges(

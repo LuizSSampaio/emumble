@@ -166,6 +166,19 @@ fn settings_controls_update_draft_and_save_theme_density_and_vdo_defaults() {
     }
 
     click_key(&mut rt, "settings-tab-screen-share");
+    let vdo_keys = element_keys(&rt);
+    assert!(!vdo_keys.contains("settings-vdo-encoder-vaapi"));
+    assert!(!vdo_keys.contains("settings-vdo-bitrate-up"));
+    click_settings_key(&mut rt, "settings-vdo-auto-pause-preview-toggle");
+    assert!(
+        !rt.state
+            .settings_panel
+            .draft
+            .vdo
+            .auto_pause_preview_in_background
+    );
+    click_settings_key(&mut rt, "settings-vdo-show-advanced-toggle");
+    assert!(rt.state.settings_panel.draft.ui.show_advanced_screen_share);
     click_settings_key(&mut rt, "settings-vdo-preset-1080p60");
     click_settings_key(&mut rt, "settings-vdo-encoder-vaapi");
     click_settings_key(&mut rt, "settings-vdo-bitrate-up");

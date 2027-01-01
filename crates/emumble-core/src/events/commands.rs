@@ -127,6 +127,7 @@ pub enum BackendCommand {
     StopAudioPreview,
     StartScreenShare(VdoPublishStartDto),
     StopScreenShare,
+    SetLocalSharePreviewPaused(bool),
     SubscribeVdoStream(VdoSubscribeArgsDto),
     UnsubscribeVdoStream {
         stream_id: String,

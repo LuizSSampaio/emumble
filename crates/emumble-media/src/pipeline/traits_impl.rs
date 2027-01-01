@@ -129,6 +129,10 @@ impl MediaPipeline for LiveMediaPipeline {
         current_platform_media_info()
     }
 
+    fn has_native_display_selector(&self) -> bool {
+        self.capture.has_native_display_selector()
+    }
+
     fn grab_thumbnail(&self, source_id: &str) -> Result<Option<ThumbnailPreview>, EmumbleError> {
         self.capture.grab_thumbnail(source_id)
     }

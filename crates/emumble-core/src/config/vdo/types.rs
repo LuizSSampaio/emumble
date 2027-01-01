@@ -146,6 +146,8 @@ pub struct VdoSettings {
     pub preferred_encoder: VdoEncoderPreference,
     #[serde(default)]
     pub include_system_audio: bool,
+    #[serde(default)]
+    pub auto_pause_preview_in_background: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom_bitrate_kbps: Option<u32>,
     #[serde(default)]
@@ -166,6 +168,7 @@ impl Default for VdoSettings {
             signaling_url: default_signaling_url(),
             preferred_encoder: VdoEncoderPreference::default(),
             include_system_audio: false,
+            auto_pause_preview_in_background: true,
             custom_bitrate_kbps: None,
             stun_servers: Vec::new(),
             default_preset: VdoPreset::default(),
@@ -180,6 +183,7 @@ struct RawVdoSettings {
     signaling_url: String,
     preferred_encoder: VdoEncoderPreference,
     include_system_audio: bool,
+    auto_pause_preview_in_background: bool,
     custom_bitrate_kbps: Option<u32>,
     stun_servers: Vec<String>,
     default_preset: VdoPreset,
@@ -193,6 +197,7 @@ impl Default for RawVdoSettings {
             signaling_url: d.signaling_url,
             preferred_encoder: d.preferred_encoder,
             include_system_audio: d.include_system_audio,
+            auto_pause_preview_in_background: d.auto_pause_preview_in_background,
             custom_bitrate_kbps: d.custom_bitrate_kbps,
             stun_servers: d.stun_servers,
             default_preset: d.default_preset,
@@ -209,6 +214,7 @@ impl TryFrom<RawVdoSettings> for VdoSettings {
             signaling_url: raw.signaling_url,
             preferred_encoder: raw.preferred_encoder,
             include_system_audio: raw.include_system_audio,
+            auto_pause_preview_in_background: raw.auto_pause_preview_in_background,
             custom_bitrate_kbps: raw.custom_bitrate_kbps,
             stun_servers: raw.stun_servers,
             default_preset: raw.default_preset,

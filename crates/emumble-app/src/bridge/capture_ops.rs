@@ -13,6 +13,7 @@ pub(super) fn spawn_refresh_capture_sources(services: &LiveServices, events: &Ev
     let media = services.media.clone();
     let emitter = events.clone();
     tokio::task::spawn_blocking(move || {
+        let has_native_display_selector = media.has_native_display_selector();
         let sources = match media.list_sources() {
             Ok(list) => list,
             Err(err) => {
@@ -22,6 +23,7 @@ pub(super) fn spawn_refresh_capture_sources(services: &LiveServices, events: &Ev
                 });
                 emitter.emit(AppEvent::CaptureSourcesUpdated {
                     sources: Vec::new(),
+                    has_native_display_selector,
                 });
                 return;
             }
@@ -51,6 +53,9 @@ pub(super) fn spawn_refresh_capture_sources(services: &LiveServices, events: &Ev
                 }
             })
             .collect();
-        emitter.emit(AppEvent::CaptureSourcesUpdated { sources: mapped });
+        emitter.emit(AppEvent::CaptureSourcesUpdated {
+            sources: mapped,
+            has_native_display_selector,
+        });
     });
 }

@@ -7,6 +7,7 @@ use std::sync::atomic::AtomicBool;
 use tokio::sync::mpsc;
 
 use crate::hal::{CaptureSessionEvent, LoopbackSessionEvent, RawLoopbackChunk};
+use crate::platform::ScreenCaptureBackendKind;
 use crate::traits::{
     CaptureSourceInfo, CaptureSourceKind, CapturedVideoFrame, LOOPBACK_CHANNELS,
     LOOPBACK_SAMPLE_RATE_HZ, LoopbackAudioConfig, LoopbackSourceInfo, ScreenCaptureConfig,
@@ -23,6 +24,7 @@ pub(super) struct ActiveCaptureSlot {
 
 #[derive(Debug)]
 pub(super) struct CaptureMockState {
+    pub backend_kind: ScreenCaptureBackendKind,
     pub sources: Vec<CaptureSourceInfo>,
     pub thumbnails: HashMap<String, ThumbnailPreview>,
     pub pending_frames: VecDeque<CapturedVideoFrame>,
@@ -36,6 +38,7 @@ pub(super) struct CaptureMockState {
 impl CaptureMockState {
     pub(super) fn with_default_sources() -> Self {
         Self {
+            backend_kind: ScreenCaptureBackendKind::X11MitShm,
             sources: vec![
                 CaptureSourceInfo {
                     id: "mock-monitor-0".to_owned(),

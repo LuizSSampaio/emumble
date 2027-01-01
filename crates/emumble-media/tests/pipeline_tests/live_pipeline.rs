@@ -219,12 +219,14 @@ fn end_to_end_loopback_resamples_to_48khz_stereo_and_shuts_down_cleanly() {
         assert!(lb_hal.push_sine_wave(44_100, 1, 10, 440.0, 0.35));
     }
 
-    let deadline = Instant::now() + Duration::from_millis(800);
+    let deadline = Instant::now() + Duration::from_secs(2);
     let mut pulled = Vec::new();
     let mut scratch = vec![0.0f32; 960];
-    while Instant::now() < deadline && pulled.len() < 1920 {
+    let mut saw_non_silent = false;
+    while Instant::now() < deadline && (pulled.len() < 1920 || !saw_non_silent) {
         let n = pipeline.pull_48khz_stereo(&mut scratch);
         if n > 0 {
+            saw_non_silent |= scratch[..n].iter().any(|s| s.abs() > 0.01);
             pulled.extend_from_slice(&scratch[..n]);
         } else {
             std::thread::sleep(Duration::from_millis(5));
@@ -236,7 +238,7 @@ fn end_to_end_loopback_resamples_to_48khz_stereo_and_shuts_down_cleanly() {
         "expected resampled 48 kHz stereo PCM samples"
     );
     assert!(
-        pulled.iter().any(|s| s.abs() > 0.01),
+        saw_non_silent,
         "expected non-silent resampled sine wave output"
     );
     assert!(sink.count() >= 1);

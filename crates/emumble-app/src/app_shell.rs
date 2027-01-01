@@ -19,7 +19,7 @@ mod tests;
 
 pub(crate) use callbacks::{
     on_close_request_shell, on_focus_shell, on_key_capture_shell, on_key_up_capture_shell,
-    on_modifiers_shell, on_quit_shell, shutdown_shell, view_shell,
+    on_modifiers_shell, on_quit_shell, on_visibility_shell, shutdown_shell, view_shell,
 };
 
 struct ShellRuntime {
@@ -263,6 +263,9 @@ fn poll_runtime(runtime: &mut ShellRuntime, ui: &mut AppState, tx: &mut Tx) -> b
         changed |= bridge.handle().drain_events(ui);
     }
     if let Some(services) = &runtime.services {
+        services
+            .vdo_media
+            .set_local_preview_paused(ui.is_local_preview_effectively_paused());
         changed |= runtime.frames.sync_from_store(&services.vdo_frames);
     }
     let effects = ui.take_pending_effects();

@@ -107,8 +107,10 @@ impl AppState {
             | UiAction::SetStreamGain { .. }
             | UiAction::SetStreamMuted { .. }
             | UiAction::ToggleStageFullscreen
+            | UiAction::BeginScreenShare
             | UiAction::OpenSharePicker
             | UiAction::CloseSharePicker
+            | UiAction::ToggleSharePickerAdvanced
             | UiAction::RefreshCaptureSources
             | UiAction::SelectShareSource(_)
             | UiAction::ToggleShareSystemAudio
@@ -118,6 +120,10 @@ impl AppState {
             | UiAction::StartSharing
             | UiAction::StopSharing
             | UiAction::ToggleShareAudioMute
+            | UiAction::ToggleLocalPreviewPaused
+            | UiAction::SetLocalPreviewPaused(_)
+            | UiAction::SetWindowFocused(_)
+            | UiAction::SetWindowVisible(_)
             | UiAction::CaptureSourcesLoaded(_)) => stage_dispatch(self, action),
             action @ (UiAction::ToggleNotificationCenter
             | UiAction::CloseNotificationCenter

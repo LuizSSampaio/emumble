@@ -45,6 +45,29 @@ impl Default for StreamControl {
     }
 }
 
+/// Window foreground activity used to auto-pause local screen-share previews.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowActivityState {
+    pub focused: bool,
+    pub visible: bool,
+}
+
+impl Default for WindowActivityState {
+    fn default() -> Self {
+        Self {
+            focused: true,
+            visible: true,
+        }
+    }
+}
+
+impl WindowActivityState {
+    /// Returns `true` when the app window is unfocused or hidden/occluded.
+    pub const fn is_background(self) -> bool {
+        !self.focused || !self.visible
+    }
+}
+
 /// Multi-stream stage layout, focused stream, and per-stream controls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VideoStageState {
@@ -52,6 +75,8 @@ pub struct VideoStageState {
     pub focused_stream: Option<String>,
     pub controls: BTreeMap<String, StreamControl>,
     pub share_audio_muted: bool,
+    pub local_preview_paused: bool,
+    pub window_activity: WindowActivityState,
 }
 
 impl VideoStageState {
@@ -81,6 +106,8 @@ pub struct SharePickerState {
     pub loading: bool,
     pub sources: Vec<CaptureSourceDto>,
     pub selected_source: Option<String>,
+    pub has_native_display_selector: bool,
+    pub show_advanced: bool,
     pub label: String,
     pub preset: VdoPreset,
     pub encoder: VdoEncoderPreference,
@@ -99,6 +126,8 @@ impl Default for SharePickerState {
             loading: false,
             sources: Vec::new(),
             selected_source: None,
+            has_native_display_selector: false,
+            show_advanced: false,
             label_buf: FieldBuffer::new(label.clone()),
             password_buf: FieldBuffer::secure(String::new()),
             label,
@@ -117,6 +146,8 @@ impl PartialEq for SharePickerState {
             && self.loading == other.loading
             && self.sources == other.sources
             && self.selected_source == other.selected_source
+            && self.has_native_display_selector == other.has_native_display_selector
+            && self.show_advanced == other.show_advanced
             && self.label == other.label
             && self.preset == other.preset
             && self.encoder == other.encoder
@@ -135,6 +166,11 @@ impl fmt::Debug for SharePickerState {
             .field("loading", &self.loading)
             .field("sources", &self.sources)
             .field("selected_source", &self.selected_source)
+            .field(
+                "has_native_display_selector",
+                &self.has_native_display_selector,
+            )
+            .field("show_advanced", &self.show_advanced)
             .field("label", &self.label)
             .field("preset", &self.preset)
             .field("encoder", &self.encoder)

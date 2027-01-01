@@ -28,6 +28,10 @@ pub(super) fn try_handle_vdo_command(
             spawn_stop_screen_share(services, events);
             None
         }
+        BackendCommand::SetLocalSharePreviewPaused(paused) => {
+            services.vdo_media.set_local_preview_paused(paused);
+            None
+        }
         BackendCommand::SubscribeVdoStream(dto) => {
             spawn_subscribe_vdo_stream(services, dto, events);
             None

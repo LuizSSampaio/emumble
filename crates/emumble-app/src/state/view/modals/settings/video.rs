@@ -1,38 +1,49 @@
-//! Screen Share/VDO.ninja sections for the Settings popup.
+//! Screen Share sections for the Settings popup.
 
-use emumble_core::config::{VdoEncoderPreference, VdoPreset};
-use rune::tok::{self, type_};
-use rune::{El, row, text};
+mod advanced;
+
+use emumble_core::config::VdoPreset;
+use rune::tok;
+use rune::{El, row};
 
 use super::super::super::super::AppState;
-use super::super::super::super::theme;
-use super::controls::{
-    Filter, section, setting_row, space, toggle_control, update_button, update_choice,
-};
+use super::controls::{Filter, section, setting_row, space, toggle_control, update_choice};
 
 pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     let draft = s.settings_panel.draft.clone();
+    let show_advanced = draft.ui.show_advanced_screen_share;
     let mut out = Vec::new();
     if let Some(quality) = section(
         "settings-vdo-quality-section",
         "Screen Share Quality",
-        quality_rows(&draft, filter),
+        quality_rows(&draft, filter, show_advanced),
     ) {
         out.push(quality);
     }
-    if let Some(encoder) = section(
-        "settings-vdo-encoder-section",
-        "Video Encoder",
-        encoder_rows(&draft, filter),
-    ) {
+    if show_advanced
+        && let Some(encoder) = section(
+            "settings-vdo-encoder-section",
+            "Video Encoder",
+            advanced::encoder_rows(&draft, filter),
+        )
+    {
         out.push(encoder);
     }
     if let Some(audio) = section(
         "settings-vdo-audio-section",
-        "Desktop Audio & Network",
-        audio_network_rows(&draft, filter),
+        "Preview & Desktop Audio",
+        preview_and_audio_rows(&draft, filter),
     ) {
         out.push(audio);
+    }
+    if show_advanced
+        && let Some(network) = section(
+            "settings-vdo-network-section",
+            "Network & Relays",
+            advanced::network_rows(&draft, filter),
+        )
+    {
+        out.push(network);
     }
     out
 }
@@ -48,12 +59,12 @@ fn preset_label(preset: &VdoPreset) -> String {
     }
 }
 
-fn quality_rows(draft: &emumble_core::AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
+fn quality_rows(
+    draft: &emumble_core::AppSettingsSnapshot,
+    filter: &Filter,
+    show_advanced: bool,
+) -> Vec<Option<El>> {
     let current = &draft.vdo.default_preset;
-    let custom_bitrate = match current {
-        VdoPreset::Custom { bitrate_kbps } => *bitrate_kbps,
-        _ => draft.vdo.custom_bitrate_kbps.unwrap_or(4_000).max(100),
-    };
     let mut presets = row()
         .key("settings-vdo-presets")
         .gap(space(tok::space::S1))
@@ -74,134 +85,76 @@ fn quality_rows(draft: &emumble_core::AppSettingsSnapshot, filter: &Filter) -> V
             next,
         ));
     }
-    let mut custom_next = draft.clone();
-    custom_next.vdo.default_preset = VdoPreset::Custom {
-        bitrate_kbps: custom_bitrate,
-    };
-    custom_next.vdo.custom_bitrate_kbps = Some(custom_bitrate);
-    presets = presets.child(update_choice(
-        "settings-vdo-preset-custom",
-        "Custom",
-        matches!(current, VdoPreset::Custom { .. }),
-        custom_next,
-    ));
-    let lower = {
-        let mut next = draft.clone();
-        let value = custom_bitrate.saturating_sub(500).max(100);
-        next.vdo.custom_bitrate_kbps = Some(value);
-        if matches!(current, VdoPreset::Custom { .. }) {
-            next.vdo.default_preset = VdoPreset::Custom {
-                bitrate_kbps: value,
-            };
-        }
-        next
-    };
-    let higher = {
-        let mut next = draft.clone();
-        let value = custom_bitrate.saturating_add(500).min(100_000);
-        next.vdo.custom_bitrate_kbps = Some(value);
-        if matches!(current, VdoPreset::Custom { .. }) {
-            next.vdo.default_preset = VdoPreset::Custom {
-                bitrate_kbps: value,
-            };
-        }
-        next
-    };
-    let t = theme::current_theme();
-    vec![
-        setting_row(
-            "settings-vdo-default-quality",
-            filter,
-            "Default quality preset",
-            &format!(
-                "Used when opening the screen share picker: {}",
-                preset_label(current)
-            ),
-            &[
-                "vdo",
-                "screen share",
-                "quality",
-                "preset",
-                "resolution",
-                "fps",
-            ],
-            presets,
-        ),
-        setting_row(
-            "settings-vdo-custom-bitrate",
-            filter,
-            "Custom bitrate",
-            "Bitrate cap in kbps for custom or fixed presets.",
-            &["vdo", "screen share", "bitrate", "custom", "quality"],
-            row()
-                .gap(space(tok::space::S1))
-                .items_center()
-                .child(update_button("settings-vdo-bitrate-down", "−", lower))
-                .child(
-                    text(format!("{custom_bitrate} kbps"))
-                        .key("settings-vdo-bitrate-value")
-                        .font(type_::MONO_CAPTION.mono())
-                        .color(t.text),
-                )
-                .child(update_button("settings-vdo-bitrate-up", "+", higher)),
-        ),
-    ]
-}
-
-fn encoder_rows(draft: &emumble_core::AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>> {
-    let current = draft.vdo.preferred_encoder;
-    let mut encoders = row()
-        .key("settings-vdo-encoders")
-        .gap(space(tok::space::S1))
-        .flex_wrap();
-    for (encoder, label, key) in [
-        (VdoEncoderPreference::Auto, "Auto", "auto"),
-        (VdoEncoderPreference::Nvenc, "NVENC", "nvenc"),
-        (VdoEncoderPreference::Vaapi, "VAAPI", "vaapi"),
-        (VdoEncoderPreference::Qsv, "QSV", "qsv"),
-        (VdoEncoderPreference::Amf, "AMF", "amf"),
-        (
-            VdoEncoderPreference::MediaFoundation,
-            "MediaFoundation",
-            "mediafoundation",
-        ),
-        (VdoEncoderPreference::Software, "Software", "software"),
-    ] {
-        let mut next = draft.clone();
-        next.vdo.preferred_encoder = encoder;
-        encoders = encoders.child(update_choice(
-            &format!("settings-vdo-encoder-{key}"),
-            label,
-            current == encoder,
-            next,
+    if show_advanced {
+        let custom_bitrate = advanced::effective_custom_bitrate(draft);
+        let mut custom_next = draft.clone();
+        custom_next.vdo.default_preset = VdoPreset::Custom {
+            bitrate_kbps: custom_bitrate,
+        };
+        custom_next.vdo.custom_bitrate_kbps = Some(custom_bitrate);
+        presets = presets.child(update_choice(
+            "settings-vdo-preset-custom",
+            "Custom",
+            matches!(current, VdoPreset::Custom { .. }),
+            custom_next,
         ));
     }
-    vec![setting_row(
-        "settings-vdo-encoder",
+    let mut rows = vec![setting_row(
+        "settings-vdo-default-quality",
         filter,
-        "Preferred encoder",
-        &format!("Current: {:?} · {}", current, encoder_capability_readout()),
+        "Default quality preset",
+        &format!(
+            "Used when starting a screen share: {}",
+            preset_label(current)
+        ),
         &[
             "vdo",
             "screen share",
-            "encoder",
-            "hardware",
-            "nvenc",
-            "vaapi",
-            "software",
+            "quality",
+            "preset",
+            "resolution",
+            "fps",
         ],
-        encoders,
-    )]
+        presets,
+    )];
+    if show_advanced {
+        rows.push(advanced::custom_bitrate_row(draft, filter));
+    }
+    rows
 }
 
-fn audio_network_rows(
+fn preview_and_audio_rows(
     draft: &emumble_core::AppSettingsSnapshot,
     filter: &Filter,
 ) -> Vec<Option<El>> {
+    let mut auto_pause_next = draft.clone();
+    auto_pause_next.vdo.auto_pause_preview_in_background =
+        !draft.vdo.auto_pause_preview_in_background;
     let mut audio_next = draft.clone();
     audio_next.vdo.include_system_audio = !draft.vdo.include_system_audio;
-    let t = theme::current_theme();
+    let mut advanced_next = draft.clone();
+    advanced_next.ui.show_advanced_screen_share = !draft.ui.show_advanced_screen_share;
     vec![
+        setting_row(
+            "settings-vdo-auto-pause-preview",
+            filter,
+            "Auto-pause preview in background",
+            "Pause your local share preview when emumble is unfocused or hidden; viewers still see your stream.",
+            &[
+                "screen share",
+                "preview",
+                "pause",
+                "background",
+                "focus",
+                "tray",
+            ],
+            toggle_control(
+                "settings-vdo-auto-pause-preview-toggle",
+                "Auto-pause preview",
+                draft.vdo.auto_pause_preview_in_background,
+                auto_pause_next,
+            ),
+        ),
         setting_row(
             "settings-vdo-system-audio",
             filter,
@@ -223,50 +176,25 @@ fn audio_network_rows(
             ),
         ),
         setting_row(
-            "settings-vdo-signaling-url",
+            "settings-vdo-show-advanced",
             filter,
-            "Signaling WebSocket URL",
-            &draft.vdo.signaling_url,
+            "Show advanced screen share options",
+            "Show encoder, custom bitrate, relay, password, and stream stats controls.",
             &[
                 "vdo",
-                "ninja",
-                "signaling",
-                "websocket",
-                "url",
-                "server",
-                "network",
+                "screen share",
+                "advanced",
+                "encoder",
+                "bitrate",
+                "stats",
+                "relay",
             ],
-            text(draft.vdo.signaling_url.clone())
-                .font(type_::MONO_CAPTION.mono())
-                .color(t.text_secondary),
-        ),
-        setting_row(
-            "settings-vdo-stun",
-            filter,
-            "STUN / TURN relays",
-            &format!(
-                "{} STUN server(s) · {} TURN server(s)",
-                draft.vdo.stun_servers.len(),
-                draft.vdo.turn_servers.len()
+            toggle_control(
+                "settings-vdo-show-advanced-toggle",
+                "Advanced screen share options",
+                draft.ui.show_advanced_screen_share,
+                advanced_next,
             ),
-            &["vdo", "ninja", "stun", "turn", "relay", "ice", "network"],
-            text(format!(
-                "{} STUN · {} TURN",
-                draft.vdo.stun_servers.len(),
-                draft.vdo.turn_servers.len()
-            ))
-            .font(type_::MONO_CAPTION.mono())
-            .color(t.text_secondary),
         ),
     ]
-}
-
-fn encoder_capability_readout() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "NVENC / MediaFoundation / Software (probed at capture)"
-    } else if cfg!(target_os = "linux") {
-        "VAAPI / Software (probed at capture)"
-    } else {
-        "Auto / Software"
-    }
 }

@@ -110,6 +110,8 @@ pub enum AppEvent {
     UpdateStatusChanged(super::update_dto::UpdateStatusDto),
     CaptureSourcesUpdated {
         sources: Vec<super::settings_dto::CaptureSourceDto>,
+        #[serde(default)]
+        has_native_display_selector: bool,
     },
     CaptureThumbnailUpdated {
         source_id: String,

@@ -60,14 +60,25 @@ pub(super) fn render(s: &AppState) -> El {
             deafen_color,
             UiAction::ToggleSelfDeaf,
         ))
-        .child(icon_hover_button(
-            "share-screen-button",
-            "share-screen-icon",
-            "Share Screen",
-            &icons::SCREEN_SHARE,
-            theme::current_accent(4),
-            UiAction::OpenSharePicker,
-        ));
+        .child(if s.has_active_local_share() {
+            icon_hover_button(
+                "share-screen-button",
+                "share-screen-icon",
+                "Stop Sharing",
+                &icons::CLOSE,
+                theme::current_accent(2),
+                UiAction::StopSharing,
+            )
+        } else {
+            icon_hover_button(
+                "share-screen-button",
+                "share-screen-icon",
+                "Share Screen",
+                &icons::SCREEN_SHARE,
+                theme::current_accent(4),
+                UiAction::BeginScreenShare,
+            )
+        });
     if s.is_connected() {
         actions = actions.child(icon_hover_button(
             "disconnect-button",

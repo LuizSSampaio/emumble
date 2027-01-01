@@ -83,9 +83,19 @@ pub(super) fn apply_vdo_event(state: &mut AppState, event: AppEvent) -> bool {
                 changed |= state.vdo_frames.remove(&info.stream_id).is_some();
                 if info.role == VdoRoleDto::Subscribe {
                     changed |= drop_watched_stream(state, &info.stream_id);
-                } else if info.role == VdoRoleDto::Publish && state.stage.share_audio_muted {
-                    state.stage.share_audio_muted = false;
-                    changed = true;
+                } else if info.role == VdoRoleDto::Publish {
+                    if state.stage.share_audio_muted {
+                        state.stage.share_audio_muted = false;
+                        changed = true;
+                    }
+                    if state.stage.local_preview_paused {
+                        state.stage.local_preview_paused = false;
+                        changed = true;
+                    }
+                    if state.stage.focused_stream.as_deref() == Some(info.stream_id.as_str()) {
+                        state.stage.focused_stream = None;
+                        changed = true;
+                    }
                 }
             }
             let sid = info.stream_id.clone();

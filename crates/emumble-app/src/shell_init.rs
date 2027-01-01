@@ -17,6 +17,9 @@ pub(crate) fn startup_commands(auto_update: bool) -> Vec<BackendCommand> {
 
 pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupConfig) -> AppState {
     let mut ui = AppState::default();
+    ui.share_picker.has_native_display_selector = emumble_media::current_platform_media_info()
+        .display_server
+        .has_native_display_selector();
     if let Some(store) = &startup.store {
         ui.bookmarks = store.bookmarks().to_vec();
         ui.color_schemes = store.color_schemes().to_vec();

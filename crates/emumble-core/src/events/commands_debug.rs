@@ -190,6 +190,10 @@ impl fmt::Debug for BackendCommand {
             Self::StopAudioPreview => f.write_str("StopAudioPreview"),
             Self::StartScreenShare(dto) => f.debug_tuple("StartScreenShare").field(dto).finish(),
             Self::StopScreenShare => f.write_str("StopScreenShare"),
+            Self::SetLocalSharePreviewPaused(paused) => f
+                .debug_tuple("SetLocalSharePreviewPaused")
+                .field(paused)
+                .finish(),
             Self::SubscribeVdoStream(args) => {
                 f.debug_tuple("SubscribeVdoStream").field(args).finish()
             }

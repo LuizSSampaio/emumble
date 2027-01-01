@@ -184,7 +184,12 @@ impl BobPublisherHarness {
             .await
             .unwrap();
         self.bridge
-            .start_outbound(&self.publish_dto(), None, self.codec_kind)
+            .start_outbound(
+                &self.publish_dto(),
+                stream_id.to_owned(),
+                None,
+                self.codec_kind,
+            )
             .unwrap();
         self.audio.start_outbound(&self.media).unwrap();
     }

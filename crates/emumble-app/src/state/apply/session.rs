@@ -80,6 +80,7 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
     state.stage.focused_stream = None;
     state.stage.layout = crate::state::StageLayout::Grid;
     state.stage.share_audio_muted = false;
+    state.stage.local_preview_paused = false;
     state.share_picker.password.clear();
     state.share_picker.sync_from_fields();
     state.local_user_controls.clear();

@@ -14,7 +14,7 @@ impl AppState {
         std::mem::take(&mut self.pending_effects)
     }
 
-    pub(super) fn queue_command(&mut self, cmd: BackendCommand) {
+    pub(in crate::state) fn queue_command(&mut self, cmd: BackendCommand) {
         self.pending_commands.push(cmd);
     }
 

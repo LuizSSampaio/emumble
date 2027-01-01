@@ -134,6 +134,9 @@ fn share_picker_renders_as_dialog_escape_closes_and_inputs_submit() {
         Some("mon-0")
     );
     rt.frame(0.0);
+    let keys = element_keys(&rt);
+    assert!(!keys.contains("share-picker-label") && !keys.contains("share-picker-password"));
+    click_key(&mut rt, "share-picker-advanced-toggle");
 
     type_into(&mut rt, "share-picker-label", " Demo");
     type_into(&mut rt, "share-picker-password", "pw123");
