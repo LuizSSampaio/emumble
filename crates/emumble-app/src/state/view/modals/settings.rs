@@ -46,6 +46,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         .key("settings-body")
         .w_full()
         .grow(1.0)
+        .min_w(0.0)
         .min_h(0.0)
         .fill(t.bg)
         .child(sidebar)

@@ -99,7 +99,10 @@ pub(super) fn render(s: &AppState) -> Option<El> {
 
     let mut actions = row()
         .key("share-picker-actions")
+        .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S1))
+        .flex_wrap()
         .child(primary_button(
             "share-start-button",
             "Start Sharing",

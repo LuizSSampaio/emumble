@@ -110,7 +110,7 @@ pub(super) fn info_row(
             .key(format!("{key}-value"))
             .font(type_::MONO_CAPTION.mono())
             .color(t.text_secondary)
-            .wrap()
+            .wrap_anywhere()
             .selectable(true),
         format!("Copy {label}"),
         value.to_owned(),

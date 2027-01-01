@@ -61,10 +61,13 @@ pub(super) fn render(s: &AppState) -> El {
         row()
             .key("bottom-status-bar")
             .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S2))
             .items_center()
+            .flex_wrap()
             .padding(theme::current_space(tok::space::S2))
             .radius(tok::radius::MD)
+            .clip_rounded(tok::radius::MD)
             .fill(t.card)
             .border(1.0, t.card_border),
         super::super::ContextTarget::StatusBar,
@@ -95,7 +98,8 @@ pub(super) fn render(s: &AppState) -> El {
                 text(format!("Mic {:.1} dBFS", meter.input_dbfs()))
                     .key("status-mic-label")
                     .font(type_::MONO_CAPTION.mono())
-                    .color(t.text_secondary),
+                    .color(t.text_secondary)
+                    .truncate(),
             ),
     )
     .child(vu)

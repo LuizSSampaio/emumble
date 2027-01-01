@@ -78,7 +78,7 @@ fn content_header(s: &AppState, filter: &Filter, results: &[(SettingsTab, Vec<El
                         .key("settings-page-subtitle")
                         .font(type_::LABEL)
                         .color(t.text_secondary)
-                        .wrap(),
+                        .wrap_anywhere(),
                 ),
         )
 }
@@ -196,13 +196,13 @@ fn empty_state(s: &AppState) -> El {
             .key("settings-search-empty")
             .font(type_::LABEL)
             .color(t.text)
-            .wrap(),
+            .wrap_anywhere(),
         )
         .child(
             text("Try a shorter keyword or browse the categories on the left.")
                 .key("settings-search-empty-hint")
                 .font(type_::LABEL)
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         )
 }

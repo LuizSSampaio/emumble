@@ -147,7 +147,7 @@ fn color_scheme_picker(s: &AppState, draft: &AppSettingsSnapshot) -> El {
                 .key("settings-color-schemes-empty")
                 .font(type_::LABEL)
                 .color(theme::current_theme().text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     for scheme in builtin_color_schemes() {
@@ -162,6 +162,8 @@ fn color_scheme_picker(s: &AppState, draft: &AppSettingsSnapshot) -> El {
     col()
         .key("settings-color-scheme-picker")
         .w(360.0)
+        .max_w_full()
+        .min_w(0.0)
         .gap(space(tok::space::S2))
         .child(list)
         .child(row().child(secondary_button(

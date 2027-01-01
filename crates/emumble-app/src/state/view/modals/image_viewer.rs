@@ -78,6 +78,8 @@ fn render_header(viewer: &ChatImageViewerState, dimensions: Option<[u32; 2]>) ->
         _ => "Image Preview".to_owned(),
     };
     let mut left = row()
+        .grow(1.0)
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S2))
         .items_center()
         .child(
@@ -88,8 +90,11 @@ fn render_header(viewer: &ChatImageViewerState, dimensions: Option<[u32; 2]>) ->
         .child(
             text(title)
                 .key("image-viewer-title")
+                .grow(1.0)
+                .min_w(0.0)
                 .font(type_::TITLE)
-                .color(t.text),
+                .color(t.text)
+                .truncate(),
         );
     if let Some([w, h]) = dimensions {
         left = left.child(badge(
@@ -102,6 +107,8 @@ fn render_header(viewer: &ChatImageViewerState, dimensions: Option<[u32; 2]>) ->
     row()
         .key("image-viewer-header")
         .w_full()
+        .min_w(0.0)
+        .gap(theme::current_space(tok::space::S2))
         .items_center()
         .justify_between()
         .child(left)

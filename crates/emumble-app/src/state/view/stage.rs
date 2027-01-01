@@ -19,18 +19,23 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     let streams = stage_streams(s);
     let header = row()
         .w_full()
+        .min_w(0.0)
         .items_center()
         .justify_between()
+        .flex_wrap()
         .child(
             text("Video Stage")
                 .key("video-stage-title")
                 .font(type_::SECTION)
-                .color(t.text_secondary),
+                .color(t.text_secondary)
+                .shrink_by(0.0),
         )
         .child(
             row()
+                .min_w(0.0)
                 .gap(theme::current_space(tok::space::S1))
                 .items_center()
+                .flex_wrap()
                 .child(icon_button(
                     "stage-layout-grid",
                     "stage-layout-grid-icon",
@@ -78,7 +83,7 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
                 text("No active streams. Watch a shared stream from chat or share your screen.")
                     .font(type_::LABEL)
                     .color(t.text_secondary)
-                    .wrap(),
+                    .wrap_anywhere(),
             )
     } else if s.stage.layout == StageLayout::Focus {
         render_focus(s, frames, &streams)
@@ -90,9 +95,11 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
         col()
             .key("video-stage")
             .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S2))
             .padding(theme::current_space(tok::space::S3))
             .radius(tok::radius::MD)
+            .clip_rounded(tok::radius::MD)
             .fill(t.card)
             .border(1.0, t.card_border),
         super::super::ContextTarget::VideoStage,
@@ -111,6 +118,7 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
             .key("video-stage-body")
             .w_full()
             .grow(1.0)
+            .min_w(0.0)
             .min_h(0.0)
             .scroll(ScrollSpec {
                 stick_bottom: false,
@@ -234,7 +242,9 @@ fn render_focus(
     let mut strip = row()
         .key("stage-focus-strip")
         .w_full()
-        .gap(theme::current_space(tok::space::S1));
+        .min_w(0.0)
+        .gap(theme::current_space(tok::space::S1))
+        .flex_wrap();
     for stream in streams {
         strip = strip.child(icon_button(
             &format!("stage-focus-chip-{}", stream.stream_id),

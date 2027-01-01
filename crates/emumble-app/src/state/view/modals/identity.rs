@@ -60,16 +60,20 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             row()
                 .key(format!("identity-row-{id}"))
                 .w_full()
+                .min_w(0.0)
                 .gap(theme::current_space(tok::space::S1))
                 .items_center()
+                .flex_wrap()
                 .padding(theme::current_space(tok::space::S2))
                 .radius(tok::radius::SM)
+                .clip_rounded(tok::radius::SM)
                 .fill(t.control_track),
             super::super::super::ContextTarget::Identity(id.clone()),
         )
         .child(
             col()
                 .grow(1.0)
+                .min_w(0.0)
                 .gap(2.0)
                 .selection_group(true)
                 .child(line(
@@ -138,7 +142,10 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             ))
             .child(
                 row()
+                    .w_full()
+                    .min_w(0.0)
                     .gap(theme::current_space(tok::space::S1))
+                    .flex_wrap()
                     .child(button(
                         "identity-generate-button",
                         "Generate New Certificate",

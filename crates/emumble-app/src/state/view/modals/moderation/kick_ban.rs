@@ -84,7 +84,10 @@ pub(super) fn render(dialog: &KickBanDialog) -> El {
     body.push(
         row()
             .key("kickban-actions")
+            .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
+            .flex_wrap()
             .child(button(
                 "kickban-submit",
                 if dialog.ban { "Ban User" } else { "Kick User" },

@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use emumble_core::MumbleChannel;
 use emumble_core::permissions::{WRITE, has_permission};
 use rune::tok::{self, type_};
-use rune::{El, col, icon, row, spacer, text};
+use rune::{El, col, icon, row, text};
 
 use super::super::{AppState, ContextTarget, UiAction};
 mod users;
@@ -18,9 +18,12 @@ pub(super) fn render(s: &AppState) -> El {
     let mut tree = super::context_menu::attach(
         col()
             .key("channel-tree-sidebar")
+            .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
             .padding(theme::current_space(tok::space::S2))
             .radius(tok::radius::MD)
+            .clip_rounded(tok::radius::MD)
             .fill(t.card)
             .border(1.0, t.card_border),
         ContextTarget::ChannelTree,
@@ -29,6 +32,7 @@ pub(super) fn render(s: &AppState) -> El {
         row()
             .key("channel-tree-header")
             .w_full()
+            .min_w(0.0)
             .items_center()
             .child(
                 row()
@@ -43,7 +47,8 @@ pub(super) fn render(s: &AppState) -> El {
                         text("Channel Tree")
                             .key("channel-tree-title")
                             .font(type_::SECTION)
-                            .color(t.text_secondary),
+                            .color(t.text_secondary)
+                            .truncate(),
                     ),
             ),
     );
@@ -102,10 +107,12 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
         row()
             .key(format!("channel-row-{channel_id}"))
             .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
             .items_center()
             .padding(theme::current_space(tok::space::S1))
             .radius(tok::radius::SM)
+            .clip_rounded(tok::radius::SM)
             .fill(t.control_track)
             .border(1.0, border)
             .on_press(move |s: &mut AppState| {
@@ -119,12 +126,15 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
     .child(
         text(format!("{}{}", "  ".repeat(depth), channel.name))
             .key(format!("channel-name-{channel_id}"))
+            .grow(1.0)
+            .min_w(0.0)
             .font(type_::LABEL)
             .color(if is_active {
                 theme::current_accent(4)
             } else {
                 t.text
-            }),
+            })
+            .truncate(),
     );
 
     if channel.temporary {
@@ -145,7 +155,7 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
             t.card,
         ));
     }
-    header = header.child(spacer()).child(icon_badge(
+    header = header.child(icon_badge(
         &format!("channel-users-{channel_id}"),
         format!("{}", users_here.len()),
         &icons::USERS,
@@ -156,6 +166,7 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
     let mut section = col()
         .key(format!("channel-node-{channel_id}"))
         .w_full()
+        .min_w(0.0)
         .gap(2.0)
         .child(header);
 
@@ -184,9 +195,12 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
         );
         let mut info = col()
             .key(format!("channel-info-card-{channel_id}"))
+            .w_full()
+            .min_w(0.0)
             .padding(theme::current_space(tok::space::S2))
             .gap(2.0)
             .radius(tok::radius::SM)
+            .clip_rounded(tok::radius::SM)
             .fill(t.control_track)
             .selection_group(true)
             .child(desc_el);

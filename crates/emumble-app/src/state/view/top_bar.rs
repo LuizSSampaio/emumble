@@ -38,6 +38,7 @@ pub(super) fn render(s: &AppState) -> El {
     };
 
     let mut actions = row()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S1))
         .items_center()
         .child(icon_hover_button(
@@ -101,22 +102,26 @@ pub(super) fn render(s: &AppState) -> El {
     row()
         .key("top-action-bar")
         .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S2))
         .items_center()
         .justify_between()
         .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
             row()
+                .min_w(0.0)
                 .gap(theme::current_space(tok::space::S2))
                 .items_center()
                 .child(
                     text("emumble")
                         .key("app-title")
                         .font(type_::TITLE)
-                        .color(t.text),
+                        .color(t.text)
+                        .shrink_by(0.0),
                 )
                 .child(
                     primary_icon_button(

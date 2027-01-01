@@ -68,14 +68,18 @@ impl FloatingContextMenu {
         let header = row()
             .key(format!("{}-header", self.key))
             .w_full()
+            .min_w(0.0)
             .items_center()
             .justify_between()
             .gap(theme::current_space(tok::space::S1))
             .child(
                 text(self.title.clone())
                     .key(format!("{}-title", self.key))
+                    .grow(1.0)
+                    .min_w(0.0)
                     .font(type_::SECTION)
-                    .color(t.text_secondary),
+                    .color(t.text_secondary)
+                    .truncate(),
             )
             .child(close_btn);
         let mut menu = col()
@@ -94,6 +98,7 @@ impl FloatingContextMenu {
             .padding(theme::current_space(tok::space::S2))
             .gap(theme::current_space(tok::space::S1))
             .radius(tok::radius::MD)
+            .clip_rounded(tok::radius::MD)
             .fill(t.card)
             .border(1.0, t.card_border)
             .shadow(14.0, 36.0, t.shadow)

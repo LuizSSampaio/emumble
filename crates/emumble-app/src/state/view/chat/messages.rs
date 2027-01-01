@@ -45,13 +45,15 @@ pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usiz
     let mut text_col = col()
         .key(format!("chat-message-text-{idx}"))
         .w_full()
+        .min_w(0.0)
         .gap(2.0)
         .child(
             text(format!("{sender}  (message {idx})"))
                 .key(format!("chat-message-sender-{idx}"))
                 .font(type_::MONO_CAPTION.mono())
                 .color(t.text_secondary)
-                .selectable(true),
+                .selectable(true)
+                .truncate(),
         );
     for (block_idx, block) in msg.spans.iter().enumerate() {
         text_col = text_col.child(render_block(block, idx, block_idx, &meta));
@@ -60,9 +62,11 @@ pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usiz
         col()
             .key(format!("chat-message-{idx}"))
             .w_full()
+            .min_w(0.0)
             .gap(2.0)
             .padding(theme::current_space(tok::space::S2))
             .radius(tok::radius::SM)
+            .clip_rounded(tok::radius::SM)
             .fill(t.control_track),
         ContextTarget::ChatMessage(idx),
     )
@@ -88,8 +92,10 @@ fn render_block(block: &RichTextBlock, msg_idx: usize, block_idx: usize, meta: &
     let mut line_el = row()
         .key(format!("chat-block-{msg_idx}-{block_idx}"))
         .w_full()
+        .min_w(0.0)
         .gap(2.0)
-        .items_start();
+        .items_start()
+        .flex_wrap();
     if block.spans.is_empty() {
         return line_el.child(
             text(" ")
@@ -140,6 +146,9 @@ fn render_link(key: String, content: String, href: String, meta: &MsgMeta) -> El
         .font(type_::LABEL)
         .color(theme::current_accent(0))
         .selectable(true)
+        .wrap_anywhere()
+        .shrink()
+        .min_w(0.0)
         .on_press(move |_s: &mut AppState, tx: &mut rune::Tx| {
             let _ = tx.open_url(&open_href);
         });
@@ -161,7 +170,10 @@ fn render_plain(key: String, content: String, style: RichTextStyle, t: &rune::to
         } else {
             t.text
         })
-        .selectable(true);
+        .selectable(true)
+        .wrap_anywhere()
+        .shrink()
+        .min_w(0.0);
     if style.underline {
         text_el = text_el.color(theme::current_accent(0));
     }

@@ -26,10 +26,13 @@ pub(super) fn render_source(s: &AppState, source: &CaptureSourceDto, show_advanc
     let mut card = row()
         .key(format!("capture-source-{}", source.id))
         .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S2))
         .items_center()
+        .flex_wrap()
         .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(t.control_track)
         .border(
             1.0,
@@ -49,14 +52,18 @@ pub(super) fn render_source(s: &AppState, source: &CaptureSourceDto, show_advanc
         );
         card = card.child(
             el().key(format!("capture-source-thumb-{}", source.id))
-                .size(160.0, 90.0)
+                .w(160.0)
+                .max_w_full()
+                .h(90.0)
                 .radius(tok::radius::SM)
+                .clip_rounded(tok::radius::SM)
                 .pixels_fit(&pixels, SurfaceFit::Fit),
         );
     }
     card.child(
         col()
             .grow(1.0)
+            .min_w(0.0)
             .gap(2.0)
             .child(line(
                 &format!("capture-source-title-{}", source.id),

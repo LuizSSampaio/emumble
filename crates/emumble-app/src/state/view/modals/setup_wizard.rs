@@ -71,8 +71,10 @@ fn header(s: &AppState) -> El {
     let mut progress = row()
         .key("setup-wizard-progress")
         .w_full()
+        .min_w(0.0)
         .gap(space(tok::space::S1))
-        .items_center();
+        .items_center()
+        .flex_wrap();
     for candidate in SetupWizardStep::ALL {
         let active = candidate == step;
         let done = candidate.index() < step.index();
@@ -112,14 +114,17 @@ fn header(s: &AppState) -> El {
     col()
         .key("setup-wizard-header")
         .w_full()
+        .min_w(0.0)
         .gap(space(tok::space::S2))
         .px(space(24.0))
         .py(space(16.0))
         .child(
             row()
                 .w_full()
+                .min_w(0.0)
                 .items_center()
                 .justify_between()
+                .flex_wrap()
                 .child(
                     text("Set Up emumble")
                         .key("setup-wizard-title")
@@ -148,18 +153,20 @@ fn footer(s: &AppState) -> El {
             .key("setup-wizard-save-error")
             .font(type_::LABEL)
             .color(theme::current_accent(2))
-            .wrap()
+            .wrap_anywhere()
     } else {
         text("Changes apply when you finish. You can reopen this wizard from Settings.")
             .key("setup-wizard-footer-hint")
             .font(type_::LABEL)
             .color(t.text_secondary)
-            .wrap()
+            .wrap_anywhere()
     };
     let mut nav = row()
         .key("setup-wizard-nav")
+        .min_w(0.0)
         .gap(space(tok::space::S2))
         .items_center()
+        .flex_wrap()
         .child(secondary_button(
             "setup-wizard-skip",
             "Skip for now",
@@ -188,9 +195,11 @@ fn footer(s: &AppState) -> El {
     row()
         .key("setup-wizard-footer")
         .w_full()
+        .min_w(0.0)
         .gap(space(tok::space::S3))
         .items_center()
         .justify_between()
+        .flex_wrap()
         .px(space(24.0))
         .py(space(16.0))
         .child(col().grow(1.0).min_w(0.0).child(status))
@@ -226,7 +235,7 @@ pub(super) fn heading(key: &str, title: &str, description: &str) -> El {
                 .key(format!("setup-wizard-{key}-description"))
                 .font(type_::LABEL)
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         )
 }
 
