@@ -7,7 +7,7 @@ use rune::{El, row, text};
 
 use super::super::super::super::AppState;
 use super::super::super::super::theme;
-use super::controls::{Filter, section, setting_row, space, toggle_control, update_button};
+use super::controls::{Filter, section, setting_row, space, toggle_control, update_button_enabled};
 
 pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     let draft = s.settings_panel.draft.clone();
@@ -89,7 +89,12 @@ fn volume_row(draft: &AppSettingsSnapshot, filter: &Filter) -> Option<El> {
             .key("settings-sounds-volume-controls")
             .gap(space(tok::space::S1))
             .items_center()
-            .child(update_button("settings-sounds-volume-down", "−", lower))
+            .child(update_button_enabled(
+                "settings-sounds-volume-down",
+                "−",
+                lower,
+                draft.sounds.volume_millis > 0,
+            ))
             .child(
                 text(format!(
                     "{:.0}%",
@@ -99,7 +104,12 @@ fn volume_row(draft: &AppSettingsSnapshot, filter: &Filter) -> Option<El> {
                 .font(type_::MONO_CAPTION.mono())
                 .color(t.text),
             )
-            .child(update_button("settings-sounds-volume-up", "+", higher)),
+            .child(update_button_enabled(
+                "settings-sounds-volume-up",
+                "+",
+                higher,
+                draft.sounds.volume_millis < MAX_SOUND_VOLUME_MILLIS,
+            )),
     )
 }
 

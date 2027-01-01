@@ -5,7 +5,9 @@ use rune::{El, col, row, text};
 
 use crate::state::models::{ChatImageViewerState, ImageViewerAction};
 use crate::state::view::icons;
-use crate::state::view::widgets::{badge, button, icon_button, icon_hover_button};
+use crate::state::view::widgets::{
+    badge, button_enabled, icon_button, icon_button_enabled, icon_hover_button_enabled,
+};
 use crate::state::{UiAction, theme};
 
 pub(super) fn render(viewer: &ChatImageViewerState) -> El {
@@ -14,36 +16,33 @@ pub(super) fn render(viewer: &ChatImageViewerState) -> El {
         .key("image-viewer-zoom-controls")
         .gap(theme::current_space(tok::space::S1))
         .items_center()
+        .child(icon_hover_button_enabled(
+            "image-viewer-zoom-out",
+            "image-viewer-zoom-out-icon",
+            "Zoom out",
+            &icons::ZOOM_OUT,
+            t.text,
+            UiAction::ImageViewer(ImageViewerAction::ZoomOut),
+            viewer.can_zoom_out(),
+        ))
         .child(
-            icon_hover_button(
-                "image-viewer-zoom-out",
-                "image-viewer-zoom-out-icon",
-                "Zoom out",
-                &icons::ZOOM_OUT,
-                t.text,
-                UiAction::ImageViewer(ImageViewerAction::ZoomOut),
-            )
-            .disabled(!viewer.can_zoom_out()),
-        )
-        .child(
-            button(
+            button_enabled(
                 "image-viewer-zoom-level",
                 format!("{}%", viewer.zoom_percent()),
                 UiAction::ImageViewer(ImageViewerAction::ResetZoom),
+                viewer.can_reset_zoom(),
             )
             .help("Click to reset zoom to 100%"),
         )
-        .child(
-            icon_hover_button(
-                "image-viewer-zoom-in",
-                "image-viewer-zoom-in-icon",
-                "Zoom in",
-                &icons::ZOOM_IN,
-                t.text,
-                UiAction::ImageViewer(ImageViewerAction::ZoomIn),
-            )
-            .disabled(!viewer.can_zoom_in()),
-        );
+        .child(icon_hover_button_enabled(
+            "image-viewer-zoom-in",
+            "image-viewer-zoom-in-icon",
+            "Zoom in",
+            &icons::ZOOM_IN,
+            t.text,
+            UiAction::ImageViewer(ImageViewerAction::ZoomIn),
+            viewer.can_zoom_in(),
+        ));
 
     let rotate_group = row()
         .key("image-viewer-rotate-controls")
@@ -72,13 +71,14 @@ pub(super) fn render(viewer: &ChatImageViewerState) -> El {
             UiAction::ImageViewer(ImageViewerAction::RotateClockwise),
         ));
 
-    let reset_button = icon_button(
+    let reset_button = icon_button_enabled(
         "image-viewer-reset",
         "image-viewer-reset-icon",
         "Reset",
         &icons::REFRESH,
         t.text_secondary,
         UiAction::ImageViewer(ImageViewerAction::ResetView),
+        viewer.can_reset_view(),
     );
 
     col()

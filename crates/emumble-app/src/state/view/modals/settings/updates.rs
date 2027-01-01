@@ -8,7 +8,7 @@ use rune::{El, row, text};
 use super::super::super::super::theme;
 use super::super::super::super::{AppState, UiAction};
 use super::controls::{
-    Filter, primary_button, secondary_button, section, setting_row, space, toggle_control,
+    Filter, primary_button, secondary_button_enabled, section, setting_row, space, toggle_control,
 };
 
 pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
@@ -79,10 +79,14 @@ fn manual_rows(s: &AppState, draft: &AppSettingsSnapshot, filter: &Filter) -> Ve
         UpdatePhaseDto::Failed => "Try Again",
         _ => "Check for Updates",
     };
-    buttons = buttons.child(secondary_button(
+    buttons = buttons.child(secondary_button_enabled(
         "settings-updates-check-button",
         check_label,
         UiAction::CheckForUpdates,
+        !matches!(
+            status.phase,
+            UpdatePhaseDto::Checking | UpdatePhaseDto::Downloading
+        ),
     ));
     if status.phase == UpdatePhaseDto::Available {
         let label = status

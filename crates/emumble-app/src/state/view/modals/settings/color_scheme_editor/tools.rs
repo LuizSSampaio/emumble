@@ -4,7 +4,7 @@ use emumble_core::config::ThemeVariantKind;
 use rune::tok::{self, type_};
 use rune::{El, row, text};
 
-use super::super::controls::{choice_button, secondary_button, space};
+use super::super::controls::{choice_button, secondary_button_enabled, space};
 use crate::state::theme;
 use crate::state::{ColorSchemeEditorState, UiAction};
 
@@ -50,14 +50,16 @@ pub(super) fn variant_tools_row(editor: &ColorSchemeEditorState) -> El {
                 .font(type_::LABEL)
                 .color(t.text_secondary),
         )
-        .child(secondary_button(
+        .child(secondary_button_enabled(
             "color-scheme-editor-copy-other",
             copy_label,
             UiAction::ColorSchemeEditorCopyOtherVariant,
+            editor.can_copy_other_variant(),
         ))
-        .child(secondary_button(
+        .child(secondary_button_enabled(
             "color-scheme-editor-reset-variant",
             "Reset Variant",
             UiAction::ColorSchemeEditorResetVariant,
+            editor.can_reset_variant(),
         ))
 }

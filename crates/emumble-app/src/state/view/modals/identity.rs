@@ -9,7 +9,7 @@ use rune::tok::{self, type_};
 use rune::{El, col, row, text};
 
 use super::super::super::{AppState, UiAction};
-use super::super::widgets::{button, line, modal_shell};
+use super::super::widgets::{button, disabled, line, modal_shell};
 
 pub(super) fn render(s: &AppState) -> Option<El> {
     if !s.identity_manager.open {
@@ -182,21 +182,28 @@ fn export_from_dialog(
 ) -> El {
     let fmt = *format;
     let selected = selected.clone();
+    let enabled = selected.is_some();
     let extension = match fmt {
         IdentityFormatDto::Pem => "pem",
         IdentityFormatDto::Pkcs12 => "p12",
     };
-    rune::el()
+    let t = theme::current_theme();
+    let (fill, border, text_color) = if enabled {
+        (t.control_track, t.card_border, t.text)
+    } else {
+        (disabled::fill(), disabled::border(), disabled::text())
+    };
+    let el = rune::el()
         .key("identity-export-dialog-button")
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
-        .fill(theme::current_theme().control_track)
-        .border(1.0, theme::current_theme().card_border)
+        .fill(fill)
+        .border(1.0, border)
         .child(
             text(format!("Export Selected .{extension}"))
                 .font(type_::LABEL)
-                .color(theme::current_theme().text),
+                .color(text_color),
         )
         .on_press(move |s: &mut AppState, tx: &mut rune::Tx| {
             let Some(id) = s
@@ -228,7 +235,8 @@ fn export_from_dialog(
                         Some(format!("Export dialog failed: {err}"));
                 }
             });
-        })
+        });
+    disabled::apply(el, !enabled)
 }
 
 fn import_from_dialog() -> El {

@@ -6,7 +6,7 @@ use rune::{Align, El, col, el, icon, row, text, text_input};
 use super::super::super::super::theme;
 use super::super::super::super::{AppState, UiAction};
 use super::super::super::icons;
-use super::controls::{primary_button, secondary_button, space};
+use super::controls::{primary_button, secondary_button, secondary_button_enabled, space};
 
 pub(super) fn header(s: &AppState) -> El {
     let t = theme::current_theme();
@@ -157,10 +157,11 @@ pub(super) fn render_footer(s: &AppState) -> El {
                 .gap(space(tok::space::S2))
                 .items_center()
                 .flex_wrap()
-                .child(secondary_button(
+                .child(secondary_button_enabled(
                     "settings-reset-button",
                     "Discard Changes",
                     UiAction::ResetSettingsDraft,
+                    panel.dirty || panel.save_error.is_some() || panel.draft != s.settings,
                 ))
                 .child(secondary_button(
                     "settings-close-button",

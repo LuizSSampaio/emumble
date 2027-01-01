@@ -9,7 +9,9 @@ use rune::tok;
 use rune::{El, ScrollSpec, col, row};
 
 use super::super::super::{AppState, UiAction};
-use super::super::widgets::{button, choice_button, line, popup_shell, primary_button};
+use super::super::widgets::{
+    button, button_enabled, choice_button, line, popup_shell, primary_button_enabled,
+};
 
 pub(super) fn render(s: &AppState) -> Option<El> {
     if !s.share_picker.open {
@@ -103,10 +105,11 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         .min_w(0.0)
         .gap(theme::current_space(tok::space::S1))
         .flex_wrap()
-        .child(primary_button(
+        .child(primary_button_enabled(
             "share-start-button",
             "Start Sharing",
             UiAction::StartSharing,
+            native_selector || picker.selected_source.is_some(),
         ));
     if s.has_active_local_share() {
         actions = actions.child(button(
@@ -116,10 +119,11 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         ));
     }
     if !native_selector {
-        actions = actions.child(button(
+        actions = actions.child(button_enabled(
             "share-picker-refresh",
             "Refresh Displays",
             UiAction::RefreshCaptureSources,
+            !picker.loading,
         ));
     }
     actions = actions.child(button(

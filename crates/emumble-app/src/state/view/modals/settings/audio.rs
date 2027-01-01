@@ -6,7 +6,7 @@ use rune::{El, row, text};
 
 use super::super::super::super::theme;
 use super::super::super::super::{AppState, UiAction};
-use super::controls::{Filter, section, setting_row, space, update_button};
+use super::controls::{Filter, section, setting_row, space, update_button_enabled};
 
 mod device_picker;
 pub(crate) mod device_presentation;
@@ -59,7 +59,12 @@ fn output_rows(_s: &AppState, draft: &AppSettingsSnapshot, filter: &Filter) -> V
                 .key("settings-master-volume-controls")
                 .gap(space(tok::space::S1))
                 .items_center()
-                .child(update_button("settings-volume-down", "−", lower))
+                .child(update_button_enabled(
+                    "settings-volume-down",
+                    "−",
+                    lower,
+                    draft.audio.master_output_gain_millis > 0,
+                ))
                 .child(
                     text(format!(
                         "{:.0}%",
@@ -69,7 +74,12 @@ fn output_rows(_s: &AppState, draft: &AppSettingsSnapshot, filter: &Filter) -> V
                     .font(type_::MONO_CAPTION.mono())
                     .color(t.text),
                 )
-                .child(update_button("settings-volume-up", "+", higher)),
+                .child(update_button_enabled(
+                    "settings-volume-up",
+                    "+",
+                    higher,
+                    draft.audio.master_output_gain_millis < 2_000,
+                )),
         ),
         setting_row(
             "settings-loopback-section",

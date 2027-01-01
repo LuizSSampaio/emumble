@@ -10,7 +10,9 @@ mod editor_credentials;
 
 use super::super::super::super::{AppState, UiAction};
 use super::super::super::context_menu::attach_text_edit_menu;
-use super::super::super::widgets::{button, input_row, line, popup_shell, text_field};
+use super::super::super::widgets::{
+    button, button_enabled, input_row, line, popup_shell, text_field,
+};
 
 pub(super) fn render(s: &AppState) -> Option<El> {
     let editor = s.bookmark_editor.as_ref()?;
@@ -201,10 +203,13 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
             .flex_wrap()
-            .child(button(
+            .child(button_enabled(
                 "bookmark-editor-save",
                 "Save Bookmark",
                 UiAction::SaveBookmarkEditor,
+                !editor.host.trim().is_empty()
+                    && !editor.username.trim().is_empty()
+                    && editor.port > 0,
             ))
             .child(button(
                 "bookmark-editor-cancel",

@@ -1,33 +1,60 @@
 //! Button builders for the Rune shell views.
 
 use rune::tok::{self, type_};
-use rune::{Color, El, Icon, el, icon, text};
+use rune::{Color, El, el, text};
 
-use crate::state::view::icons;
+use super::disabled;
 use crate::state::{AppState, UiAction, theme};
 
-fn button_shell(key: &str, action: UiAction) -> El {
+fn button_shell(key: &str, action: UiAction, enabled: bool) -> El {
     let t = theme::current_theme();
+    let fill = if enabled {
+        t.control_track
+    } else {
+        disabled::fill()
+    };
+    let border = if enabled {
+        t.card_border
+    } else {
+        disabled::border()
+    };
     el().key(key.to_owned())
-        .min_w(0.0)
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
         .clip_rounded(tok::radius::SM)
-        .fill(t.control_track)
-        .border(1.0, t.card_border)
+        .fill(fill)
+        .border(1.0, border)
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
         })
 }
 
+fn label_color(enabled: bool) -> Color {
+    if enabled {
+        theme::current_theme().text
+    } else {
+        disabled::text()
+    }
+}
+
 pub(crate) fn button(key: &str, label: impl Into<String>, action: UiAction) -> El {
-    button_shell(key, action).child(
+    button_enabled(key, label, action, true)
+}
+
+pub(crate) fn button_enabled(
+    key: &str,
+    label: impl Into<String>,
+    action: UiAction,
+    enabled: bool,
+) -> El {
+    let el = button_shell(key, action, enabled).child(
         text(label.into())
             .font(type_::LABEL)
-            .color(theme::current_theme().text)
+            .color(label_color(enabled))
             .truncate(),
-    )
+    );
+    disabled::apply(el, !enabled)
 }
 
 pub(crate) fn choice_button(
@@ -36,152 +63,101 @@ pub(crate) fn choice_button(
     selected: bool,
     action: UiAction,
 ) -> El {
+    choice_button_enabled(key, label, selected, action, true)
+}
+
+fn choice_button_enabled(
+    key: &str,
+    label: impl Into<String>,
+    selected: bool,
+    action: UiAction,
+    enabled: bool,
+) -> El {
     let t = theme::current_theme();
     let accent = theme::current_accent(4);
     let label = label.into();
-    el().key(key.to_owned())
+    let fill = if !enabled {
+        disabled::fill()
+    } else if selected {
+        accent
+    } else {
+        t.control_track
+    };
+    let border = if !enabled {
+        disabled::border()
+    } else if selected {
+        accent
+    } else {
+        t.card_border
+    };
+    let text_color = if !enabled {
+        disabled::text()
+    } else if selected {
+        Color::WHITE
+    } else {
+        t.text
+    };
+    let el = el()
+        .key(key.to_owned())
         .role("button")
         .label(label.clone())
-        .min_w(0.0)
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
         .clip_rounded(tok::radius::SM)
-        .fill(if selected { accent } else { t.control_track })
-        .border(1.0, if selected { accent } else { t.card_border })
-        .hover(if selected { accent } else { t.hover })
-        .press(t.press)
+        .fill(fill)
+        .border(1.0, border)
+        .hover(if enabled && selected {
+            accent
+        } else if enabled {
+            t.hover
+        } else {
+            fill
+        })
+        .press(if enabled { t.press } else { fill })
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
         })
-        .child(
-            text(label)
-                .font(type_::LABEL)
-                .color(if selected { Color::WHITE } else { t.text })
-                .truncate(),
-        )
+        .child(text(label).font(type_::LABEL).color(text_color).truncate());
+    disabled::apply(el, !enabled)
 }
 
-pub(crate) fn primary_button(key: &str, label: impl Into<String>, action: UiAction) -> El {
+pub(crate) fn primary_button_enabled(
+    key: &str,
+    label: impl Into<String>,
+    action: UiAction,
+    enabled: bool,
+) -> El {
     let accent = theme::current_accent(4);
     let label = label.into();
-    el().key(key.to_owned())
+    let fill = if enabled { accent } else { disabled::fill() };
+    let border = if enabled { accent } else { disabled::border() };
+    let text_color = if enabled {
+        Color::WHITE
+    } else {
+        disabled::text()
+    };
+    let el = el()
+        .key(key.to_owned())
         .role("button")
         .label(label.clone())
-        .min_w(0.0)
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
         .clip_rounded(tok::radius::SM)
-        .fill(accent)
-        .border(1.0, accent)
-        .hover(accent)
-        .press(accent)
+        .fill(fill)
+        .border(1.0, border)
+        .hover(fill)
+        .press(fill)
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
         })
-        .child(
-            text(label)
-                .font(type_::LABEL)
-                .color(Color::WHITE)
-                .truncate(),
-        )
+        .child(text(label).font(type_::LABEL).color(text_color).truncate());
+    disabled::apply(el, !enabled)
 }
 
-pub(crate) fn icon_button(
-    key: &str,
-    icon_key: &str,
-    label: impl Into<String>,
-    glyph: &'static Icon,
-    icon_color: Color,
-    action: UiAction,
-) -> El {
-    let label = label.into();
-    button_shell(key, action)
-        .gap(theme::current_space(tok::space::S1))
-        .items_center()
-        .child(
-            icon(glyph, 14.0)
-                .key(icon_key.to_owned())
-                .color(icon_color)
-                .shrink_by(0.0),
-        )
-        .child(
-            text(label.clone())
-                .font(type_::LABEL)
-                .color(theme::current_theme().text)
-                .truncate(),
-        )
-        .label(label)
-}
-
-pub(crate) fn icon_action(
-    key: &str,
-    icon_key: &str,
-    glyph: &'static Icon,
-    icon_color: Color,
-    action: UiAction,
-) -> El {
-    button_shell(key, action)
-        .shrink_by(0.0)
-        .items_center()
-        .justify_center()
-        .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
-}
-
-pub(crate) fn icon_hover_button(
-    key: &str,
-    icon_key: &str,
-    label: impl Into<String>,
-    glyph: &'static Icon,
-    icon_color: Color,
-    action: UiAction,
-) -> El {
-    let label = label.into();
-    icon_action(key, icon_key, glyph, icon_color, action)
-        .label(label.clone())
-        .help(label)
-}
-
-pub(crate) fn primary_icon_button(
-    key: &str,
-    icon_key: &str,
-    label: impl Into<String>,
-    glyph: &'static Icon,
-    action: UiAction,
-) -> El {
-    let label = label.into();
-    let accent = theme::current_accent(4);
-    button_shell(key, action)
-        .role("button")
-        .label(label.clone())
-        .fill(accent)
-        .border(1.0, accent)
-        .hover(accent)
-        .press(accent)
-        .gap(theme::current_space(tok::space::S1))
-        .items_center()
-        .child(
-            icon(glyph, 14.0)
-                .key(icon_key.to_owned())
-                .color(Color::WHITE)
-                .shrink_by(0.0),
-        )
-        .child(
-            text(label)
-                .font(type_::LABEL)
-                .color(Color::WHITE)
-                .truncate(),
-        )
-}
-
-pub(crate) fn close_button(key: &str, action: UiAction) -> El {
-    icon_button(
-        key,
-        &format!("{key}-icon"),
-        "Close",
-        &icons::CLOSE,
-        theme::current_accent(2),
-        action,
-    )
-}
+mod icons;
+pub(crate) use icons::{
+    close_button, icon_action_enabled, icon_button, icon_button_enabled, icon_hover_button,
+    icon_hover_button_enabled, primary_icon_button, primary_icon_button_enabled,
+};

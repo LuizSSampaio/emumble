@@ -6,7 +6,10 @@ use rune::{El, row, text};
 
 use super::super::super::super::theme;
 use super::super::super::super::{AppState, SettingsTab, UiAction};
-use super::controls::{Filter, secondary_button, section, setting_row, space, update_choice};
+use super::controls::{
+    Filter, choice_button_enabled, secondary_button, secondary_button_enabled, section,
+    setting_row, space,
+};
 
 pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     let draft = s.settings_panel.draft.clone();
@@ -82,16 +85,21 @@ fn shortcut_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>
                         .font(type_::MONO_CAPTION.mono())
                         .color(t.text_secondary),
                 )
-                .child(update_choice(
-                    "settings-ui-mute-shortcut-bind",
-                    "Bind Ctrl+M",
-                    draft.ui.mute_shortcut.as_deref() == Some("Ctrl+M"),
-                    mute_next,
-                ))
-                .child(secondary_button(
+                .child({
+                    let bound = draft.ui.mute_shortcut.as_deref() == Some("Ctrl+M");
+                    choice_button_enabled(
+                        "settings-ui-mute-shortcut-bind",
+                        "Bind Ctrl+M",
+                        bound,
+                        UiAction::UpdateSettingsDraft(Box::new(mute_next)),
+                        !bound,
+                    )
+                })
+                .child(secondary_button_enabled(
                     "settings-ui-mute-shortcut-clear",
                     "Clear",
                     UiAction::UpdateSettingsDraft(Box::new(clear_mute)),
+                    draft.ui.mute_shortcut.is_some(),
                 )),
         ),
         setting_row(
@@ -112,16 +120,21 @@ fn shortcut_rows(draft: &AppSettingsSnapshot, filter: &Filter) -> Vec<Option<El>
                         .font(type_::MONO_CAPTION.mono())
                         .color(t.text_secondary),
                 )
-                .child(update_choice(
-                    "settings-ui-deafen-shortcut-bind",
-                    "Bind Ctrl+D",
-                    draft.ui.deafen_shortcut.as_deref() == Some("Ctrl+D"),
-                    deafen_next,
-                ))
-                .child(secondary_button(
+                .child({
+                    let bound = draft.ui.deafen_shortcut.as_deref() == Some("Ctrl+D");
+                    choice_button_enabled(
+                        "settings-ui-deafen-shortcut-bind",
+                        "Bind Ctrl+D",
+                        bound,
+                        UiAction::UpdateSettingsDraft(Box::new(deafen_next)),
+                        !bound,
+                    )
+                })
+                .child(secondary_button_enabled(
                     "settings-ui-deafen-shortcut-clear",
                     "Clear",
                     UiAction::UpdateSettingsDraft(Box::new(clear_deafen)),
+                    draft.ui.deafen_shortcut.is_some(),
                 )),
         ),
     ]

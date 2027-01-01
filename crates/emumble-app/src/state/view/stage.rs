@@ -12,7 +12,7 @@ use rune::{El, ScrollSpec, col, row, text};
 use super::super::models::grid_dimensions;
 use super::super::{AppState, StageLayout, UiAction, VideoFramePresenter};
 use super::icons;
-use super::widgets::{icon_button, line};
+use super::widgets::{icon_button, icon_button_enabled, line};
 
 pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     let t = theme::current_theme();
@@ -36,21 +36,23 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
                 .gap(theme::current_space(tok::space::S1))
                 .items_center()
                 .flex_wrap()
-                .child(icon_button(
+                .child(icon_button_enabled(
                     "stage-layout-grid",
                     "stage-layout-grid-icon",
                     "Grid View",
                     &icons::GRID,
                     theme::current_accent(4),
                     UiAction::SetStageLayout(StageLayout::Grid),
+                    s.stage.layout != StageLayout::Grid,
                 ))
-                .child(icon_button(
+                .child(icon_button_enabled(
                     "stage-layout-focus",
                     "stage-layout-focus-icon",
                     "Focus View",
                     &icons::FOCUS,
                     theme::current_accent(0),
                     UiAction::SetStageLayout(StageLayout::Focus),
+                    s.stage.layout != StageLayout::Focus,
                 ))
                 .child(if s.stage.layout == StageLayout::Fullscreen {
                     icon_button(
@@ -246,13 +248,14 @@ fn render_focus(
         .gap(theme::current_space(tok::space::S1))
         .flex_wrap();
     for stream in streams {
-        strip = strip.child(icon_button(
+        strip = strip.child(icon_button_enabled(
             &format!("stage-focus-chip-{}", stream.stream_id),
             &format!("stage-focus-chip-{}-icon", stream.stream_id),
             stream.label.clone(),
             &icons::FOCUS,
             theme::current_accent(0),
             UiAction::FocusStream(stream.stream_id.clone()),
+            stream.stream_id != focused_id,
         ));
     }
     let main = streams

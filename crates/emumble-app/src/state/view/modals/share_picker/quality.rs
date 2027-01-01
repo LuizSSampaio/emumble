@@ -7,7 +7,7 @@ use rune::{El, row, text};
 
 use super::super::super::super::theme;
 use super::super::super::super::{AppState, UiAction};
-use super::super::super::widgets::{button, choice_button, line};
+use super::super::super::widgets::{button_enabled, choice_button, line};
 
 const BITRATE_STEP_KBPS: u32 = 500;
 
@@ -85,12 +85,13 @@ pub(super) fn render_quality(s: &AppState, body: &mut Vec<El>) {
                         .font(type_::LABEL)
                         .color(t.text_secondary),
                 )
-                .child(button(
+                .child(button_enabled(
                     "share-picker-bitrate-down",
                     "−",
                     UiAction::SetSharePreset(VdoPreset::Custom {
                         bitrate_kbps: lower,
                     }),
+                    bitrate_kbps > MIN_BITRATE_KBPS,
                 ))
                 .child(
                     text(format!("{bitrate_kbps} kbps"))
@@ -98,12 +99,13 @@ pub(super) fn render_quality(s: &AppState, body: &mut Vec<El>) {
                         .font(type_::MONO_CAPTION.mono())
                         .color(t.text),
                 )
-                .child(button(
+                .child(button_enabled(
                     "share-picker-bitrate-up",
                     "+",
                     UiAction::SetSharePreset(VdoPreset::Custom {
                         bitrate_kbps: higher,
                     }),
+                    bitrate_kbps < MAX_BITRATE_KBPS,
                 )),
         );
     }

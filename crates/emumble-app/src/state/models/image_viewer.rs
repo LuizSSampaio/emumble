@@ -114,6 +114,16 @@ impl ChatImageViewerState {
         self.zoom_milli > MIN_ZOOM_MILLI
     }
 
+    /// Returns `true` when resetting zoom or pan would change the view.
+    pub fn can_reset_zoom(&self) -> bool {
+        self.zoom_milli != DEFAULT_ZOOM_MILLI || self.pan_x_tenths != 0 || self.pan_y_tenths != 0
+    }
+
+    /// Returns `true` when resetting zoom, pan, and rotation would change the view.
+    pub fn can_reset_view(&self) -> bool {
+        self.can_reset_zoom() || self.rotation_quarters != 0 || self.rotate_gesture_tenths != 0
+    }
+
     pub fn rotation_quarters(&self) -> i32 {
         self.rotation_quarters
     }

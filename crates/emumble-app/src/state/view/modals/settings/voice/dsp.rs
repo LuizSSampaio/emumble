@@ -5,7 +5,7 @@ use rune::{El, row};
 
 use super::super::super::super::super::AppState;
 use super::super::controls::{
-    Filter, setting_row, space, toggle_control, update_button, value_text,
+    Filter, setting_row, space, toggle_control, update_button_enabled, value_text,
 };
 
 pub(super) fn vad_rows(
@@ -69,10 +69,11 @@ pub(super) fn vad_rows(
             row()
                 .gap(space(tok::space::S1))
                 .items_center()
-                .child(update_button(
+                .child(update_button_enabled(
                     "settings-vad-threshold-down",
                     "−",
                     threshold_lower,
+                    draft.audio.vad_threshold_centi_db > -9_600,
                 ))
                 .child(value_text(
                     "settings-vad-threshold-value",
@@ -81,10 +82,11 @@ pub(super) fn vad_rows(
                         f32::from(draft.audio.vad_threshold_centi_db) / 100.0
                     ),
                 ))
-                .child(update_button(
+                .child(update_button_enabled(
                     "settings-vad-threshold-up",
                     "+",
                     threshold_higher,
+                    draft.audio.vad_threshold_centi_db < 0,
                 )),
         ),
         setting_row(
@@ -96,12 +98,22 @@ pub(super) fn vad_rows(
             row()
                 .gap(space(tok::space::S1))
                 .items_center()
-                .child(update_button("settings-vad-hold-down", "−", hold_lower))
+                .child(update_button_enabled(
+                    "settings-vad-hold-down",
+                    "−",
+                    hold_lower,
+                    draft.audio.vad_hold_ms > 0,
+                ))
                 .child(value_text(
                     "settings-vad-hold-value",
                     format!("{} ms", draft.audio.vad_hold_ms),
                 ))
-                .child(update_button("settings-vad-hold-up", "+", hold_higher)),
+                .child(update_button_enabled(
+                    "settings-vad-hold-up",
+                    "+",
+                    hold_higher,
+                    draft.audio.vad_hold_ms < 5_000,
+                )),
         ),
         setting_row(
             "settings-vad-attack",
@@ -112,12 +124,22 @@ pub(super) fn vad_rows(
             row()
                 .gap(space(tok::space::S1))
                 .items_center()
-                .child(update_button("settings-vad-attack-down", "−", attack_lower))
+                .child(update_button_enabled(
+                    "settings-vad-attack-down",
+                    "−",
+                    attack_lower,
+                    draft.audio.vad_attack_ms > 0,
+                ))
                 .child(value_text(
                     "settings-vad-attack-value",
                     format!("{} ms", draft.audio.vad_attack_ms),
                 ))
-                .child(update_button("settings-vad-attack-up", "+", attack_higher)),
+                .child(update_button_enabled(
+                    "settings-vad-attack-up",
+                    "+",
+                    attack_higher,
+                    draft.audio.vad_attack_ms < 500,
+                )),
         ),
         setting_row(
             "settings-toggle-aec-row",

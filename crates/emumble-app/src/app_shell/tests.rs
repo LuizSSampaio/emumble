@@ -23,6 +23,7 @@ mod context_menu_chat_media;
 mod context_menu_surfaces;
 mod context_menu_text_inputs;
 mod debug_panels;
+mod disabled_buttons;
 mod helpers;
 mod icons;
 mod layout_customization;
