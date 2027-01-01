@@ -38,11 +38,17 @@ pub(crate) fn icon_button_enabled(
     let el = button_shell(key, action, enabled)
         .gap(theme::current_space(tok::space::S1))
         .items_center()
-        .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
+        .child(
+            icon(glyph, 14.0)
+                .key(icon_key.to_owned())
+                .color(icon_color)
+                .shrink_by(0.0),
+        )
         .child(
             text(label.clone())
                 .font(type_::LABEL)
-                .color(label_color(enabled)),
+                .color(label_color(enabled))
+                .truncate(),
         )
         .label(label);
     disabled::apply(el, !enabled)
@@ -74,6 +80,7 @@ fn icon_action_builder(
         disabled::color(icon_color)
     };
     button_shell(key, action, enabled)
+        .shrink_by(0.0)
         .items_center()
         .justify_center()
         .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
@@ -142,8 +149,13 @@ pub(crate) fn primary_icon_button_enabled(
         .press(fill)
         .gap(theme::current_space(tok::space::S1))
         .items_center()
-        .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(fg))
-        .child(text(label).font(type_::LABEL).color(fg));
+        .child(
+            icon(glyph, 14.0)
+                .key(icon_key.to_owned())
+                .color(fg)
+                .shrink_by(0.0),
+        )
+        .child(text(label).font(type_::LABEL).color(fg).truncate());
     disabled::apply(el, !enabled)
 }
 

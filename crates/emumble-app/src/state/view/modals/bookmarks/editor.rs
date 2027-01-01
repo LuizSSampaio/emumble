@@ -193,13 +193,16 @@ pub(super) fn render(s: &AppState) -> Option<El> {
                 .key("bookmark-editor-error")
                 .font(type_::LABEL)
                 .color(theme::current_accent(2))
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     body.push(
         row()
             .key("bookmark-editor-actions")
+            .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
+            .flex_wrap()
             .child(button_enabled(
                 "bookmark-editor-save",
                 "Save Bookmark",

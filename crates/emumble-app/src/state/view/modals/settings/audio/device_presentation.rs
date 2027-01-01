@@ -155,7 +155,7 @@ pub(crate) fn picker_option(
                         .key(format!("{key}-description"))
                         .font(type_::LABEL)
                         .color(t.text_secondary)
-                        .wrap(),
+                        .wrap_anywhere(),
                 ),
         );
     if let Some(label) = badge_label {

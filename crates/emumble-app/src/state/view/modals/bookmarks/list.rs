@@ -39,7 +39,10 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     body.push(
         row()
             .key("bookmarks-actions")
+            .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
+            .flex_wrap()
             .child(button(
                 "bookmark-add-button",
                 "Add Bookmark",
@@ -81,9 +84,11 @@ fn render_bookmark(s: &AppState, bookmark: &ServerBookmark, index: usize, count:
         col()
             .key(format!("bookmark-row-{id}"))
             .w_full()
+            .min_w(0.0)
             .gap(2.0)
             .padding(theme::current_space(tok::space::S2))
             .radius(tok::radius::SM)
+            .clip_rounded(tok::radius::SM)
             .fill(t.card)
             .border(1.0, t.card_border),
         super::super::super::super::ContextTarget::Bookmark(id.clone()),
@@ -126,7 +131,9 @@ fn render_bookmark(s: &AppState, bookmark: &ServerBookmark, index: usize, count:
         row()
             .key(format!("bookmark-actions-{id}"))
             .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
+            .flex_wrap()
             .child(button(
                 &format!("bookmark-edit-{id}"),
                 "Edit",
@@ -182,16 +189,20 @@ fn render_credential(
         row()
             .key(format!("bookmark-credential-{bookmark_id}-{index}"))
             .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
             .items_center()
             .padding(theme::current_space(tok::space::S1))
             .radius(tok::radius::SM)
+            .clip_rounded(tok::radius::SM)
             .fill(t.control_track)
             .child(
                 text(format!("{username} · {password_note}"))
                     .grow(1.0)
+                    .min_w(0.0)
                     .font(type_::LABEL)
-                    .color(t.text),
+                    .color(t.text)
+                    .truncate(),
             )
             .child(primary_icon_button(
                 &key,

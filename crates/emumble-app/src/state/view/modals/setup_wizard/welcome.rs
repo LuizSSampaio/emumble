@@ -57,7 +57,7 @@ pub(super) fn render() -> El {
                                 .key(format!("setup-wizard-welcome-step-{idx}-description"))
                                 .font(type_::LABEL)
                                 .color(t.text_secondary)
-                                .wrap(),
+                                .wrap_anywhere(),
                         ),
                 ),
         );

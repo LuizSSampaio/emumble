@@ -22,6 +22,7 @@ fn button_shell(key: &str, action: UiAction, enabled: bool) -> El {
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(fill)
         .border(1.0, border)
         .on_press(move |s: &mut AppState| {
@@ -50,7 +51,8 @@ pub(crate) fn button_enabled(
     let el = button_shell(key, action, enabled).child(
         text(label.into())
             .font(type_::LABEL)
-            .color(label_color(enabled)),
+            .color(label_color(enabled))
+            .truncate(),
     );
     disabled::apply(el, !enabled)
 }
@@ -102,6 +104,7 @@ fn choice_button_enabled(
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(fill)
         .border(1.0, border)
         .hover(if enabled && selected {
@@ -115,7 +118,7 @@ fn choice_button_enabled(
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
         })
-        .child(text(label).font(type_::LABEL).color(text_color));
+        .child(text(label).font(type_::LABEL).color(text_color).truncate());
     disabled::apply(el, !enabled)
 }
 
@@ -141,6 +144,7 @@ pub(crate) fn primary_button_enabled(
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(fill)
         .border(1.0, border)
         .hover(fill)
@@ -148,7 +152,7 @@ pub(crate) fn primary_button_enabled(
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
         })
-        .child(text(label).font(type_::LABEL).color(text_color));
+        .child(text(label).font(type_::LABEL).color(text_color).truncate());
     disabled::apply(el, !enabled)
 }
 

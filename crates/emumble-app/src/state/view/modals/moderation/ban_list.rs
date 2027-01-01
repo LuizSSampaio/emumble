@@ -34,9 +34,10 @@ pub(super) fn render(s: &AppState) -> El {
             row()
                 .key(format!("ban-entry-row-{idx}"))
                 .w_full()
+                .min_w(0.0)
                 .items_center()
                 .gap(4.0)
-                .child(entry_el)
+                .child(entry_el.grow(1.0).min_w(0.0))
                 .child(button(
                     &format!("ban-entry-remove-{idx}"),
                     "Remove",
@@ -54,7 +55,10 @@ pub(super) fn render(s: &AppState) -> El {
         rows,
         row()
             .key("ban-list-actions")
+            .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
+            .flex_wrap()
             .child(button(
                 "ban-list-query",
                 "Refresh Ban List",

@@ -84,9 +84,11 @@ pub(crate) fn section(
     let mut card = col()
         .key(key)
         .w_full()
+        .min_w(0.0)
         .padding(space(tok::space::S3))
         .gap(space(tok::space::S1))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
@@ -136,7 +138,8 @@ pub(crate) fn setting_row(
             text(label.to_owned())
                 .key(format!("{key}-label"))
                 .font(type_::LABEL)
-                .color(t.text),
+                .color(t.text)
+                .truncate(),
         );
     if !description.is_empty() {
         info = info.child(
@@ -144,16 +147,18 @@ pub(crate) fn setting_row(
                 .key(format!("{key}-description"))
                 .font(type_::LABEL)
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     Some(
         row()
             .key(key)
             .w_full()
+            .min_w(0.0)
             .gap(space(tok::space::S2))
             .items_center()
             .justify_between()
+            .flex_wrap()
             .px(space(tok::space::S1))
             .py(space(tok::space::S2))
             .child(info)

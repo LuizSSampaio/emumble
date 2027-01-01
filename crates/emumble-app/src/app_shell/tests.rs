@@ -6,6 +6,7 @@ mod advanced_settings;
 mod appearance;
 mod audio_picker;
 mod bookmarks;
+mod box_bounds;
 mod channel_tree;
 mod chat;
 mod chat_channel;

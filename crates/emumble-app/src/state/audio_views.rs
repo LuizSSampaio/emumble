@@ -109,9 +109,11 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
     let mut card = col()
         .key("audio-panel-card")
         .w_full()
+        .min_w(0.0)
         .padding(theme::current_space(tok::space::S3))
         .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(header)
@@ -120,7 +122,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
                 .key("audio-input-meter-label")
                 .font(type_::LABEL)
                 .color(t.text)
-                .wrap(),
+                .wrap_anywhere(),
         )
         .child(meter_bar(
             "audio-input-meter-bar",
@@ -137,7 +139,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
                 .key("audio-output-meter-label")
                 .font(type_::LABEL)
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         )
         .child(meter_bar(
             "audio-output-meter-bar",
@@ -156,7 +158,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
             } else {
                 t.text_secondary
             })
-            .wrap(),
+            .wrap_anywhere(),
     );
 
     let device_line = format!(
@@ -197,7 +199,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
                 } else {
                     t.text_secondary
                 })
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
 
@@ -214,7 +216,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
                 .key("audio-mixer-summary")
                 .font(type_::LABEL)
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         );
         for (idx, spk) in mixer.speakers.iter().take(6).enumerate() {
             let spk_line = format!(
@@ -234,7 +236,7 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
                     } else {
                         t.text_secondary
                     })
-                    .wrap(),
+                    .wrap_anywhere(),
             );
         }
     }

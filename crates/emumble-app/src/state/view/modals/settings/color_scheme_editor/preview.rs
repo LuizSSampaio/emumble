@@ -135,7 +135,7 @@ pub(super) fn contrast_row(editor: &ColorSchemeEditorState) -> El {
             .key(format!("color-scheme-editor-contrast-{output}"))
             .font(type_::LABEL)
             .color(color)
-            .wrap()
+            .wrap_anywhere()
     };
     col()
         .key("color-scheme-editor-contrast")

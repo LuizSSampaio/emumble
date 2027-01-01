@@ -60,16 +60,20 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             row()
                 .key(format!("identity-row-{id}"))
                 .w_full()
+                .min_w(0.0)
                 .gap(theme::current_space(tok::space::S1))
                 .items_center()
+                .flex_wrap()
                 .padding(theme::current_space(tok::space::S2))
                 .radius(tok::radius::SM)
+                .clip_rounded(tok::radius::SM)
                 .fill(t.control_track),
             super::super::super::ContextTarget::Identity(id.clone()),
         )
         .child(
             col()
                 .grow(1.0)
+                .min_w(0.0)
                 .gap(2.0)
                 .selection_group(true)
                 .child(line(
@@ -138,7 +142,10 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             ))
             .child(
                 row()
+                    .w_full()
+                    .min_w(0.0)
                     .gap(theme::current_space(tok::space::S1))
+                    .flex_wrap()
                     .child(button(
                         "identity-generate-button",
                         "Generate New Certificate",
@@ -181,28 +188,22 @@ fn export_from_dialog(
         IdentityFormatDto::Pkcs12 => "p12",
     };
     let t = theme::current_theme();
+    let (fill, border, text_color) = if enabled {
+        (t.control_track, t.card_border, t.text)
+    } else {
+        (disabled::fill(), disabled::border(), disabled::text())
+    };
     let el = rune::el()
         .key("identity-export-dialog-button")
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
-        .fill(if enabled {
-            t.control_track
-        } else {
-            disabled::fill()
-        })
-        .border(
-            1.0,
-            if enabled {
-                t.card_border
-            } else {
-                disabled::border()
-            },
-        )
+        .fill(fill)
+        .border(1.0, border)
         .child(
             text(format!("Export Selected .{extension}"))
                 .font(type_::LABEL)
-                .color(if enabled { t.text } else { disabled::text() }),
+                .color(text_color),
         )
         .on_press(move |s: &mut AppState, tx: &mut rune::Tx| {
             let Some(id) = s

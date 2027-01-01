@@ -111,7 +111,7 @@ fn mode_card(
                         .key(format!("setup-wizard-mode-{key}-description"))
                         .font(type_::LABEL)
                         .color(t.text_secondary)
-                        .wrap(),
+                        .wrap_anywhere(),
                 ),
         );
     if selected {

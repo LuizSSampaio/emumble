@@ -109,10 +109,12 @@ pub(super) fn render_credential_row(idx: usize, credential: &BookmarkCredentialD
     row()
         .key(format!("bookmark-editor-credential-{idx}"))
         .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S1))
         .items_end()
-        .child(col().grow(1.0).gap(2.0).child(username))
-        .child(col().grow(1.0).gap(2.0).child(password))
+        .flex_wrap()
+        .child(col().grow(1.0).min_w(0.0).gap(2.0).child(username))
+        .child(col().grow(1.0).min_w(0.0).gap(2.0).child(password))
         .child(button(
             &format!("bookmark-editor-credential-remove-{idx}"),
             "Remove",

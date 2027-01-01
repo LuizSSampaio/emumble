@@ -11,16 +11,20 @@ pub(super) use buttons::{
 
 use super::super::theme;
 use rune::tok::{self, type_};
-use rune::{Color, El, Icon, TextEdit, Tx, col, el, icon, row, text, text_input};
+use rune::{Color, El, Icon, ScrollSpec, TextEdit, Tx, col, el, icon, row, text, text_input};
 
 use crate::state::{AppState, UiAction};
 
 fn badge_shell(key: &str, color: Color, fill: Color) -> El {
     row()
         .key(key.to_owned())
+        .min_w(0.0)
+        .max_w_full()
+        .shrink()
         .px(theme::current_space(tok::space::S2))
         .py(2.0)
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(fill)
         .border(1.0, color)
 }
@@ -29,7 +33,8 @@ pub(super) fn badge(key: &str, label: impl Into<String>, color: Color, fill: Col
     badge_shell(key, color, fill).child(
         text(label.into())
             .font(type_::MONO_CAPTION.mono())
-            .color(color),
+            .color(color)
+            .truncate(),
     )
 }
 
@@ -43,11 +48,17 @@ pub(super) fn icon_badge(
     badge_shell(key, color, fill)
         .gap(4.0)
         .items_center()
-        .child(icon(glyph, 12.0).key(format!("{key}-icon")).color(color))
+        .child(
+            icon(glyph, 12.0)
+                .key(format!("{key}-icon"))
+                .color(color)
+                .shrink_by(0.0),
+        )
         .child(
             text(label.into())
                 .font(type_::MONO_CAPTION.mono())
-                .color(color),
+                .color(color)
+                .truncate(),
         )
 }
 
@@ -56,15 +67,18 @@ pub(super) fn card(key: &str, title: impl Into<String>, children: Vec<El>) -> El
     let mut card = col()
         .key(key.to_owned())
         .w_full()
+        .min_w(0.0)
         .padding(theme::current_space(tok::space::S3))
         .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
             text(title.into())
                 .font(type_::SECTION)
-                .color(t.text_secondary),
+                .color(t.text_secondary)
+                .truncate(),
         );
     for child in children {
         card = card.child(child);
@@ -78,39 +92,60 @@ pub(super) fn line(key: &str, label: impl Into<String>, secondary: bool) -> El {
         .key(key.to_owned())
         .font(type_::LABEL)
         .color(if secondary { t.text_secondary } else { t.text })
-        .wrap()
+        .wrap_anywhere()
 }
 
-fn modal_content(key: &str, title: &str, body: Vec<El>, close_action: UiAction) -> El {
+fn modal_content(
+    key: &str,
+    title: &str,
+    body: Vec<El>,
+    close_action: UiAction,
+    scroll_body: bool,
+) -> El {
     let t = theme::current_theme();
-    let mut content = col()
+    let mut body_col = col()
+        .key(format!("{key}-body"))
+        .w_full()
+        .min_w(0.0)
+        .min_h(0.0)
+        .gap(theme::current_space(tok::space::S2));
+    if scroll_body {
+        body_col = body_col.grow(1.0).scroll(ScrollSpec::default());
+    }
+    for item in body {
+        body_col = body_col.child(item);
+    }
+    col()
         .key(key.to_owned())
+        .min_w(0.0)
+        .min_h(0.0)
         .padding(theme::current_space(tok::space::S6))
         .gap(theme::current_space(tok::space::S2))
         .radius(tok::radius::LG)
+        .clip_rounded(tok::radius::LG)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
             row()
                 .w_full()
+                .min_w(0.0)
+                .gap(theme::current_space(tok::space::S2))
                 .items_center()
                 .justify_between()
                 .child(
                     text(title.to_owned())
                         .key(format!("{key}-title"))
                         .font(type_::TITLE)
-                        .color(t.text),
+                        .color(t.text)
+                        .truncate(),
                 )
                 .child(close_button(&format!("{key}-close"), close_action)),
-        );
-    for item in body {
-        content = content.child(item);
-    }
-    content
+        )
+        .child(body_col)
 }
 
 pub(super) fn modal_shell(key: &str, title: &str, body: Vec<El>, close_action: UiAction) -> El {
-    modal_content(key, title, body, close_action).w_full()
+    modal_content(key, title, body, close_action, false).w_full()
 }
 
 pub(super) fn popup_shell(
@@ -123,10 +158,12 @@ pub(super) fn popup_shell(
     let t = theme::current_theme();
     let close_for_modal = close_action.clone();
     let close_for_escape = close_action.clone();
-    let dialog = modal_content(key, title, body, close_action)
+    let dialog = modal_content(key, title, body, close_action, true)
         .role("dialog")
         .w(640.0)
-        .max_h(670.0)
+        .max_w_frac(0.94)
+        .h(670.0)
+        .max_h_frac(0.90)
         .shadow(16.0, 32.0, t.shadow)
         .modal_tx(true, move |s: &mut AppState, _tx: &mut Tx| {
             s.dispatch(close_for_modal.clone());
@@ -191,7 +228,8 @@ pub(super) fn input_row(key: &str, label: &str, field: El) -> El {
         .child(
             text(label.to_owned())
                 .font(type_::LABEL)
-                .color(t.text_secondary),
+                .color(t.text_secondary)
+                .truncate(),
         )
         .child(field)
 }

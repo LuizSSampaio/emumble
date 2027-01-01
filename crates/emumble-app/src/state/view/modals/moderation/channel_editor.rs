@@ -146,7 +146,10 @@ pub(super) fn render(editor: &ChannelEditorState) -> El {
     body.push(
         row()
             .key("channel-editor-actions")
+            .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
+            .flex_wrap()
             .child(button(
                 "channel-editor-save",
                 if editor.editing_channel.is_some() {

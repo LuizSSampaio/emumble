@@ -240,19 +240,29 @@ fn render_item(
         .role("menuitem")
         .label(label.clone())
         .w_full()
+        .min_w(0.0)
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .gap(theme::current_space(tok::space::S1))
         .items_center()
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(fill)
         .border(1.0, border)
         .child(
             icon(glyph, 14.0)
                 .key(format!("{key}-icon"))
-                .color(icon_color),
+                .color(icon_color)
+                .shrink_by(0.0),
         )
-        .child(text(label).font(type_::LABEL).color(text_color));
+        .child(
+            text(label)
+                .grow(1.0)
+                .min_w(0.0)
+                .font(type_::LABEL)
+                .color(text_color)
+                .truncate(),
+        );
     if checked || shortcut.is_some() {
         item = item.child(spacer());
     }
@@ -260,7 +270,8 @@ fn render_item(
         item = item.child(
             icon(&icons::CHECK, 12.0)
                 .key(format!("{key}-check"))
-                .color(theme::current_accent(4)),
+                .color(theme::current_accent(4))
+                .shrink_by(0.0),
         );
     }
     if let Some(hint) = shortcut {
@@ -268,7 +279,8 @@ fn render_item(
             text(hint)
                 .key(format!("{key}-shortcut"))
                 .font(type_::MONO_CAPTION.mono())
-                .color(t.text_secondary),
+                .color(t.text_secondary)
+                .shrink_by(0.0),
         );
     }
     if let Some(handler) = on_press.filter(|_| enabled) {

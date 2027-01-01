@@ -29,10 +29,13 @@ pub(super) fn live_stream_strip(s: &AppState) -> Option<El> {
     let mut strip = row()
         .key("live-in-channel-strip")
         .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S1))
         .items_center()
+        .flex_wrap()
         .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(t.control_track)
         .child(
             row()
@@ -169,8 +172,11 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
 
     let mut actions = row()
         .key(format!("stream-card-actions-{sid}"))
+        .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S1))
-        .items_center();
+        .items_center()
+        .flex_wrap();
     if stream.local_owned {
         actions = actions.child(icon_button(
             &format!("stream-card-stop-share-{sid}"),
@@ -232,6 +238,7 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
                 false,
             )
             .w(150.0)
+            .max_w_full()
             .on_edit(move |s: &mut AppState| s.chat.password_edit_mut(&sid_edit))
             .on_input_change(move |s: &mut AppState, _tx| {
                 s.chat.sync_password_from_edit(&sid_change);

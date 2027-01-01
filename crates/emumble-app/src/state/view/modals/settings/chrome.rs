@@ -13,9 +13,11 @@ pub(super) fn header(s: &AppState) -> El {
     row()
         .key("settings-header")
         .w_full()
+        .min_w(0.0)
         .gap(space(tok::space::S3))
         .items_center()
         .justify_between()
+        .flex_wrap()
         .px(space(24.0))
         .py(space(16.0))
         .child(
@@ -27,13 +29,15 @@ pub(super) fn header(s: &AppState) -> El {
                     text("Settings")
                         .key("settings-modal-title")
                         .font(type_::TITLE)
-                        .color(t.text),
+                        .color(t.text)
+                        .truncate(),
                 )
                 .child(
                     text("Personalize emumble and tune how you sound, look, and connect")
                         .key("settings-modal-subtitle")
                         .font(type_::LABEL)
-                        .color(t.text_secondary),
+                        .color(t.text_secondary)
+                        .wrap_anywhere(),
                 ),
         )
         .child(header_controls(s))
@@ -60,6 +64,8 @@ pub(super) fn header_controls(s: &AppState) -> El {
     let mut box_el = row()
         .key("settings-search-box")
         .w(300.0)
+        .max_w_full()
+        .min_w(0.0)
         .h(34.0)
         .items_center()
         .gap(space(tok::space::S1))
@@ -83,8 +89,10 @@ pub(super) fn header_controls(s: &AppState) -> El {
     row()
         .key("settings-header-actions")
         .shrink()
+        .min_w(0.0)
         .gap(space(tok::space::S2))
         .items_center()
+        .flex_wrap()
         .child(box_el)
         .child(secondary_button(
             "settings-close-x-button",
@@ -101,6 +109,7 @@ pub(super) fn render_footer(s: &AppState) -> El {
             .key("settings-save-error")
             .font(type_::LABEL)
             .color(theme::current_accent(2))
+            .wrap_anywhere()
     } else if panel.dirty {
         row()
             .gap(space(tok::space::S1))
@@ -135,15 +144,19 @@ pub(super) fn render_footer(s: &AppState) -> El {
     row()
         .key("settings-actions")
         .w_full()
+        .min_w(0.0)
         .px(space(24.0))
         .py(space(16.0))
         .items_center()
         .justify_between()
+        .flex_wrap()
         .child(status)
         .child(
             row()
+                .min_w(0.0)
                 .gap(space(tok::space::S2))
                 .items_center()
+                .flex_wrap()
                 .child(secondary_button_enabled(
                     "settings-reset-button",
                     "Discard Changes",

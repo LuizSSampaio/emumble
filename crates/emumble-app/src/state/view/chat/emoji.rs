@@ -57,6 +57,7 @@ pub(super) fn render_picker() -> El {
         .gap(theme::current_space(tok::space::S1))
         .padding(theme::current_space(tok::space::S2))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .shadow(8.0, 24.0, t.shadow)
@@ -69,7 +70,10 @@ pub(super) fn render_picker() -> El {
     for chunk in EMOJIS.chunks(COLUMNS) {
         let mut grid_row = row()
             .key(format!("chat-emoji-row-{}", picker_row_key(chunk)))
-            .gap(theme::current_space(tok::space::S1));
+            .w_full()
+            .min_w(0.0)
+            .gap(theme::current_space(tok::space::S1))
+            .flex_wrap();
         for &(name, emoji) in chunk {
             grid_row = grid_row.child(emoji_button(name, emoji));
         }

@@ -149,6 +149,6 @@ fn status_row(status: &UpdateStatusDto) -> El {
                 .key("settings-updates-status")
                 .font(type_::LABEL)
                 .color(color)
-                .wrap(),
+                .wrap_anywhere(),
         )
 }

@@ -50,7 +50,7 @@ pub(super) fn section(s: &AppState, filter: &Filter) -> Option<El> {
                 .key("color-scheme-editor-error")
                 .font(type_::LABEL)
                 .color(theme::current_accent(2))
-                .wrap(),
+                .wrap_anywhere(),
         ));
     }
     rows.push(Some(actions_row(editor)));

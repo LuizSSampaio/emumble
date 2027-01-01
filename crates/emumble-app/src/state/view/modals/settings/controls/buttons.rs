@@ -53,9 +53,11 @@ pub(crate) fn choice_button_enabled(
         .key(key.to_owned())
         .role("button")
         .label(label.clone())
+        .min_w(0.0)
         .px(space(tok::space::S3))
         .py(space(tok::space::S1))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(fill)
         .border(1.0, border)
         .hover(if enabled && selected {
@@ -69,7 +71,7 @@ pub(crate) fn choice_button_enabled(
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
         })
-        .child(text(label).font(type_::LABEL).color(text_color));
+        .child(text(label).font(type_::LABEL).color(text_color).truncate());
     disabled::apply(el, !enabled)
 }
 

@@ -33,9 +33,11 @@ pub(super) fn render(s: &AppState) -> El {
     let mut panel = col()
         .key("chat-panel")
         .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S2))
         .padding(theme::current_space(tok::space::S3))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
@@ -70,7 +72,10 @@ fn render_tabs(s: &AppState) -> El {
     let t = theme::current_theme();
     let mut tabs = row()
         .key("chat-tabs")
-        .gap(theme::current_space(tok::space::S1));
+        .w_full()
+        .min_w(0.0)
+        .gap(theme::current_space(tok::space::S1))
+        .flex_wrap();
     for tab in s.available_chat_tabs() {
         let label = tab_label(s, &tab);
         let unread = s.chat.unread_for(&tab);
@@ -86,10 +91,12 @@ fn render_tabs(s: &AppState) -> El {
         let mut chip = super::context_menu::attach(
             row()
                 .key(format!("chat-tab-{key}"))
+                .min_w(0.0)
                 .gap(theme::current_space(tok::space::S1))
                 .items_center()
                 .padding(theme::current_space(tok::space::S1))
                 .radius(tok::radius::SM)
+                .clip_rounded(tok::radius::SM)
                 .fill(if active { t.control_track } else { t.card })
                 .border(
                     1.0,
@@ -104,7 +111,7 @@ fn render_tabs(s: &AppState) -> El {
                         .key(format!("chat-tab-{key}-icon"))
                         .color(tab_color),
                 )
-                .child(text(label).font(type_::LABEL).color(t.text))
+                .child(text(label).font(type_::LABEL).color(t.text).truncate())
                 .on_press(move |s: &mut AppState| {
                     s.dispatch(UiAction::SwitchChatTab(tab_for_press.clone()));
                 }),
@@ -130,6 +137,7 @@ fn render_message_list(s: &AppState) -> El {
             .key("chat-messages")
             .w_full()
             .grow(1.0)
+            .min_w(0.0)
             .min_h(0.0)
             .gap(theme::current_space(tok::space::S1))
             .scroll(rune::ScrollSpec::stick_bottom())

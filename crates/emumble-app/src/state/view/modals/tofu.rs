@@ -65,7 +65,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             .key("tofu-mismatch")
             .font(type_::LABEL)
             .color(theme::current_accent(2))
-            .wrap(),
+            .wrap_anywhere(),
         );
     }
     children.push(
@@ -93,9 +93,11 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         col()
             .key("tofu-card")
             .w_full()
+            .min_w(0.0)
             .padding(theme::current_space(tok::space::S3))
             .gap(theme::current_space(tok::space::S1))
             .radius(tok::radius::MD)
+            .clip_rounded(tok::radius::MD)
             .fill(t.card)
             .border(1.0, theme::current_accent(3))
             .child(

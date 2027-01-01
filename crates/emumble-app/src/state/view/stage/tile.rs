@@ -41,10 +41,11 @@ pub(super) fn render_tile(
         col()
             .key(format!("stream-tile-{sid}"))
             .grow(1.0)
-            .min_w(240.0)
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
             .padding(theme::current_space(tok::space::S2))
             .radius(tok::radius::SM)
+            .clip_rounded(tok::radius::SM)
             .fill(t.control_track)
             .border(
                 1.0,
@@ -59,13 +60,18 @@ pub(super) fn render_tile(
     .child(
         row()
             .w_full()
+            .min_w(0.0)
+            .gap(theme::current_space(tok::space::S1))
             .items_center()
             .justify_between()
             .child(
                 text(title)
                     .key(format!("stream-sharer-{sid}"))
+                    .grow(1.0)
+                    .min_w(0.0)
                     .font(type_::LABEL)
-                    .color(t.text),
+                    .color(t.text)
+                    .truncate(),
             )
             .child(icon_badge(
                 &format!("stream-state-{sid}"),
@@ -96,8 +102,11 @@ pub(super) fn render_tile(
             Some(pixels) => {
                 tile = tile.child(
                     el().key(format!("video-frame-{sid}"))
-                        .size(size.0, size.1)
+                        .w_full()
+                        .max_w(size.0)
+                        .h(size.1)
                         .radius(tok::radius::SM)
+                        .clip_rounded(tok::radius::SM)
                         .pixels_fit(pixels, SurfaceFit::Fit),
                 );
             }
@@ -110,12 +119,21 @@ pub(super) fn render_tile(
                 tile = tile.child(
                     col()
                         .key(format!("video-frame-placeholder-{sid}"))
-                        .size(size.0, size.1)
+                        .w_full()
+                        .max_w(size.0)
+                        .h(size.1)
+                        .min_w(0.0)
                         .items_center()
                         .justify_center()
                         .radius(tok::radius::SM)
+                        .clip_rounded(tok::radius::SM)
                         .fill(t.card)
-                        .child(text(placeholder).font(type_::LABEL).color(t.text_secondary)),
+                        .child(
+                            text(placeholder)
+                                .font(type_::LABEL)
+                                .color(t.text_secondary)
+                                .wrap_anywhere(),
+                        ),
                 );
             }
         }
@@ -129,7 +147,7 @@ pub(super) fn render_tile(
                 .key(format!("stream-stats-{sid}"))
                 .font(type_::MONO_CAPTION.mono())
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
 
@@ -197,11 +215,15 @@ fn render_paused_preview(
     };
     let mut box_el = col()
         .key(format!("video-frame-paused-{sid}"))
-        .size(size.0, size.1)
+        .w_full()
+        .max_w(size.0)
+        .h(size.1)
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S2))
         .items_center()
         .justify_center()
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(t.card)
         .child(
             text(label)
@@ -213,7 +235,7 @@ fn render_paused_preview(
             text("Your screen is still being shared to viewers.")
                 .font(type_::LABEL)
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         );
     if manually_paused {
         box_el = box_el.child(icon_button(
