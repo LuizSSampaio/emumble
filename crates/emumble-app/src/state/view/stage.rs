@@ -151,6 +151,7 @@ fn watched_streams(s: &AppState) -> Vec<VdoStreamInfoDto> {
                     video_codec: None,
                     width: None,
                     height: None,
+                    generation: None,
                 },
             }
         })

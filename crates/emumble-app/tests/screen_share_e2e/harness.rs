@@ -185,13 +185,18 @@ impl Peer {
             }));
     }
 
-    pub fn pull_audio_peak(&self, stream_id: &str) -> f32 {
+    pub fn pull_audio_stats(&self, stream_id: &str) -> (usize, f32) {
         let Some(track) = self.services.vdo_audio.aux_track(stream_id) else {
-            return 0.0;
+            return (0, 0.0);
         };
         let mut buf = [0.0f32; 1920 * 2];
         let n = track.pull_48khz_stereo(&mut buf);
-        buf[..n].iter().fold(0.0f32, |acc, &s| acc.max(s.abs()))
+        let peak = buf[..n].iter().fold(0.0f32, |acc, &s| acc.max(s.abs()));
+        (n, peak)
+    }
+
+    pub fn pull_audio_peak(&self, stream_id: &str) -> f32 {
+        self.pull_audio_stats(stream_id).1
     }
 
     pub fn render_elements(&mut self) -> Vec<ElementInfo> {

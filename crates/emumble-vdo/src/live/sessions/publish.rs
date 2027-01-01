@@ -54,14 +54,27 @@ async fn start_publish_inner(
     request: VdoPublishRequest,
     password_mode: PasswordMode,
 ) -> Result<VdoStreamInfo, EmumbleError> {
+    use std::sync::atomic::Ordering;
+
     request.validate()?;
     let codec = request.preferred_codec.unwrap_or(VdoVideoCodec::H264);
     let hashed_sid = hash_stream_id_for_mode(&request.stream_id, &password_mode, DEFAULT_SALT);
+    let teardown_gen = inner.teardown_gen.load(Ordering::Acquire);
     let peer_cfg = ensure_peer_config(&inner, &config).await?;
 
     let (mut prev_entry, generation) = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.tearing_down || inner.teardown_gen.load(Ordering::Acquire) != teardown_gen {
+            return Err(VdoError::InvalidState {
+                operation: "start_publish",
+                state: VdoSignalingState::Disconnected,
+            }
+            .into());
+        }
         let generation = inner.next_generation(&mut guard);
+        guard
+            .pending_pub_gens
+            .insert(request.stream_id.clone(), generation);
         let prev = guard.publishers.remove(&request.stream_id);
         if let Some(ref p) = prev {
             remove_mapping_if_eq(
@@ -81,9 +94,6 @@ async fn start_publish_inner(
         prev.signaling.disconnect().await;
     }
 
-    let teardown_gen = inner
-        .teardown_gen
-        .load(std::sync::atomic::Ordering::Acquire);
     let (signaling, rx, early_events) =
         connect_and_join(&config, Some((&request.room_id, &password_mode))).await?;
 
@@ -112,18 +122,22 @@ async fn start_publish_inner(
         video_codec: Some(codec),
         width: None,
         height: None,
+        generation: Some(generation),
     };
-    let aborted_by_teardown = {
+    let (rejected, displaced) = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-        if inner
-            .teardown_gen
-            .load(std::sync::atomic::Ordering::Acquire)
-            != teardown_gen
-        {
-            true
+        let owns_reservation = !guard.tearing_down
+            && inner.teardown_gen.load(Ordering::Acquire) == teardown_gen
+            && guard.pending_pub_gens.get(&request.stream_id) == Some(&generation);
+        if !owns_reservation {
+            if guard.pending_pub_gens.get(&request.stream_id) == Some(&generation) {
+                guard.pending_pub_gens.remove(&request.stream_id);
+            }
+            (true, None)
         } else {
+            guard.pending_pub_gens.remove(&request.stream_id);
             guard.config.get_or_insert(config);
-            guard.publishers.insert(
+            let displaced = guard.publishers.insert(
                 request.stream_id.clone(),
                 PubEntry {
                     session: Arc::clone(&session),
@@ -138,10 +152,18 @@ async fn start_publish_inner(
             guard
                 .pub_stream_infos
                 .insert(request.stream_id.clone(), info.clone());
-            false
+            (false, displaced)
         }
     };
-    if aborted_by_teardown {
+    if let Some(mut old) = displaced {
+        if let Some(task) = old.signal_task.take() {
+            task.abort();
+        }
+        old.signaling.stop_seed(&old.session.hashed_stream_id);
+        old.session.close_all().await;
+        old.signaling.disconnect().await;
+    }
+    if rejected {
         signaling.disconnect().await;
         return Err(VdoError::InvalidState {
             operation: "start_publish",
@@ -150,7 +172,9 @@ async fn start_publish_inner(
         .into());
     }
     if let Err(err) = signaling.seed_stream(hashed_sid) {
-        let _ = crate::live::state::stop_publish_inner(&inner, &request.stream_id).await;
+        let _ =
+            crate::live::state::stop_publish_if_gen(&inner, &request.stream_id, Some(generation))
+                .await;
         return Err(err.into());
     }
     let still_current = {

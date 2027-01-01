@@ -29,10 +29,18 @@ pub(crate) fn decode_or_fail(
 pub(crate) fn mark_publisher_active(
     inner: &Arc<CoordinatorInner>,
     stream_id: &str,
+    generation: u64,
     peer_uuid: &str,
 ) {
     let updated = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        let is_live = guard
+            .publishers
+            .get(stream_id)
+            .is_some_and(|e| e.session.generation == generation && e.session.has_peer(peer_uuid));
+        if !is_live {
+            return;
+        }
         guard.pub_stream_infos.get_mut(stream_id).map(|info| {
             info.peer_id = Some(peer_uuid.to_owned());
             info.state = VdoStreamState::Active;
@@ -48,13 +56,16 @@ pub(crate) fn mark_publisher_idle_if_empty(
     inner: &Arc<CoordinatorInner>,
     stream_id: &str,
     generation: u64,
-    peer_count: usize,
 ) {
-    if peer_count > 0 || !inner.is_pub_current(stream_id, generation) {
-        return;
-    }
     let updated = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        let is_empty = guard
+            .publishers
+            .get(stream_id)
+            .is_some_and(|e| e.session.generation == generation && e.session.peer_count() == 0);
+        if !is_empty {
+            return;
+        }
         guard.pub_stream_infos.get_mut(stream_id).map(|info| {
             info.peer_id = None;
             if info.state == VdoStreamState::Active {

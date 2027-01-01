@@ -39,7 +39,7 @@ pub struct VdoChannelLifecycle {
     pub(super) active_room: Mutex<Option<VdoRoomId>>,
     pub(super) share_op_lock: tokio::sync::Mutex<()>,
     share_generation: AtomicU64,
-    sub_generations: Mutex<std::collections::HashMap<String, u64>>,
+    pub(super) sub_generations: Mutex<std::collections::HashMap<String, u64>>,
 }
 
 /// Construction arguments for [`VdoChannelLifecycle`].
@@ -73,25 +73,6 @@ impl VdoChannelLifecycle {
             share_generation: AtomicU64::new(0),
             sub_generations: Mutex::new(std::collections::HashMap::new()),
         }
-    }
-
-    pub(super) fn bump_sub_generation(&self, stream_id: &str) -> u64 {
-        let mut guard = self
-            .sub_generations
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let next = guard.get(stream_id).copied().unwrap_or(0).saturating_add(1);
-        guard.insert(stream_id.to_owned(), next);
-        next
-    }
-
-    pub(super) fn is_sub_gen_current(&self, stream_id: &str, gen_id: u64) -> bool {
-        self.sub_generations
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(stream_id)
-            .copied()
-            == Some(gen_id)
     }
 
     /// Atomically reserves a new screen-share generation token for an upcoming start.
@@ -163,7 +144,7 @@ impl VdoChannelLifecycle {
         let vdo_codec = media_to_vdo_codec(codec_kind);
 
         self.vdo_media
-            .start_outbound_async(&dto, settings.custom_bitrate_kbps, codec_kind)
+            .start_outbound_async(&dto, settings.custom_bitrate_kbps, codec_kind, gen_id)
             .await?;
 
         let has_audio = if dto.include_system_audio {
@@ -260,6 +241,37 @@ impl VdoChannelLifecycle {
         self.invalidate_share_generation();
         let _op_guard = self.share_op_lock.lock().await;
         self.stop_local_share_locked().await;
+        Ok(())
+    }
+
+    /// Stops the local share only if `expected_gen` still owns the active share lifecycle.
+    pub async fn stop_screen_share_if_gen(
+        &self,
+        expected_gen: u64,
+        reason: String,
+    ) -> Result<(), EmumbleError> {
+        let invalidated_gen = expected_gen.wrapping_add(1);
+        if self
+            .share_generation
+            .compare_exchange(
+                expected_gen,
+                invalidated_gen,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            )
+            .is_err()
+        {
+            return Ok(());
+        }
+        let _ = self.event_tx.send(AppEvent::Notification {
+            level: NoticeLevel::Warning,
+            message: format!("Screen share ended: {reason}"),
+        });
+        self.waker.wake();
+        let _op_guard = self.share_op_lock.lock().await;
+        if self.share_generation.load(Ordering::Acquire) == invalidated_gen {
+            self.stop_local_share_locked().await;
+        }
         Ok(())
     }
 }

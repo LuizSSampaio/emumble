@@ -18,7 +18,7 @@ use super::codec::{EncodeFrameArgs, encode_and_push_frame, map_encoder_backend, 
 
 const ENCODE_WARN_COOLDOWN: Duration = Duration::from_secs(5);
 
-pub(super) type CaptureEndedCb = Arc<dyn Fn(String) + Send + Sync>;
+pub(super) type CaptureEndedCb = Arc<dyn Fn(u64, String) + Send + Sync>;
 
 pub(super) struct OutboundState {
     pub(super) cancel_tx: watch::Sender<bool>,
@@ -28,6 +28,7 @@ pub(super) struct OutboundState {
 
 pub(super) struct OutboundSpawnArgs {
     pub(super) gen_id: u64,
+    pub(super) lifecycle_gen: u64,
     pub(super) outbound_gen: Arc<AtomicU64>,
     pub(super) live_media: Arc<LiveMediaPipeline>,
     pub(super) live_vdo: Arc<LiveVdoCoordinator>,
@@ -54,6 +55,7 @@ pub(super) fn build_capture_config(dto: &VdoPublishStartDto) -> ScreenCaptureCon
 pub(super) fn spawn_outbound_tasks(args: OutboundSpawnArgs) -> OutboundState {
     let OutboundSpawnArgs {
         gen_id,
+        lifecycle_gen,
         outbound_gen,
         live_media,
         live_vdo,
@@ -133,7 +135,7 @@ pub(super) fn spawn_outbound_tasks(args: OutboundSpawnArgs) -> OutboundState {
                             && !*event_cancel_rx.borrow()
                             && let Some(ref cb) = ended_cb
                         {
-                            cb(reason);
+                            cb(lifecycle_gen, reason);
                         }
                         break;
                     }

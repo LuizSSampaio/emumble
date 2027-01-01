@@ -75,6 +75,8 @@ pub struct VdoStreamInfoDto {
     pub video_codec: Option<VdoVideoCodecDto>,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    #[serde(default)]
+    pub generation: Option<u64>,
 }
 
 /// Channel-scoped VDO.ninja stream entry exposed to the UI.
@@ -165,6 +167,8 @@ pub struct VdoSubscribeArgsDto {
     pub password: Option<String>,
     #[serde(default)]
     pub no_password: bool,
+    #[serde(default)]
+    pub watch_gen: Option<u64>,
 }
 
 impl VdoSubscribeArgsDto {
@@ -187,6 +191,7 @@ impl fmt::Debug for VdoSubscribeArgsDto {
             .field("channel_id", &self.channel_id)
             .field("password", &redacted_password)
             .field("no_password", &self.no_password)
+            .field("watch_gen", &self.watch_gen)
             .finish()
     }
 }

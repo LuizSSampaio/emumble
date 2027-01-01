@@ -60,6 +60,7 @@ fn vdo_dtos_redact_passwords_in_debug() {
         channel_id: Some(4),
         password: Some("super-secret-subscribe-pw".to_owned()),
         no_password: false,
+        watch_gen: None,
     };
     let sub_dbg = format!("{subscribe:?}");
     assert!(!sub_dbg.contains("super-secret-subscribe-pw"));
@@ -122,6 +123,7 @@ fn vdo_dtos_validate_no_password_vs_password_conflict() {
         channel_id: Some(2),
         password: None,
         no_password: true,
+        watch_gen: None,
     };
     assert!(subscribe.validate().is_ok());
 
@@ -172,6 +174,7 @@ fn vdo_defaults_and_commands_events_roundtrip_serde() {
             channel_id: Some(1),
             password: None,
             no_password: true,
+            watch_gen: None,
         }),
         BackendCommand::UnsubscribeVdoStream {
             stream_id: "stream_xyz".to_owned(),
@@ -229,6 +232,7 @@ fn vdo_defaults_and_commands_events_roundtrip_serde() {
             video_codec: Some(VdoVideoCodecDto::Vp9),
             width: Some(1920),
             height: Some(1080),
+            generation: None,
         }),
         AppEvent::VdoStreamMetricsUpdated {
             stream_id: "stream_xyz".to_owned(),

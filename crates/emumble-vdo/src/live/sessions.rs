@@ -21,6 +21,27 @@ use crate::traits::{VdoError, VdoRoomId, VdoSignalingConfig, VdoSignalingState};
 use crate::webrtc::config::WebRtcPeerConfig;
 
 const JOIN_ACK_TIMEOUT: Duration = Duration::from_secs(1);
+const PEER_CFG_TTL: Duration = Duration::from_secs(300);
+const PEER_CFG_FALLBACK_TTL: Duration = Duration::from_secs(10);
+
+fn peer_cfg_ttl(
+    config: &VdoSignalingConfig,
+    peer_cfg: &WebRtcPeerConfig,
+    turn_discovery: bool,
+) -> Duration {
+    if turn_discovery && config.ice_servers.is_empty() && !peer_cfg.allow_loopback {
+        let has_turn = peer_cfg.ice_servers.iter().any(|s| {
+            s.urls.iter().any(|u| {
+                let low = u.to_ascii_lowercase();
+                low.starts_with("turn:") || low.starts_with("turns:")
+            })
+        });
+        if !has_turn {
+            return PEER_CFG_FALLBACK_TTL;
+        }
+    }
+    PEER_CFG_TTL
+}
 
 pub(super) async fn ensure_peer_config(
     inner: &Arc<CoordinatorInner>,
@@ -28,13 +49,14 @@ pub(super) async fn ensure_peer_config(
 ) -> Result<WebRtcPeerConfig, EmumbleError> {
     config.validate()?;
     let _guard = inner.peer_cfg_lock.lock().await;
-    if let Some((cached_cfg, peer_cfg)) = inner
+    if let Some((cached_cfg, peer_cfg, cached_at)) = inner
         .state
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .peer_cfg_cache
         .clone()
         && &cached_cfg == config
+        && cached_at.elapsed() < peer_cfg_ttl(&cached_cfg, &peer_cfg, inner.turn_discovery_enabled)
     {
         return Ok(peer_cfg);
     }
@@ -43,7 +65,7 @@ pub(super) async fn ensure_peer_config(
             .await;
     let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
     guard.peer_cfg = Some(peer_cfg.clone());
-    guard.peer_cfg_cache = Some((config.clone(), peer_cfg.clone()));
+    guard.peer_cfg_cache = Some((config.clone(), peer_cfg.clone(), std::time::Instant::now()));
     Ok(peer_cfg)
 }
 
@@ -154,7 +176,7 @@ impl LiveVdoCoordinator {
             let handle = spawn_signaling_event_loop(Arc::clone(&inner), rx, session_gen);
             let stale_handle = {
                 let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-                if inner.session_gen.load(Ordering::Acquire) != session_gen {
+                if guard.tearing_down || inner.session_gen.load(Ordering::Acquire) != session_gen {
                     Some(handle)
                 } else {
                     guard.room_signaling_state = VdoSignalingState::Connected;

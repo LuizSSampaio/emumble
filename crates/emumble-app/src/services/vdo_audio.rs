@@ -112,6 +112,7 @@ impl VdoAudioBridge {
             .unwrap_or_else(|e| e.into_inner())
             .reset();
         live_media.set_muted(false);
+        let _ = live_media.set_gain(1.0);
         live_media.set_pcm_sink(Some(Arc::clone(self) as Arc<dyn LoopbackPcmSink>));
         if let Err(err) = live_media.start_loopback(None) {
             live_media.set_pcm_sink(None);

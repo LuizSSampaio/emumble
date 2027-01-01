@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use emumble_app::state::UiAction;
 use emumble_core::VdoStreamStateDto;
-use emumble_vdo::protocol::sanitize::PasswordMode;
+use emumble_vdo::protocol::crypto::hash_stream_id_for_mode;
+use emumble_vdo::protocol::sanitize::{DEFAULT_SALT, PasswordMode};
 
 use crate::harness::{CHANNEL_ID, Peer, WAIT_TIMEOUT, start_strict_server, wait_until};
 
@@ -167,11 +168,33 @@ fn share_watch_stop_rewatch_and_locked_plain_fallback() {
         bob.ui.vdo_password_prompt_stream.as_deref() == Some(sid2.as_str())
     }));
 
+    let obs_before = server.observed_messages().len();
+    let wrong_hash = hash_stream_id_for_mode(
+        &sid2,
+        &PasswordMode::Custom("wrong".to_owned()),
+        DEFAULT_SALT,
+    );
     bob.ui.dispatch(UiAction::SubmitStreamPassword {
         stream_id: sid2.clone(),
         password: "wrong".to_owned(),
     });
     bob.send_pending();
+    assert!(
+        wait_until(WAIT_TIMEOUT, || {
+            bob.drain();
+            let saw_play = server.observed_messages()[obs_before..].iter().any(|m| {
+                m.get("request").and_then(|v| v.as_str()) == Some("play")
+                    && m.get("streamID").and_then(|v| v.as_str()) == Some(wrong_hash.as_str())
+            });
+            saw_play
+                && bob
+                    .ui
+                    .vdo_streams
+                    .get(&sid2)
+                    .is_some_and(|info| info.state == VdoStreamStateDto::Negotiating)
+        }),
+        "wrong-password play request must reach strict signal server"
+    );
     for _ in 0..12 {
         alice.push_video_frame(320, 240, [0x10, 0x10, 0xe0, 0xff]);
         std::thread::sleep(Duration::from_millis(25));
@@ -181,10 +204,16 @@ fn share_watch_stop_rewatch_and_locked_plain_fallback() {
         bob.ui
             .vdo_streams
             .get(&sid2)
-            .is_none_or(|info| info.state != VdoStreamStateDto::Active),
-        "wrong password must not activate locked stream"
+            .is_some_and(|info| info.state == VdoStreamStateDto::Negotiating),
+        "wrong password must remain Negotiating and never activate locked stream"
     );
     assert!(bob.services.vdo_frames.latest(&sid2).is_none());
+    assert!(
+        server.observed_messages()[obs_before..]
+            .iter()
+            .all(|m| m.get("description").is_none()),
+        "wrong password must not trigger SDP negotiation"
+    );
 
     bob.ui.dispatch(UiAction::SubmitStreamPassword {
         stream_id: sid2.clone(),

@@ -5,6 +5,7 @@ mod teardown;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use emumble_core::events::UiWaker;
 use tokio::sync::broadcast;
@@ -22,7 +23,8 @@ use crate::webrtc::config::WebRtcPeerConfig;
 use crate::webrtc::{PublisherSession, ViewerSession};
 
 pub(crate) use self::teardown::{
-    stop_publish_inner, teardown_all, unsubscribe_inner, unsubscribe_with_reason,
+    stop_publish_if_gen, stop_publish_inner, teardown_all, unsubscribe_inner,
+    unsubscribe_with_reason_if_gen,
 };
 
 pub(crate) struct PubEntry {
@@ -46,10 +48,12 @@ pub(crate) struct CoordinatorState {
     pub signaling: Option<SignalingClient>,
     pub config: Option<VdoSignalingConfig>,
     pub peer_cfg: Option<WebRtcPeerConfig>,
-    pub peer_cfg_cache: Option<(VdoSignalingConfig, WebRtcPeerConfig)>,
+    pub peer_cfg_cache: Option<(VdoSignalingConfig, WebRtcPeerConfig, Instant)>,
     pub room_id: Option<VdoRoomId>,
     pub room_password_mode: PasswordMode,
     pub next_stream_gen: u64,
+    pub pending_pub_gens: HashMap<String, u64>,
+    pub pending_sub_gens: HashMap<String, u64>,
     pub publishers: HashMap<String, PubEntry>,
     pub subscribers: HashMap<String, SubEntry>,
     pub hashed_to_raw_pub: HashMap<String, String>,
@@ -74,6 +78,8 @@ impl Default for CoordinatorState {
             room_id: None,
             room_password_mode: PasswordMode::Default,
             next_stream_gen: 1,
+            pending_pub_gens: HashMap::new(),
+            pending_sub_gens: HashMap::new(),
             publishers: HashMap::new(),
             subscribers: HashMap::new(),
             hashed_to_raw_pub: HashMap::new(),
@@ -159,7 +165,7 @@ fn state_rank(state: VdoSignalingState) -> u8 {
     }
 }
 
-fn aggregate_state(guard: &CoordinatorState) -> VdoSignalingState {
+pub(super) fn aggregate_state(guard: &CoordinatorState) -> VdoSignalingState {
     let mut best = guard.room_signaling_state;
     for entry in guard.publishers.values() {
         if state_rank(entry.signaling_state) > state_rank(best) {

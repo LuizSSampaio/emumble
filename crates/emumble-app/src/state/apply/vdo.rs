@@ -67,6 +67,13 @@ pub(super) fn apply_vdo_event(state: &mut AppState, event: AppEvent) -> bool {
             list_changed || pruned
         }
         AppEvent::VdoStreamUpdated(info) => {
+            if info.role == VdoRoleDto::Subscribe
+                && info
+                    .generation
+                    .is_some_and(|g| g < state.chat.watch_generation(&info.stream_id))
+            {
+                return false;
+            }
             let mut changed = false;
             if matches!(
                 info.state,

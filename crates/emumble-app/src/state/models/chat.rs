@@ -43,6 +43,7 @@ pub struct ChatState {
     pub password_drafts: BTreeMap<String, String>,
     pub(crate) password_edits: BTreeMap<String, FieldBuffer>,
     pub watched_streams: BTreeSet<String>,
+    pub(crate) watch_generations: BTreeMap<String, u64>,
     pub image_viewer: Option<ChatImageViewerState>,
 }
 
@@ -129,6 +130,21 @@ impl ChatState {
     pub(crate) fn clear_stream_password_draft(&mut self, stream_id: &str) {
         self.password_drafts.remove(stream_id);
         self.password_edits.remove(stream_id);
+    }
+
+    pub(crate) fn bump_watch_generation(&mut self, stream_id: &str) -> u64 {
+        let next = self
+            .watch_generations
+            .get(stream_id)
+            .copied()
+            .unwrap_or(0)
+            .saturating_add(1);
+        self.watch_generations.insert(stream_id.to_owned(), next);
+        next
+    }
+
+    pub(crate) fn watch_generation(&self, stream_id: &str) -> u64 {
+        self.watch_generations.get(stream_id).copied().unwrap_or(0)
     }
     /// Editable Rune text model backing the chat composer input.
     pub fn composer_edit(&self) -> &TextEdit {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::VdoCoordinatorEvent;
 use super::signal_dispatch::mark_publisher_idle_if_empty;
-use super::state::{CoordinatorInner, unsubscribe_with_reason};
+use super::state::{CoordinatorInner, unsubscribe_with_reason_if_gen};
 use crate::traits::VdoStreamState;
 use crate::webrtc::{PublisherObserver, ViewerObserver};
 
@@ -49,7 +49,7 @@ pub(crate) fn build_pub_observer(
                 let sid = stream_id.to_owned();
                 tokio::spawn(async move {
                     session.remove_peer(&peer_owned).await;
-                    mark_publisher_idle_if_empty(&ic, &sid, generation, session.peer_count());
+                    mark_publisher_idle_if_empty(&ic, &sid, generation);
                 });
             }
             i_closed.emit(VdoCoordinatorEvent::PeerClosed {
@@ -116,7 +116,7 @@ pub(crate) fn build_sub_observer(
             let ic = Arc::clone(&i_closed);
             let sid = stream_id.to_owned();
             tokio::spawn(async move {
-                let _ = unsubscribe_with_reason(&ic, &sid, reason).await;
+                let _ = unsubscribe_with_reason_if_gen(&ic, &sid, reason, Some(generation)).await;
             });
         }),
     })

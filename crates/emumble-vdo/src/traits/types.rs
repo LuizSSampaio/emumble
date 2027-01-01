@@ -154,6 +154,7 @@ pub struct VdoStreamInfo {
     pub video_codec: Option<VdoVideoCodec>,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    pub generation: Option<u64>,
 }
 
 impl VdoStreamInfo {
@@ -209,6 +210,7 @@ impl VdoStreamInfo {
             video_codec: None,
             width: None,
             height: None,
+            generation: None,
         };
         info.validate()?;
         Ok(info)

@@ -229,9 +229,9 @@ impl PublisherPeer {
         &self,
         sdp: RTCSessionDescription,
         incoming_session: Option<&str>,
-    ) -> Result<(), VdoError> {
+    ) -> Result<bool, VdoError> {
         if !self.matches_session(incoming_session) {
-            return Ok(());
+            return Ok(false);
         }
         self.pc
             .set_remote_description(sdp)
@@ -240,7 +240,7 @@ impl PublisherPeer {
         self.ice_buffer.mark_remote_desc_set(&self.pc).await?;
         self.is_ready.store(true, Ordering::Release);
         self.ready.notify_waiters();
-        Ok(())
+        Ok(true)
     }
 
     pub async fn add_ice_candidate(

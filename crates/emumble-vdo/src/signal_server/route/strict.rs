@@ -94,14 +94,10 @@ fn handle_seed(
         push_alert(st, sender, "Stream ID is already in use.", deliveries);
         return;
     }
-    let is_reseed = st.owner_stream.get(sender).is_some_and(|s| s == &sid);
     let room = st.client_room.get(sender).cloned();
     st.streams
         .insert(sid.clone(), (sender.to_owned(), room.clone()));
     st.owner_stream.insert(sender.to_owned(), sid.clone());
-    if is_reseed {
-        return;
-    }
     if let Some(room_id) = room {
         if let Some(members) = st.rooms.get(&room_id) {
             let msg =
@@ -136,14 +132,15 @@ fn handle_play(
     let Some(sid) = read_id(obj, "streamID") else {
         return;
     };
-    let Some((seeder, seeder_room)) = st.streams.get(&sid).cloned() else {
+    let Some((seeder, _)) = st.streams.get(&sid).cloned() else {
         queue_callback(st, &sid, sender);
         return;
     };
     if seeder == sender {
         return;
     }
-    if seeder_room.is_some() && st.client_room.get(sender) != seeder_room.as_ref() {
+    let seeder_room = st.client_room.get(&seeder);
+    if seeder_room.is_some() && st.client_room.get(sender) != seeder_room {
         queue_callback(st, &sid, sender);
         return;
     }

@@ -172,11 +172,13 @@ fn watch_stream(state: &mut AppState, stream_id: String, password: Option<String
     if state.stage.focused_stream.is_none() {
         state.stage.focused_stream = Some(stream_id.clone());
     }
+    let watch_gen = state.chat.bump_watch_generation(&stream_id);
     state.queue_command(BackendCommand::SubscribeVdoStream(VdoSubscribeArgsDto {
         stream_id,
         channel_id,
         no_password: false,
         password,
+        watch_gen: Some(watch_gen),
     }));
     true
 }

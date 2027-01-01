@@ -125,15 +125,26 @@ fn sharing_plus_watching_simultaneous_with_outbound_mute_isolation() {
     for _ in 0..8 {
         alice.push_audio_chunk();
         std::thread::sleep(Duration::from_millis(25));
-        let _ = bob.pull_audio_peak(&alice_sid);
+        let _ = bob.pull_audio_stats(&alice_sid);
     }
+    let mut decoded_samples = 0usize;
+    let mut max_post_mute_peak = 0.0f32;
     assert!(
         wait_until(WAIT_TIMEOUT, || {
             alice.push_audio_chunk();
             std::thread::sleep(Duration::from_millis(25));
-            bob.pull_audio_peak(&alice_sid) < 0.005
+            let (n, peak) = bob.pull_audio_stats(&alice_sid);
+            if n > 0 {
+                decoded_samples += n;
+                max_post_mute_peak = max_post_mute_peak.max(peak);
+            }
+            decoded_samples >= 3 * 1920
         }),
-        "Bob should receive silence after Alice mutes outbound share audio"
+        "Bob should decode >= 60ms of post-mute audio samples (got {decoded_samples})"
+    );
+    assert!(
+        max_post_mute_peak < 0.005,
+        "Bob should receive silence after Alice mutes outbound share audio, got peak {max_post_mute_peak}"
     );
 
     alice.shutdown();

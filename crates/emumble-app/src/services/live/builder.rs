@@ -123,21 +123,13 @@ pub(super) fn build_live_services(args: BuildInnerArgs) -> Result<LiveServices, 
         waker: Arc::clone(&waker),
     }));
     let lc_weak = Arc::downgrade(&vdo_lifecycle);
-    let end_tx = event_tx.clone();
-    let end_waker = Arc::clone(&waker);
-    vdo_media.set_capture_ended_cb(Some(Arc::new(move |reason| {
-        if let Some(lc) = lc_weak.upgrade() {
-            let _ = end_tx.send(emumble_core::AppEvent::Notification {
-                level: emumble_core::NoticeLevel::Warning,
-                message: format!("Screen share ended: {reason}"),
+    vdo_media.set_capture_ended_cb(Some(Arc::new(move |lifecycle_gen, reason| {
+        if let Some(lc) = lc_weak.upgrade()
+            && let Ok(handle) = tokio::runtime::Handle::try_current()
+        {
+            handle.spawn(async move {
+                let _ = lc.stop_screen_share_if_gen(lifecycle_gen, reason).await;
             });
-            end_waker.wake();
-            lc.invalidate_share_generation();
-            if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                handle.spawn(async move {
-                    let _ = lc.stop_screen_share().await;
-                });
-            }
         }
     })));
     let vdo: Arc<dyn VdoCoordinator> = live_vdo.clone();

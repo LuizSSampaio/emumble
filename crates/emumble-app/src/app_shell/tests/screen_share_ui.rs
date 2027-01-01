@@ -227,6 +227,7 @@ fn stage_tile_renders_sharer_and_frame_dims_and_clears_on_stop_prompt_or_channel
         video_codec: None,
         width: None,
         height: None,
+        generation: None,
     }));
     state.apply_event(AppEvent::VdoStreamFrameAvailable {
         stream_id: "bob_live".to_owned(),
@@ -269,6 +270,7 @@ fn stage_tile_renders_sharer_and_frame_dims_and_clears_on_stop_prompt_or_channel
             video_codec: None,
             width: None,
             height: None,
+            generation: None,
         }));
     assert!(!rt.state.chat.watched_streams.contains("bob_live"));
     assert_eq!(rt.state.stage.focused_stream, None);

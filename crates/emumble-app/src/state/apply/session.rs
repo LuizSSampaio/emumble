@@ -71,6 +71,7 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
     state.chat.active_tab = ChatTab::Channel(0);
     state.chat.unread.clear();
     state.chat.watched_streams.clear();
+    state.chat.watch_generations.clear();
     state.chat.password_drafts.clear();
     state.chat.password_edits.clear();
     state.chat.emoji_picker_open = false;

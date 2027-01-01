@@ -157,7 +157,7 @@ impl PublisherSession {
         peer_uuid: &str,
         sdp: RTCSessionDescription,
         incoming_session: Option<&str>,
-    ) -> Result<(), VdoError> {
+    ) -> Result<bool, VdoError> {
         let peer = self
             .peers
             .lock()
@@ -165,8 +165,9 @@ impl PublisherSession {
             .get(peer_uuid)
             .cloned();
         if let Some(peer) = peer {
-            peer.apply_answer(sdp, incoming_session).await?;
+            peer.apply_answer(sdp, incoming_session).await
+        } else {
+            Ok(false)
         }
-        Ok(())
     }
 }

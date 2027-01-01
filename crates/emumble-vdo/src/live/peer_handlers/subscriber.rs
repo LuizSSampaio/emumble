@@ -9,7 +9,7 @@ use tokio::task::JoinHandle;
 use tracing::warn;
 
 use crate::live::signal_dispatch::{decode_or_fail, parse_wire_candidates, wire_to_rtc_sdp};
-use crate::live::state::{CoordinatorInner, unsubscribe_with_reason};
+use crate::live::state::{CoordinatorInner, unsubscribe_with_reason_if_gen};
 use crate::protocol::wire::{InboundSignalMessage, OutboundSignalMessage, WireSessionDescription};
 use crate::signaling::{SignalingClient, SignalingEvent};
 use crate::traits::VdoSignalingState;
@@ -171,7 +171,13 @@ async fn handle_subscriber_event(
                     let ic = Arc::clone(inner);
                     let sid = raw_sid.clone();
                     tokio::spawn(async move {
-                        let _ = unsubscribe_with_reason(&ic, &sid, "peer bye".to_owned()).await;
+                        let _ = unsubscribe_with_reason_if_gen(
+                            &ic,
+                            &sid,
+                            "peer bye".to_owned(),
+                            Some(generation),
+                        )
+                        .await;
                     });
                     return true;
                 }

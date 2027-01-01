@@ -214,7 +214,9 @@ pub(super) fn cleanup_client(state: &Arc<Mutex<ServerState>>, uuid: &str) {
                 if let Some(peer_set) = st.peer_links.get_mut(&peer) {
                     peer_set.remove(uuid);
                 }
-                if let Some(tx) = st.clients.get(&peer) {
+                if st.mode == SignalServerMode::Legacy
+                    && let Some(tx) = st.clients.get(&peer)
+                {
                     deliveries.push(tx.clone());
                 }
             }

@@ -77,8 +77,9 @@ async fn late_joiner_triggers_keyframe_request_and_receives_keyframe() {
     assert!(v_sink.keyframe_count_for("late_h264") >= 1);
 
     // Explicit local decoder keyframe request triggers another PLI toward publisher.
+    // Let startup PLI feedback settle and PLI_GAP_COOLDOWN elapse before recording baseline.
+    tokio::time::sleep(Duration::from_millis(350)).await;
     let before = kf_sink.count_for("late_h264");
-    tokio::time::sleep(Duration::from_millis(300)).await;
     sub_coord.request_remote_keyframe("late_h264");
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {

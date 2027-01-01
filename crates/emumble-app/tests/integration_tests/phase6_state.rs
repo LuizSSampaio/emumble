@@ -58,6 +58,7 @@ fn phase6_state_actions_render_tray_and_frames() {
         video_codec: Some(VdoVideoCodecDto::H264),
         width: Some(1920),
         height: Some(1080),
+        generation: None,
     })));
     assert!(ui.apply_event(AppEvent::VdoStreamMetricsUpdated {
         stream_id: "stream_1".to_owned(),

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use rtc::peer_connection::transport::RTCIceCandidateInit;
 
 use super::VdoCoordinatorEvent;
-use super::state::{CoordinatorInner, unsubscribe_with_reason};
+use super::state::{CoordinatorInner, unsubscribe_with_reason_if_gen};
 use crate::protocol::wire::{PeerPayload, PeerRoute, WireSessionDescription};
 use crate::webrtc::{PublisherSession, ViewerSession};
 
@@ -41,12 +41,19 @@ pub(crate) async fn handle_description(
             if let Ok(wire_sdp) = serde_json::from_value::<WireSessionDescription>(decoded)
                 && wire_sdp.sdp_type.eq_ignore_ascii_case("answer")
                 && let Ok(rtc_sdp) = wire_to_rtc_sdp(&wire_sdp)
-                && pub_sess
-                    .apply_answer(&route.peer_uuid, rtc_sdp, route.session.as_deref())
-                    .await
-                    .is_ok()
+                && matches!(
+                    pub_sess
+                        .apply_answer(&route.peer_uuid, rtc_sdp, route.session.as_deref())
+                        .await,
+                    Ok(true)
+                )
             {
-                mark_publisher_active(inner, &pub_sess.raw_stream_id, &route.peer_uuid);
+                mark_publisher_active(
+                    inner,
+                    &pub_sess.raw_stream_id,
+                    pub_sess.generation,
+                    &route.peer_uuid,
+                );
             }
         }
         Some(TargetSession::Subscriber(sub_sess)) => {
@@ -121,12 +128,7 @@ pub(crate) async fn handle_peer_bye(inner: &Arc<CoordinatorInner>, route: PeerRo
         && pub_sess.has_peer_session(&route.peer_uuid, route.session.as_deref())
     {
         pub_sess.remove_peer(&route.peer_uuid).await;
-        mark_publisher_idle_if_empty(
-            inner,
-            &pub_sess.raw_stream_id,
-            pub_sess.generation,
-            pub_sess.peer_count(),
-        );
+        mark_publisher_idle_if_empty(inner, &pub_sess.raw_stream_id, pub_sess.generation);
         inner.emit(VdoCoordinatorEvent::PeerClosed {
             stream_id: pub_sess.raw_stream_id.clone(),
             reason: "peer bye".to_owned(),
@@ -136,7 +138,13 @@ pub(crate) async fn handle_peer_bye(inner: &Arc<CoordinatorInner>, route: PeerRo
         resolve_subscriber(inner, route.stream_id.as_deref(), Some(&route.peer_uuid))
         && sub_sess.matches_peer(&route.peer_uuid, route.session.as_deref())
     {
-        let _ = unsubscribe_with_reason(inner, &sub_sess.raw_stream_id, "peer bye".into()).await;
+        let _ = unsubscribe_with_reason_if_gen(
+            inner,
+            &sub_sess.raw_stream_id,
+            "peer bye".into(),
+            Some(sub_sess.generation),
+        )
+        .await;
     }
 }
 

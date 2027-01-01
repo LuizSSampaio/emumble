@@ -13,8 +13,33 @@ pub(crate) async fn stop_publish_inner(
     inner: &Arc<CoordinatorInner>,
     stream_id: &str,
 ) -> Result<(), EmumbleError> {
+    stop_publish_if_gen(inner, stream_id, None).await
+}
+
+pub(crate) async fn stop_publish_if_gen(
+    inner: &Arc<CoordinatorInner>,
+    stream_id: &str,
+    expected_gen: Option<u64>,
+) -> Result<(), EmumbleError> {
     let (entry, updated) = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        match expected_gen {
+            None => {
+                guard.pending_pub_gens.remove(stream_id);
+            }
+            Some(g) => {
+                if guard.pending_pub_gens.get(stream_id) == Some(&g) {
+                    guard.pending_pub_gens.remove(stream_id);
+                }
+                if guard
+                    .publishers
+                    .get(stream_id)
+                    .is_none_or(|e| e.session.generation != g)
+                {
+                    return Ok(());
+                }
+            }
+        }
         let entry = guard.publishers.remove(stream_id);
         if let Some(ref e) = entry {
             remove_mapping_if_eq(
@@ -54,16 +79,34 @@ pub(crate) async fn unsubscribe_inner(
     inner: &Arc<CoordinatorInner>,
     stream_id: &str,
 ) -> Result<(), EmumbleError> {
-    unsubscribe_with_reason(inner, stream_id, "unsubscribed".to_owned()).await
+    unsubscribe_with_reason_if_gen(inner, stream_id, "unsubscribed".to_owned(), None).await
 }
 
-pub(crate) async fn unsubscribe_with_reason(
+pub(crate) async fn unsubscribe_with_reason_if_gen(
     inner: &Arc<CoordinatorInner>,
     stream_id: &str,
     reason: String,
+    expected_gen: Option<u64>,
 ) -> Result<(), EmumbleError> {
     let (entry, updated) = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        match expected_gen {
+            None => {
+                guard.pending_sub_gens.remove(stream_id);
+            }
+            Some(g) => {
+                if guard.pending_sub_gens.get(stream_id) == Some(&g) {
+                    guard.pending_sub_gens.remove(stream_id);
+                }
+                if guard
+                    .subscribers
+                    .get(stream_id)
+                    .is_none_or(|e| e.session.generation != g)
+                {
+                    return Ok(());
+                }
+            }
+        }
         let entry = guard.subscribers.remove(stream_id);
         if let Some(ref e) = entry {
             remove_mapping_if_eq(
@@ -109,6 +152,9 @@ pub(crate) async fn teardown_all(inner: &Arc<CoordinatorInner>) {
         guard.signaling_state = VdoSignalingState::Disconnecting;
         guard.room_signaling_state = VdoSignalingState::Disconnected;
         guard.room_id = None;
+        guard.peer_cfg_cache = None;
+        guard.pending_pub_gens.clear();
+        guard.pending_sub_gens.clear();
         guard.hashed_to_raw_pub.clear();
         guard.hashed_to_raw_sub.clear();
         guard.pending_retry_subs.clear();
@@ -153,12 +199,12 @@ pub(crate) async fn teardown_all(inner: &Arc<CoordinatorInner>) {
     if let Some(sig) = signaling {
         sig.disconnect().await;
     }
-    {
+    let next = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
         guard.tearing_down = false;
-        guard.signaling_state = VdoSignalingState::Disconnected;
-    }
-    inner.emit(VdoCoordinatorEvent::SignalingStateChanged(
-        VdoSignalingState::Disconnected,
-    ));
+        let next = super::aggregate_state(&guard);
+        guard.signaling_state = next;
+        next
+    };
+    inner.emit(VdoCoordinatorEvent::SignalingStateChanged(next));
 }

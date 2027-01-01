@@ -29,6 +29,7 @@ fn streaming_state(show_debug: bool) -> AppState {
             video_codec: Some(VdoVideoCodecDto::H264),
             width: Some(1920),
             height: Some(1080),
+            generation: None,
         },
     );
     state.vdo_metrics.insert(

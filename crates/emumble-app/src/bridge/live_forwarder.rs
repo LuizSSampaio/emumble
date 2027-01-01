@@ -243,6 +243,7 @@ fn map_stream_info(info: VdoStreamInfo) -> VdoStreamInfoDto {
         video_codec: info.video_codec.map(map_codec),
         width: info.width,
         height: info.height,
+        generation: info.generation,
     }
 }
 

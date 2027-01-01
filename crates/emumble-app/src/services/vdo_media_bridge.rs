@@ -114,7 +114,7 @@ impl VdoMediaBridge {
             .ok_or_else(|| EmumbleError::Media("capture frame subscription unavailable".into()))?;
         let cap_event_rx = self.live_media.capture().subscribe_events();
         self.live_media.start_capture_with_config(capture_cfg)?;
-        self.install_outbound(dto, custom_bitrate_kbps, codec, frame_rx, cap_event_rx);
+        self.install_outbound(dto, custom_bitrate_kbps, codec, 0, frame_rx, cap_event_rx);
         Ok(())
     }
 
@@ -124,6 +124,7 @@ impl VdoMediaBridge {
         dto: &VdoPublishStartDto,
         custom_bitrate_kbps: Option<u32>,
         codec: VideoCodecKind,
+        lifecycle_gen: u64,
     ) -> Result<(), EmumbleError> {
         self.stop_outbound();
         let capture_cfg = build_capture_config(dto);
@@ -136,7 +137,14 @@ impl VdoMediaBridge {
         tokio::task::spawn_blocking(move || media.start_capture_with_config(capture_cfg))
             .await
             .map_err(|err| EmumbleError::Media(format!("capture startup task failed: {err}")))??;
-        self.install_outbound(dto, custom_bitrate_kbps, codec, frame_rx, cap_event_rx);
+        self.install_outbound(
+            dto,
+            custom_bitrate_kbps,
+            codec,
+            lifecycle_gen,
+            frame_rx,
+            cap_event_rx,
+        );
         Ok(())
     }
 
@@ -145,6 +153,7 @@ impl VdoMediaBridge {
         dto: &VdoPublishStartDto,
         custom_bitrate_kbps: Option<u32>,
         codec: VideoCodecKind,
+        lifecycle_gen: u64,
         frame_rx: mpsc::Receiver<emumble_media::CapturedVideoFrame>,
         cap_event_rx: mpsc::Receiver<emumble_media::CaptureSessionEvent>,
     ) {
@@ -156,6 +165,7 @@ impl VdoMediaBridge {
             .clone();
         let state = spawn_outbound_tasks(outbound::OutboundSpawnArgs {
             gen_id,
+            lifecycle_gen,
             outbound_gen: Arc::clone(&self.outbound_gen),
             live_media: Arc::clone(&self.live_media),
             live_vdo: Arc::clone(&self.live_vdo),

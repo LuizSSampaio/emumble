@@ -34,7 +34,9 @@ impl LiveVdoCoordinator {
                 })?
             };
             let join_room = Some(request.room_id.clone());
-            subscribe_inner(inner, config, request, join_room, password_mode).await
+            subscribe_inner(inner, config, request, join_room, password_mode, None)
+                .await
+                .map(|_| ())
         })
     }
 
@@ -46,13 +48,47 @@ impl LiveVdoCoordinator {
         password_mode: PasswordMode,
     ) -> BoxFuture<'_, Result<(), EmumbleError>> {
         let inner = Arc::clone(&self.inner);
+        Box::pin(async move {
+            subscribe_inner(inner, config, request, join_room, password_mode, None)
+                .await
+                .map(|_| ())
+        })
+    }
+
+    pub fn subscribe_with_config_gen(
+        &self,
+        config: VdoSignalingConfig,
+        request: VdoSubscribeRequest,
+        join_room: Option<VdoRoomId>,
+        password_mode: PasswordMode,
+        watch_gen: Option<u64>,
+    ) -> BoxFuture<'_, Result<u64, EmumbleError>> {
+        let inner = Arc::clone(&self.inner);
         Box::pin(subscribe_inner(
             inner,
             config,
             request,
             join_room,
             password_mode,
+            watch_gen,
         ))
+    }
+
+    pub fn unsubscribe_if_gen(
+        &self,
+        stream_id: String,
+        expected_gen: u64,
+    ) -> BoxFuture<'_, Result<(), EmumbleError>> {
+        let inner = Arc::clone(&self.inner);
+        Box::pin(async move {
+            crate::live::state::unsubscribe_with_reason_if_gen(
+                &inner,
+                &stream_id,
+                "unsubscribed".to_owned(),
+                Some(expected_gen),
+            )
+            .await
+        })
     }
 }
 
@@ -62,14 +98,28 @@ async fn subscribe_inner(
     request: VdoSubscribeRequest,
     join_room: Option<VdoRoomId>,
     password_mode: PasswordMode,
-) -> Result<(), EmumbleError> {
+    watch_gen: Option<u64>,
+) -> Result<u64, EmumbleError> {
+    use std::sync::atomic::Ordering;
+
     request.validate()?;
     let hashed_sid = hash_stream_id_for_mode(&request.stream_id, &password_mode, DEFAULT_SALT);
+    let teardown_gen = inner.teardown_gen.load(Ordering::Acquire);
     let peer_cfg = ensure_peer_config(&inner, &config).await?;
 
     let (mut prev_entry, generation) = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.tearing_down || inner.teardown_gen.load(Ordering::Acquire) != teardown_gen {
+            return Err(VdoError::InvalidState {
+                operation: "subscribe",
+                state: VdoSignalingState::Disconnected,
+            }
+            .into());
+        }
         let generation = inner.next_generation(&mut guard);
+        guard
+            .pending_sub_gens
+            .insert(request.stream_id.clone(), generation);
         let prev = guard.subscribers.remove(&request.stream_id);
         if let Some(ref p) = prev {
             remove_mapping_if_eq(
@@ -90,9 +140,6 @@ async fn subscribe_inner(
         prev.signaling.disconnect().await;
     }
 
-    let teardown_gen = inner
-        .teardown_gen
-        .load(std::sync::atomic::Ordering::Acquire);
     let room_ref = join_room.as_ref().map(|r| (r, &password_mode));
     let (signaling, rx, early_events) = connect_and_join(&config, room_ref).await?;
 
@@ -119,18 +166,22 @@ async fn subscribe_inner(
         video_codec: None,
         width: None,
         height: None,
+        generation: watch_gen,
     };
-    let aborted_by_teardown = {
+    let (rejected, displaced) = {
         let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-        if inner
-            .teardown_gen
-            .load(std::sync::atomic::Ordering::Acquire)
-            != teardown_gen
-        {
-            true
+        let owns_reservation = !guard.tearing_down
+            && inner.teardown_gen.load(Ordering::Acquire) == teardown_gen
+            && guard.pending_sub_gens.get(&request.stream_id) == Some(&generation);
+        if !owns_reservation {
+            if guard.pending_sub_gens.get(&request.stream_id) == Some(&generation) {
+                guard.pending_sub_gens.remove(&request.stream_id);
+            }
+            (true, None)
         } else {
+            guard.pending_sub_gens.remove(&request.stream_id);
             guard.config.get_or_insert(config);
-            guard.subscribers.insert(
+            let displaced = guard.subscribers.insert(
                 request.stream_id.clone(),
                 SubEntry {
                     session: Arc::clone(&session),
@@ -145,10 +196,18 @@ async fn subscribe_inner(
             guard
                 .sub_stream_infos
                 .insert(request.stream_id.clone(), info.clone());
-            false
+            (false, displaced)
         }
     };
-    if aborted_by_teardown {
+    if let Some(mut old) = displaced {
+        if let Some(task) = old.signal_task.take() {
+            task.abort();
+        }
+        old.signaling.stop_play(&old.session.hashed_stream_id);
+        old.session.close().await;
+        old.signaling.disconnect().await;
+    }
+    if rejected {
         signaling.disconnect().await;
         return Err(VdoError::InvalidState {
             operation: "subscribe",
@@ -157,10 +216,11 @@ async fn subscribe_inner(
         .into());
     }
     if let Err(err) = signaling.play_stream(hashed_sid) {
-        let _ = crate::live::state::unsubscribe_with_reason(
+        let _ = crate::live::state::unsubscribe_with_reason_if_gen(
             &inner,
             &request.stream_id,
             "play failed".to_owned(),
+            Some(generation),
         )
         .await;
         return Err(err.into());
@@ -192,5 +252,5 @@ async fn subscribe_inner(
     }
     inner.recompute_signaling_state();
     inner.emit(VdoCoordinatorEvent::StreamUpdated(info));
-    Ok(())
+    Ok(generation)
 }
