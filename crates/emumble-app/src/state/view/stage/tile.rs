@@ -28,7 +28,8 @@ pub(super) fn render_tile(
     let control: StreamControl = s.stage.control(&sid);
     let metrics = s.vdo_metrics.get(&sid);
     let frame_meta = s.vdo_frames.get(&sid);
-    let dims = badges::effective_dims(stream, metrics, frame_meta);
+    let presented_dims = frames.and_then(|presenter| presenter.dimensions(&sid));
+    let dims = badges::effective_dims(stream, metrics, frame_meta, presented_dims);
     let title = tile_title(stream, is_local, &sid);
     let state_label = tile_state_label(stream, is_local, preview_paused, show_advanced);
     let size = if focused {

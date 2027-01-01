@@ -183,3 +183,83 @@ fn preview_auto_pauses_in_background_and_preserves_manual_pause() {
     rt.window_focus(false);
     assert!(!rt.state.is_local_preview_effectively_paused());
 }
+
+fn render_badge_text(state: &AppState, dims: (u32, u32), sid: &str) -> Option<String> {
+    use rune::{Cx, El, Runtime};
+    use std::cell::RefCell;
+
+    thread_local! {
+        static TEST_PRESENTER: RefCell<Option<emumble_app::state::VideoFramePresenter>> =
+            const { RefCell::new(None) };
+    }
+    fn view_with_test_presenter(ui: &AppState, _cx: &mut Cx<AppState>) -> El {
+        TEST_PRESENTER.with(|cell| {
+            let guard = cell.borrow();
+            emumble_app::state::render_with_frames(ui, guard.as_ref())
+        })
+    }
+
+    let (w, h) = dims;
+    let rgba: std::sync::Arc<[u8]> = std::sync::Arc::from(vec![0u8; (w * h * 4) as usize]);
+    let mut presenter = emumble_app::state::VideoFramePresenter::new();
+    let _ = presenter.push_shared(sid, w, h, 1, rgba);
+    TEST_PRESENTER.with(|cell| *cell.borrow_mut() = Some(presenter));
+    let mut rt = Runtime::new(
+        state.clone(),
+        view_with_test_presenter,
+        (1280.0, 800.0),
+        Env::new(true, 1.0),
+    );
+    rt.frame(0.0);
+    let elements = rt.elements();
+    TEST_PRESENTER.with(|cell| *cell.borrow_mut() = None);
+
+    let res_key = format!("stream-resolution-{sid}");
+    let res_idx = elements
+        .iter()
+        .position(|el| el.key.as_deref() == Some(&res_key))?;
+    elements[res_idx..]
+        .iter()
+        .take(3)
+        .find_map(|el| el.text.clone())
+}
+
+#[test]
+fn resolution_badge_falls_back_to_presented_dims_and_prefers_frame_event_dims() {
+    let sid = "bob_live";
+    let mut state = AppState::default();
+    state.apply_event(AppEvent::ServerSynced(connected_snapshot()));
+    state.apply_event(AppEvent::VdoStreamUpdated(VdoStreamInfoDto {
+        stream_id: sid.to_owned(),
+        room_id: "emumble_ch_4".to_owned(),
+        label: "Bob Share".to_owned(),
+        peer_id: None,
+        publisher_name: Some("bob".to_owned()),
+        role: VdoRoleDto::Subscribe,
+        state: VdoStreamStateDto::Active,
+        channel_id: Some(4),
+        has_audio: false,
+        password_protected: false,
+        video_codec: None,
+        width: None,
+        height: None,
+        generation: None,
+    }));
+
+    assert_eq!(
+        render_badge_text(&state, (320, 240), sid).as_deref(),
+        Some("320x240")
+    );
+
+    // Frame event dimensions (e.g. original capture size) take precedence over downscaled preview.
+    state.apply_event(AppEvent::VdoStreamFrameAvailable {
+        stream_id: sid.to_owned(),
+        width: 1920,
+        height: 1080,
+        pts_us: 2,
+    });
+    assert_eq!(
+        render_badge_text(&state, (1280, 720), sid).as_deref(),
+        Some("1920x1080")
+    );
+}

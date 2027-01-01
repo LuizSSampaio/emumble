@@ -93,6 +93,13 @@ impl VideoFramePresenter {
         self.frames.get(stream_id).map(|frame| &frame.pixels)
     }
 
+    pub fn dimensions(&self, stream_id: &str) -> Option<(u32, u32)> {
+        self.frames
+            .get(stream_id)
+            .filter(|frame| frame.width > 0 && frame.height > 0)
+            .map(|frame| (frame.width, frame.height))
+    }
+
     pub fn remove(&mut self, stream_id: &str) -> bool {
         self.frames.remove(stream_id).is_some()
     }

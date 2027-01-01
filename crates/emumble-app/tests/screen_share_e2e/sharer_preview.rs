@@ -45,6 +45,7 @@ fn sharer_preview_pause_and_background_auto_pause_do_not_interrupt_viewers() {
             alice.drain();
             alice.services.vdo_frames.latest(&sid).is_some()
                 && alice.presenter.pixels(&sid).is_some()
+                && alice.ui.vdo_frames.contains_key(&sid)
         }),
         "Alice should receive local preview frames before any viewer joins"
     );
@@ -79,15 +80,16 @@ fn sharer_preview_pause_and_background_auto_pause_do_not_interrupt_viewers() {
             .get(&sid)
             .is_some_and(|info| info.state == VdoStreamStateDto::Active)
             && bob.presenter.pixels(&sid).is_some()
+            && bob.ui.vdo_frames.contains_key(&sid)
     }));
 
     // Manual pause stops Alice's preview updates while Bob keeps receiving frames.
     assert!(alice.ui.dispatch(UiAction::ToggleLocalPreviewPaused));
     alice.send_pending();
     assert!(wait_until(WAIT_TIMEOUT, || {
+        alice.drain();
         alice.services.vdo_media.is_local_preview_paused()
     }));
-    let alice_seq_paused = alice.ui.vdo_frames.get(&sid).map_or(0, |f| f.seq);
     let bob_seq_before = bob.ui.vdo_frames.get(&sid).map_or(0, |f| f.seq);
     assert!(
         wait_until(WAIT_TIMEOUT, || {
@@ -98,13 +100,22 @@ fn sharer_preview_pause_and_background_auto_pause_do_not_interrupt_viewers() {
             bob.ui
                 .vdo_frames
                 .get(&sid)
-                .is_some_and(|f| f.seq > bob_seq_before)
+                .is_some_and(|f| f.seq >= bob_seq_before + 2)
         }),
         "Bob must keep receiving frames while Alice's preview is paused"
     );
-    assert_eq!(
-        alice.ui.vdo_frames.get(&sid).map_or(0, |f| f.seq),
-        alice_seq_paused
+    let paused_frame = alice
+        .services
+        .vdo_frames
+        .latest(&sid)
+        .expect("pre-pause preview frame");
+    assert_eq!(&paused_frame.rgba8[..4], &[0xe0, 0x80, 0x20, 0xff]);
+    assert!(
+        alice
+            .ui
+            .vdo_frames
+            .get(&sid)
+            .is_some_and(|f| f.pts_us <= paused_frame.pts_us)
     );
     let paused_key = format!("video-frame-paused-{sid}");
     assert!(
@@ -118,23 +129,32 @@ fn sharer_preview_pause_and_background_auto_pause_do_not_interrupt_viewers() {
     assert!(alice.ui.dispatch(UiAction::ToggleLocalPreviewPaused));
     alice.send_pending();
     assert!(wait_until(WAIT_TIMEOUT, || {
+        alice.drain();
+        !alice.services.vdo_media.is_local_preview_paused()
+    }));
+    assert!(wait_until(WAIT_TIMEOUT, || {
         alice.push_video_frame(320, 240, [0x20, 0xd0, 0x40, 0xff]);
         std::thread::sleep(Duration::from_millis(35));
         alice.drain();
         alice
-            .ui
+            .services
             .vdo_frames
-            .get(&sid)
-            .is_some_and(|f| f.seq > alice_seq_paused)
+            .latest(&sid)
+            .is_some_and(|f| f.rgba8[..4] == [0x40, 0xd0, 0x20, 0xff])
+            && alice
+                .ui
+                .vdo_frames
+                .get(&sid)
+                .is_some_and(|f| f.pts_us > paused_frame.pts_us)
     }));
 
     // Background auto-pause stops Alice's preview while Bob keeps receiving frames.
     assert!(alice.ui.dispatch(UiAction::SetWindowFocused(false)));
     alice.send_pending();
     assert!(wait_until(WAIT_TIMEOUT, || {
+        alice.drain();
         alice.services.vdo_media.is_local_preview_paused()
     }));
-    let alice_seq_bg = alice.ui.vdo_frames.get(&sid).map_or(0, |f| f.seq);
     let bob_seq_bg = bob.ui.vdo_frames.get(&sid).map_or(0, |f| f.seq);
     assert!(wait_until(WAIT_TIMEOUT, || {
         alice.push_video_frame(320, 240, [0x90, 0x20, 0xf0, 0xff]);
@@ -144,25 +164,43 @@ fn sharer_preview_pause_and_background_auto_pause_do_not_interrupt_viewers() {
         bob.ui
             .vdo_frames
             .get(&sid)
-            .is_some_and(|f| f.seq > bob_seq_bg)
+            .is_some_and(|f| f.seq >= bob_seq_bg + 2)
     }));
-    assert_eq!(
-        alice.ui.vdo_frames.get(&sid).map_or(0, |f| f.seq),
-        alice_seq_bg
+    let bg_frame = alice
+        .services
+        .vdo_frames
+        .latest(&sid)
+        .expect("pre-background preview frame");
+    assert_eq!(&bg_frame.rgba8[..4], &[0x40, 0xd0, 0x20, 0xff]);
+    assert!(
+        alice
+            .ui
+            .vdo_frames
+            .get(&sid)
+            .is_some_and(|f| f.pts_us <= bg_frame.pts_us)
     );
 
     // Returning to foreground auto-resumes preview.
     assert!(alice.ui.dispatch(UiAction::SetWindowFocused(true)));
     alice.send_pending();
     assert!(wait_until(WAIT_TIMEOUT, || {
+        alice.drain();
+        !alice.services.vdo_media.is_local_preview_paused()
+    }));
+    assert!(wait_until(WAIT_TIMEOUT, || {
         alice.push_video_frame(320, 240, [0x30, 0xe0, 0xd0, 0xff]);
         std::thread::sleep(Duration::from_millis(35));
         alice.drain();
         alice
-            .ui
+            .services
             .vdo_frames
-            .get(&sid)
-            .is_some_and(|f| f.seq > alice_seq_bg)
+            .latest(&sid)
+            .is_some_and(|f| f.rgba8[..4] == [0xd0, 0xe0, 0x30, 0xff])
+            && alice
+                .ui
+                .vdo_frames
+                .get(&sid)
+                .is_some_and(|f| f.pts_us > bg_frame.pts_us)
     }));
 
     // Stopping share cleans Alice's preview frame.
