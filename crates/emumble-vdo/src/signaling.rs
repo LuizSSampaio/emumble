@@ -199,6 +199,9 @@ pub(crate) async fn pump_session(
                         let _ = events_tx.send(SignalingEvent::Message(parsed));
                     }
                 }
+                Some(Ok(Message::Ping(payload))) => {
+                    let _ = ws.send(Message::Pong(payload)).await;
+                }
                 Some(Ok(Message::Close(_))) | None => {
                     return SessionOutcome::Dropped("signaling WebSocket closed".to_owned());
                 }

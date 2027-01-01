@@ -36,7 +36,7 @@ impl WebRtcPeerConfig {
         tz_offset_minutes: i32,
         force_tcp: bool,
     ) -> Self {
-        let vdo_servers = if should_discover_turn(
+        let mut vdo_servers = if should_discover_turn(
             &config.ice_servers,
             turn_discovery_enabled,
             &config.signaling_url,
@@ -49,6 +49,14 @@ impl WebRtcPeerConfig {
         } else {
             fallback_turn_servers()
         };
+        let has_stun = vdo_servers.iter().any(|s| {
+            s.urls
+                .iter()
+                .any(|u| u.to_ascii_lowercase().starts_with("stun:"))
+        });
+        if !has_stun && !is_loopback_url(&config.signaling_url) && config.ice_servers.is_empty() {
+            vdo_servers.extend(fallback_turn_servers());
+        }
 
         let ice_servers = vdo_servers
             .into_iter()

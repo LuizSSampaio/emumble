@@ -71,12 +71,17 @@ pub(super) fn clear_live_session_fields(state: &mut AppState) -> bool {
     state.chat.active_tab = ChatTab::Channel(0);
     state.chat.unread.clear();
     state.chat.watched_streams.clear();
+    state.chat.watch_generations.clear();
     state.chat.password_drafts.clear();
+    state.chat.password_edits.clear();
     state.chat.emoji_picker_open = false;
     state.chat.image_viewer = None;
     state.stage.controls.clear();
     state.stage.focused_stream = None;
     state.stage.layout = crate::state::StageLayout::Grid;
+    state.stage.share_audio_muted = false;
+    state.share_picker.password.clear();
+    state.share_picker.sync_from_fields();
     state.local_user_controls.clear();
 
     had_any

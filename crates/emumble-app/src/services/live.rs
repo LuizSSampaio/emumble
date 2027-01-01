@@ -108,6 +108,7 @@ impl LiveServices {
             waker,
             config,
             hal,
+            live_media: None,
             shortcut_host,
         })
     }
@@ -127,6 +128,17 @@ impl LiveServices {
         hal: Option<Arc<dyn AudioHal>>,
         shortcut_host: Arc<dyn ShortcutHost>,
     ) -> Result<Self, EmumbleError> {
+        Self::in_memory_with_media_and_audio(waker, config, None, hal, shortcut_host)
+    }
+
+    /// Constructs ephemeral live services with injectable media pipeline, audio HAL, and shortcut host seams.
+    pub fn in_memory_with_media_and_audio(
+        waker: Arc<dyn UiWaker>,
+        config: LiveMumbleConfig,
+        live_media: Option<Arc<LiveMediaPipeline>>,
+        hal: Option<Arc<dyn AudioHal>>,
+        shortcut_host: Arc<dyn ShortcutHost>,
+    ) -> Result<Self, EmumbleError> {
         build_live_services(BuildInnerArgs {
             config_store: None,
             passphrases: IdentityPassphraseCache::default(),
@@ -135,6 +147,7 @@ impl LiveServices {
             waker,
             config,
             hal,
+            live_media,
             shortcut_host,
         })
     }

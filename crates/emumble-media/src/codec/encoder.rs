@@ -7,7 +7,10 @@ use bytes::Bytes;
 use emumble_core::error::EmumbleError;
 use ffmpeg_next::{Error as FfmpegError, Packet, picture};
 
-use super::annexb::{contains_h264_idr, contains_h264_sps, ensure_h264_annexb_packet};
+use super::annexb::{
+    contains_h264_idr, contains_h264_pps, contains_h264_sps, ensure_h264_annexb_packet,
+    extract_inband_h264_sps_pps,
+};
 use super::encoder_open::{OpenedEncoder, open_encoder_with_fallback};
 use super::hw_ffi;
 use super::probe::init_ffmpeg;
@@ -79,7 +82,7 @@ impl FfmpegVideoEncoder {
                     let pts_us = resolve_pts_us(&mut state.pts_queue, pkt.pts());
                     let raw = pkt.data().unwrap_or(&[]);
                     let (data, is_keyframe) =
-                        finalize_packet_payload(config, &state.opened, raw, pkt.is_key());
+                        finalize_packet_payload(config, &mut state.opened, raw, pkt.is_key());
                     out.push(EncodedVideoPacket {
                         codec: config.codec,
                         backend: state.opened.backend,
@@ -248,7 +251,7 @@ fn resolve_pts_us(pts_queue: &mut VecDeque<(i64, u64)>, enc_pts: Option<i64>) ->
 
 fn finalize_packet_payload(
     config: &VideoEncoderConfig,
-    opened: &OpenedEncoder,
+    opened: &mut OpenedEncoder,
     raw: &[u8],
     pkt_is_key: bool,
 ) -> (Vec<u8>, bool) {
@@ -256,10 +259,18 @@ fn finalize_packet_payload(
         return (raw.to_vec(), pkt_is_key);
     }
     let annexb = ensure_h264_annexb_packet(raw);
+    let has_sps = contains_h264_sps(&annexb);
+    let has_pps = contains_h264_pps(&annexb);
+    if has_sps && has_pps {
+        let cached = extract_inband_h264_sps_pps(&annexb);
+        if !cached.is_empty() {
+            opened.sps_pps_annexb = cached;
+        }
+    }
     let is_key = pkt_is_key || contains_h264_idr(&annexb);
     if is_key
         && config.repeat_headers
-        && !contains_h264_sps(&annexb)
+        && (!has_sps || !has_pps)
         && !opened.sps_pps_annexb.is_empty()
     {
         let mut combined = Vec::with_capacity(opened.sps_pps_annexb.len() + annexb.len());

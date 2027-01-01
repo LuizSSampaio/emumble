@@ -1,26 +1,130 @@
-//! Room join, publish, and subscribe session startup on [`LiveVdoCoordinator`].
+//! Room join, peer config cache, and shared signaling connect helpers.
 
-use std::collections::HashMap;
+mod publish;
+mod subscribe;
+
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use emumble_core::error::EmumbleError;
+use tokio::sync::broadcast;
 
-use super::VdoCoordinatorEvent;
 use super::coordinator::LiveVdoCoordinator;
-use super::observers::{build_pub_observer, build_sub_observer};
 use super::peer_handlers::spawn_signaling_event_loop;
-use super::state::teardown_all;
-use crate::protocol::crypto::{hash_room_for_mode, hash_stream_id_for_mode};
+use super::state::CoordinatorInner;
+use crate::protocol::crypto::hash_room_for_mode;
 use crate::protocol::sanitize::{DEFAULT_SALT, PasswordMode};
-use crate::signaling::{ReconnectPolicy, SignalingClient};
-use crate::traits::{
-    BoxFuture, VdoError, VdoPublishRequest, VdoRole, VdoRoomId, VdoSignalingConfig,
-    VdoSignalingState, VdoStreamInfo, VdoStreamState, VdoSubscribeRequest, VdoVideoCodec,
-};
+use crate::protocol::wire::InboundSignalMessage;
+use crate::signaling::{ReconnectPolicy, SignalingClient, SignalingEvent};
+use crate::traits::{VdoError, VdoRoomId, VdoSignalingConfig, VdoSignalingState};
 use crate::webrtc::config::WebRtcPeerConfig;
-use crate::webrtc::{PublisherSession, PublisherSessionArgs, ViewerSession, ViewerSessionArgs};
+
+const JOIN_ACK_TIMEOUT: Duration = Duration::from_secs(1);
+const PEER_CFG_TTL: Duration = Duration::from_secs(300);
+const PEER_CFG_FALLBACK_TTL: Duration = Duration::from_secs(10);
+
+fn peer_cfg_ttl(
+    config: &VdoSignalingConfig,
+    peer_cfg: &WebRtcPeerConfig,
+    turn_discovery: bool,
+) -> Duration {
+    if turn_discovery && config.ice_servers.is_empty() && !peer_cfg.allow_loopback {
+        let has_turn = peer_cfg.ice_servers.iter().any(|s| {
+            s.urls.iter().any(|u| {
+                let low = u.to_ascii_lowercase();
+                low.starts_with("turn:") || low.starts_with("turns:")
+            })
+        });
+        if !has_turn {
+            return PEER_CFG_FALLBACK_TTL;
+        }
+    }
+    PEER_CFG_TTL
+}
+
+pub(super) async fn ensure_peer_config(
+    inner: &Arc<CoordinatorInner>,
+    config: &VdoSignalingConfig,
+) -> Result<WebRtcPeerConfig, EmumbleError> {
+    config.validate()?;
+    let _guard = inner.peer_cfg_lock.lock().await;
+    if let Some((cached_cfg, peer_cfg, cached_at)) = inner
+        .state
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .peer_cfg_cache
+        .clone()
+        && &cached_cfg == config
+        && cached_at.elapsed() < peer_cfg_ttl(&cached_cfg, &peer_cfg, inner.turn_discovery_enabled)
+    {
+        return Ok(peer_cfg);
+    }
+    let peer_cfg =
+        WebRtcPeerConfig::from_signaling_config(config, inner.turn_discovery_enabled, 0, false)
+            .await;
+    let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+    guard.peer_cfg = Some(peer_cfg.clone());
+    guard.peer_cfg_cache = Some((config.clone(), peer_cfg.clone(), std::time::Instant::now()));
+    Ok(peer_cfg)
+}
+
+pub(super) async fn connect_and_join(
+    config: &VdoSignalingConfig,
+    room: Option<(&VdoRoomId, &PasswordMode)>,
+) -> Result<
+    (
+        SignalingClient,
+        broadcast::Receiver<SignalingEvent>,
+        Vec<SignalingEvent>,
+    ),
+    VdoError,
+> {
+    let (client, mut rx) = SignalingClient::connect(
+        config.signaling_url.clone(),
+        Duration::from_millis(config.connect_timeout_ms),
+        ReconnectPolicy::default(),
+    )
+    .await?;
+    let mut early_events = Vec::new();
+    if let Some((room_id, password_mode)) = room {
+        let hashed_room = hash_room_for_mode(room_id.as_str(), password_mode, DEFAULT_SALT);
+        if let Err(err) = client.join_room(hashed_room, false, None) {
+            client.disconnect().await;
+            return Err(err);
+        }
+        let deadline = tokio::time::Instant::now() + JOIN_ACK_TIMEOUT;
+        while tokio::time::Instant::now() < deadline {
+            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            match tokio::time::timeout(remaining, rx.recv()).await {
+                Ok(Ok(SignalingEvent::Message(msg @ InboundSignalMessage::Listing { .. }))) => {
+                    early_events.push(SignalingEvent::Message(msg));
+                    break;
+                }
+                Ok(Ok(SignalingEvent::Message(msg @ InboundSignalMessage::JoinRoom { .. }))) => {
+                    early_events.push(SignalingEvent::Message(msg));
+                    break;
+                }
+                Ok(Ok(SignalingEvent::Disconnected { reason })) => {
+                    client.disconnect().await;
+                    return Err(VdoError::Validation(format!(
+                        "signaling disconnected while joining room: {reason}"
+                    )));
+                }
+                Ok(Ok(other)) => early_events.push(other),
+                Ok(Err(broadcast::error::RecvError::Lagged(_))) => continue,
+                Ok(Err(broadcast::error::RecvError::Closed)) => {
+                    client.disconnect().await;
+                    return Err(VdoError::Validation(
+                        "signaling closed while joining room".to_owned(),
+                    ));
+                }
+                Err(_) => break,
+            }
+        }
+    }
+    Ok((client, rx, early_events))
+}
 
 impl LiveVdoCoordinator {
     pub fn join_room_with_options(
@@ -28,250 +132,70 @@ impl LiveVdoCoordinator {
         config: VdoSignalingConfig,
         room_id: VdoRoomId,
         password_mode: PasswordMode,
-    ) -> BoxFuture<'_, Result<(), EmumbleError>> {
+    ) -> crate::traits::BoxFuture<'_, Result<(), EmumbleError>> {
         let inner = Arc::clone(&self.inner);
         Box::pin(async move {
-            config.validate()?;
-            let prev_client = inner
-                .state
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .signaling
-                .is_some();
-            if prev_client {
-                teardown_all(&inner).await;
+            let peer_cfg = ensure_peer_config(&inner, &config).await?;
+            let (prev_sig, prev_task) = {
+                let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+                let prev_sig = guard.signaling.take();
+                let prev_task = inner
+                    .signal_task
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .take();
+                guard.room_signaling_state = VdoSignalingState::Connecting;
+                (prev_sig, prev_task)
+            };
+            inner.recompute_signaling_state();
+            if let Some(sig) = prev_sig {
+                sig.disconnect().await;
+            }
+            if let Some(task) = prev_task {
+                task.abort();
             }
 
             let session_gen = inner.session_gen.fetch_add(1, Ordering::AcqRel) + 1;
-            inner
-                .state
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .signaling_state = VdoSignalingState::Connecting;
-            inner.emit(VdoCoordinatorEvent::SignalingStateChanged(
-                VdoSignalingState::Connecting,
-            ));
-
-            let peer_cfg = WebRtcPeerConfig::from_signaling_config(
-                &config,
-                inner.turn_discovery_enabled,
-                0,
-                false,
-            )
-            .await;
-
-            let (client, rx) = match SignalingClient::connect(
-                config.signaling_url.clone(),
-                Duration::from_millis(config.connect_timeout_ms),
-                ReconnectPolicy::default(),
-            )
-            .await
-            {
-                Ok(res) => res,
-                Err(err) => {
-                    inner
-                        .state
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .signaling_state = VdoSignalingState::Disconnected;
-                    inner.emit(VdoCoordinatorEvent::SignalingStateChanged(
-                        VdoSignalingState::Disconnected,
-                    ));
-                    return Err(err.into());
-                }
-            };
-
-            let hashed_room = hash_room_for_mode(room_id.as_str(), &password_mode, DEFAULT_SALT);
-            client.join_room(hashed_room, false, None)?;
+            let (client, rx, _early) =
+                match connect_and_join(&config, Some((&room_id, &password_mode))).await {
+                    Ok(res) => res,
+                    Err(err) => {
+                        inner
+                            .state
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .room_signaling_state = VdoSignalingState::Disconnected;
+                        inner.recompute_signaling_state();
+                        return Err(err.into());
+                    }
+                };
+            if inner.session_gen.load(Ordering::Acquire) != session_gen {
+                client.disconnect().await;
+                return Ok(());
+            }
             let handle = spawn_signaling_event_loop(Arc::clone(&inner), rx, session_gen);
-            {
+            let stale_handle = {
                 let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-                guard.signaling_state = VdoSignalingState::Connected;
-                guard.signaling = Some(client);
-                guard.config = Some(config);
-                guard.peer_cfg = Some(peer_cfg);
-                guard.room_id = Some(room_id);
-                guard.room_password_mode = password_mode;
-                *inner.signal_task.lock().unwrap_or_else(|e| e.into_inner()) = Some(handle);
+                if guard.tearing_down || inner.session_gen.load(Ordering::Acquire) != session_gen {
+                    Some(handle)
+                } else {
+                    guard.room_signaling_state = VdoSignalingState::Connected;
+                    guard.signaling = Some(client.clone());
+                    guard.config = Some(config);
+                    guard.peer_cfg = Some(peer_cfg);
+                    guard.room_id = Some(room_id);
+                    guard.room_password_mode = password_mode;
+                    *inner.signal_task.lock().unwrap_or_else(|e| e.into_inner()) = Some(handle);
+                    None
+                }
+            };
+            if let Some(handle) = stale_handle {
+                handle.abort();
+                client.disconnect().await;
+                return Ok(());
             }
-            inner.emit(VdoCoordinatorEvent::SignalingStateChanged(
-                VdoSignalingState::Connected,
-            ));
+            inner.recompute_signaling_state();
             Ok(())
         })
-    }
-
-    pub fn start_publish_with_options(
-        &self,
-        request: VdoPublishRequest,
-        password_mode: PasswordMode,
-    ) -> BoxFuture<'_, Result<VdoStreamInfo, EmumbleError>> {
-        let inner = Arc::clone(&self.inner);
-        Box::pin(async move {
-            request.validate()?;
-            let codec = request.preferred_codec.unwrap_or(VdoVideoCodec::H264);
-            let hashed_sid =
-                hash_stream_id_for_mode(&request.stream_id, &password_mode, DEFAULT_SALT);
-            let (signaling, peer_cfg, generation, prev_pub) = {
-                let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-                let signaling = guard
-                    .signaling
-                    .clone()
-                    .ok_or_else(|| VdoError::InvalidState {
-                        operation: "start_publish",
-                        state: guard.signaling_state,
-                    })?;
-                let peer_cfg = guard
-                    .peer_cfg
-                    .clone()
-                    .ok_or_else(|| VdoError::InvalidState {
-                        operation: "start_publish",
-                        state: guard.signaling_state,
-                    })?;
-                let generation = inner.next_generation(&mut guard);
-                let prev = guard.publishers.remove(&request.stream_id);
-                if let Some(ref p) = prev {
-                    remove_stale_mapping(
-                        &mut guard.hashed_to_raw_pub,
-                        &p.hashed_stream_id,
-                        &request.stream_id,
-                    );
-                }
-                (signaling, peer_cfg, generation, prev)
-            };
-            if let Some(prev) = prev_pub {
-                signaling.stop_seed(&prev.hashed_stream_id);
-                prev.close_all().await;
-            }
-
-            let session = Arc::new(PublisherSession::new(PublisherSessionArgs {
-                raw_stream_id: request.stream_id.clone(),
-                hashed_stream_id: hashed_sid.clone(),
-                video_codec: codec,
-                has_audio: request.has_audio,
-                password_mode: password_mode.clone(),
-                generation,
-                peer_cfg,
-                signaling: signaling.clone(),
-                observer: build_pub_observer(&inner, generation),
-            }));
-            let info = VdoStreamInfo {
-                stream_id: request.stream_id.clone(),
-                room_id: request.room_id,
-                label: request.label,
-                peer_id: None,
-                publisher_name: None,
-                role: VdoRole::Publish,
-                state: VdoStreamState::Announced,
-                channel_id: request.channel_id,
-                has_audio: request.has_audio,
-                password_protected: matches!(password_mode, PasswordMode::Custom(_)),
-                video_codec: Some(codec),
-                width: None,
-                height: None,
-            };
-            {
-                let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-                guard.publishers.insert(request.stream_id.clone(), session);
-                guard
-                    .hashed_to_raw_pub
-                    .insert(hashed_sid.clone(), request.stream_id.clone());
-                guard
-                    .stream_infos
-                    .insert(request.stream_id.clone(), info.clone());
-            }
-            signaling.seed_stream(hashed_sid)?;
-            inner.emit(VdoCoordinatorEvent::StreamUpdated(info.clone()));
-            Ok(info)
-        })
-    }
-
-    pub fn subscribe_with_options(
-        &self,
-        request: VdoSubscribeRequest,
-        password_mode: PasswordMode,
-    ) -> BoxFuture<'_, Result<(), EmumbleError>> {
-        let inner = Arc::clone(&self.inner);
-        Box::pin(async move {
-            request.validate()?;
-            let hashed_sid =
-                hash_stream_id_for_mode(&request.stream_id, &password_mode, DEFAULT_SALT);
-            let (signaling, peer_cfg, generation, prev_sub) = {
-                let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-                let signaling = guard
-                    .signaling
-                    .clone()
-                    .ok_or_else(|| VdoError::InvalidState {
-                        operation: "subscribe",
-                        state: guard.signaling_state,
-                    })?;
-                let peer_cfg = guard
-                    .peer_cfg
-                    .clone()
-                    .ok_or_else(|| VdoError::InvalidState {
-                        operation: "subscribe",
-                        state: guard.signaling_state,
-                    })?;
-                let generation = inner.next_generation(&mut guard);
-                let prev = guard.subscribers.remove(&request.stream_id);
-                if let Some(ref p) = prev {
-                    remove_stale_mapping(
-                        &mut guard.hashed_to_raw_sub,
-                        &p.hashed_stream_id,
-                        &request.stream_id,
-                    );
-                }
-                guard.pending_retry_subs.remove(&request.stream_id);
-                (signaling, peer_cfg, generation, prev)
-            };
-            if let Some(prev) = prev_sub {
-                signaling.stop_play(&prev.hashed_stream_id);
-                prev.close().await;
-            }
-
-            let session = Arc::new(ViewerSession::new(ViewerSessionArgs {
-                raw_stream_id: request.stream_id.clone(),
-                hashed_stream_id: hashed_sid.clone(),
-                password_mode: password_mode.clone(),
-                generation,
-                peer_cfg,
-                signaling: signaling.clone(),
-                observer: build_sub_observer(&inner, generation),
-            }));
-            let info = VdoStreamInfo {
-                stream_id: request.stream_id.clone(),
-                room_id: request.room_id,
-                label: request.stream_id.clone(),
-                peer_id: None,
-                publisher_name: None,
-                role: VdoRole::Subscribe,
-                state: VdoStreamState::Negotiating,
-                channel_id: None,
-                has_audio: false,
-                password_protected: matches!(password_mode, PasswordMode::Custom(_)),
-                video_codec: None,
-                width: None,
-                height: None,
-            };
-            {
-                let mut guard = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-                guard.subscribers.insert(request.stream_id.clone(), session);
-                guard
-                    .hashed_to_raw_sub
-                    .insert(hashed_sid.clone(), request.stream_id.clone());
-                guard
-                    .stream_infos
-                    .insert(request.stream_id.clone(), info.clone());
-            }
-            signaling.play_stream(hashed_sid)?;
-            inner.emit(VdoCoordinatorEvent::StreamUpdated(info));
-            Ok(())
-        })
-    }
-}
-
-fn remove_stale_mapping(map: &mut HashMap<String, String>, hashed_sid: &str, raw_sid: &str) {
-    if map.get(hashed_sid).is_some_and(|raw| raw == raw_sid) {
-        map.remove(hashed_sid);
     }
 }

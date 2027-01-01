@@ -117,6 +117,8 @@ pub(super) fn apply_event(state: &mut AppState, event: AppEvent) -> bool {
             state.users.insert(user.session, user);
             if own && previous_channel != Some(channel_id) {
                 state.channel_tree.active_channel = Some(channel_id);
+                state.chat.watched_streams.clear();
+                state.stage.focused_stream = None;
                 state.apply_chat_route();
             }
             true

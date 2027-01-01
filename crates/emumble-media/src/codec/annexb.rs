@@ -97,9 +97,51 @@ pub(crate) fn contains_h264_sps(data: &[u8]) -> bool {
     contains_nal_type(data, 7)
 }
 
+/// Returns `true` when an Annex-B H.264 bitstream contains a PPS NAL unit (type 8).
+pub(crate) fn contains_h264_pps(data: &[u8]) -> bool {
+    contains_nal_type(data, 8)
+}
+
 /// Returns `true` when an Annex-B H.264 bitstream contains an IDR slice NAL unit (type 5).
 pub(crate) fn contains_h264_idr(data: &[u8]) -> bool {
     contains_nal_type(data, 5)
+}
+
+/// Extracts Annex-B SPS (type 7) and PPS (type 8) NAL units from an in-band H.264 bitstream.
+pub(crate) fn extract_inband_h264_sps_pps(data: &[u8]) -> Vec<u8> {
+    let mut offsets = Vec::new();
+    let mut i = 0usize;
+    while i + 3 < data.len() {
+        if data[i] == 0 && data[i + 1] == 0 {
+            if data[i + 2] == 1 {
+                offsets.push((i, i + 3));
+                i += 3;
+                continue;
+            }
+            if i + 4 < data.len() && data[i + 2] == 0 && data[i + 3] == 1 {
+                offsets.push((i, i + 4));
+                i += 4;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    let mut out = Vec::new();
+    for (idx, &(_, nal_start)) in offsets.iter().enumerate() {
+        if nal_start >= data.len() {
+            continue;
+        }
+        let nal_type = data[nal_start] & 0x1f;
+        if nal_type != 7 && nal_type != 8 {
+            continue;
+        }
+        let nal_end = offsets.get(idx + 1).map_or(data.len(), |&(start, _)| start);
+        if nal_end > nal_start {
+            out.extend_from_slice(&START_CODE_4);
+            out.extend_from_slice(&data[nal_start..nal_end]);
+        }
+    }
+    out
 }
 
 fn contains_nal_type(data: &[u8], target_nal_type: u8) -> bool {
@@ -124,4 +166,32 @@ fn contains_nal_type(data: &[u8], target_nal_type: u8) -> bool {
         i += 1;
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracts_inband_sps_and_pps_for_keyframe_prepending() {
+        let sps_pps_idr = [
+            0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0x00, 0x1f, // SPS
+            0x00, 0x00, 0x01, 0x68, 0xce, 0x3c, 0x80, // PPS (3-byte start code)
+            0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84, // IDR
+        ];
+        assert!(contains_h264_sps(&sps_pps_idr));
+        assert!(contains_h264_pps(&sps_pps_idr));
+        assert!(contains_h264_idr(&sps_pps_idr));
+        let extracted = extract_inband_h264_sps_pps(&sps_pps_idr);
+        assert!(contains_h264_sps(&extracted));
+        assert!(contains_h264_pps(&extracted));
+        assert!(!contains_h264_idr(&extracted));
+        assert_eq!(
+            extracted,
+            vec![
+                0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x01, 0x68, 0xce,
+                0x3c, 0x80,
+            ]
+        );
+    }
 }

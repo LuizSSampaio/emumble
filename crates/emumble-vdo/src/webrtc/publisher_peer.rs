@@ -18,7 +18,7 @@ use webrtc::peer_connection::PeerConnection;
 use super::config::{WebRtcPeerConfig, opus_codec_spec, video_codec_spec};
 use super::metrics::{MediaStatsState, StatsDirection, spawn_metrics_sampler};
 use super::peer_common::{
-    RemoteIceBuffer, close_peer, create_peer_connection, send_sdp_description,
+    RemoteIceBuffer, close_peer, create_peer_connection, generate_session_id, send_sdp_description,
     spawn_data_channel_loop,
 };
 use super::publisher::PublisherObserver;
@@ -30,10 +30,11 @@ use crate::protocol::wire::PeerRoute;
 use crate::signaling::SignalingClient;
 use crate::traits::{VdoError, VdoVideoCodec};
 
-const MEDIA_QUEUE_CAP: usize = 128;
+const MEDIA_QUEUE_CAP: usize = 32;
 
 pub(crate) struct PublisherPeer {
     peer_uuid: String,
+    session_id: String,
     hashed_stream_id: String,
     password_mode: PasswordMode,
     pc: Arc<dyn PeerConnection>,
@@ -63,7 +64,7 @@ pub(crate) struct PublisherPeerArgs<'a> {
 }
 
 impl PublisherPeer {
-    pub async fn start(args: PublisherPeerArgs<'_>) -> Result<Arc<Self>, VdoError> {
+    pub async fn prepare(args: PublisherPeerArgs<'_>) -> Result<Arc<Self>, VdoError> {
         let PublisherPeerArgs {
             peer_uuid,
             raw_stream_id,
@@ -75,6 +76,7 @@ impl PublisherPeer {
             signaling,
             observer,
         } = args;
+        let session_id = generate_session_id();
         let (cancel_tx, cancel_rx) = watch::channel(false);
         let (ice_tx, ice_rx) = watch::channel(RTCIceConnectionState::New);
         let dc_slot: Arc<Mutex<Option<Arc<dyn DataChannel>>>> = Arc::new(Mutex::new(None));
@@ -82,6 +84,7 @@ impl PublisherPeer {
 
         let callbacks = Arc::new(PubPeerCallbacks {
             peer_uuid: peer_uuid.clone(),
+            session_id: session_id.clone(),
             raw_stream_id: raw_stream_id.clone(),
             hashed_stream_id: hashed_stream_id.clone(),
             password_mode: password_mode.clone(),
@@ -167,22 +170,9 @@ impl PublisherPeer {
             ),
         ];
 
-        let offer = pc
-            .create_offer(None)
-            .await
-            .map_err(|e| VdoError::Validation(format!("create_offer failed: {e}")))?;
-        pc.set_local_description(offer.clone())
-            .await
-            .map_err(|e| VdoError::Validation(format!("set_local_description failed: {e}")))?;
-        let route = PeerRoute {
-            peer_uuid: peer_uuid.clone(),
-            stream_id: Some(hashed_stream_id.clone()),
-            session: None,
-        };
-        send_sdp_description(&signaling, route, &offer, &password_mode)?;
-
         Ok(Arc::new(Self {
             peer_uuid,
+            session_id,
             hashed_stream_id,
             password_mode,
             pc,
@@ -200,6 +190,32 @@ impl PublisherPeer {
         }))
     }
 
+    pub fn session_id(&self) -> &str {
+        &self.session_id
+    }
+
+    pub fn matches_session(&self, incoming_session: Option<&str>) -> bool {
+        incoming_session.is_none_or(|s| s == self.session_id)
+    }
+
+    pub async fn send_offer(&self) -> Result<(), VdoError> {
+        let offer = self
+            .pc
+            .create_offer(None)
+            .await
+            .map_err(|e| VdoError::Validation(format!("create_offer failed: {e}")))?;
+        self.pc
+            .set_local_description(offer.clone())
+            .await
+            .map_err(|e| VdoError::Validation(format!("set_local_description failed: {e}")))?;
+        let route = PeerRoute {
+            peer_uuid: self.peer_uuid.clone(),
+            stream_id: Some(self.hashed_stream_id.clone()),
+            session: Some(self.session_id.clone()),
+        };
+        send_sdp_description(&self.signaling, route, &offer, &self.password_mode)
+    }
+
     pub fn push_video(&self, data: Bytes, duration: Duration, width: u32, height: u32) {
         self.media_state.record_video_frame(width, height);
         let _ = self.video_tx.try_send((data, duration));
@@ -209,7 +225,14 @@ impl PublisherPeer {
         let _ = self.audio_tx.try_send((data, duration));
     }
 
-    pub async fn apply_answer(&self, sdp: RTCSessionDescription) -> Result<(), VdoError> {
+    pub async fn apply_answer(
+        &self,
+        sdp: RTCSessionDescription,
+        incoming_session: Option<&str>,
+    ) -> Result<bool, VdoError> {
+        if !self.matches_session(incoming_session) {
+            return Ok(false);
+        }
         self.pc
             .set_remote_description(sdp)
             .await
@@ -217,10 +240,17 @@ impl PublisherPeer {
         self.ice_buffer.mark_remote_desc_set(&self.pc).await?;
         self.is_ready.store(true, Ordering::Release);
         self.ready.notify_waiters();
-        Ok(())
+        Ok(true)
     }
 
-    pub async fn add_ice_candidate(&self, cand: RTCIceCandidateInit) -> Result<(), VdoError> {
+    pub async fn add_ice_candidate(
+        &self,
+        cand: RTCIceCandidateInit,
+        incoming_session: Option<&str>,
+    ) -> Result<(), VdoError> {
+        if !self.matches_session(incoming_session) {
+            return Ok(());
+        }
         self.ice_buffer.push_or_apply(&self.pc, cand).await
     }
 
@@ -237,7 +267,7 @@ impl PublisherPeer {
         let route = PeerRoute {
             peer_uuid: self.peer_uuid.clone(),
             stream_id: Some(self.hashed_stream_id.clone()),
-            session: None,
+            session: Some(self.session_id.clone()),
         };
         send_sdp_description(&self.signaling, route, &offer, &self.password_mode)
     }

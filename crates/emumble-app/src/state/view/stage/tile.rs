@@ -1,14 +1,16 @@
 //! Individual video tile with pixel surface, stream badges, stats overlay, and controls.
 
+mod badges;
+
 use super::super::super::theme;
-use emumble_core::{VdoMetricsDto, VdoStreamInfoDto};
+use emumble_core::VdoStreamInfoDto;
 use rune::tok::{self, type_};
 use rune::{El, SurfaceFit, col, el, row, text};
 
 use super::super::super::models::StreamControl;
 use super::super::super::{AppState, UiAction, VideoFramePresenter};
 use super::super::icons;
-use super::super::widgets::{badge, icon_action, icon_badge, icon_button, line};
+use super::super::widgets::{icon_action, icon_badge, icon_button, line};
 
 pub(super) fn render_tile(
     s: &AppState,
@@ -20,10 +22,13 @@ pub(super) fn render_tile(
     let sid = stream.stream_id.clone();
     let control: StreamControl = s.stage.control(&sid);
     let metrics = s.vdo_metrics.get(&sid);
+    let frame_meta = s.vdo_frames.get(&sid);
+    let dims = badges::effective_dims(stream, metrics, frame_meta);
     let sharer = stream
         .publisher_name
         .clone()
-        .unwrap_or_else(|| format!("Stream {}", sid));
+        .or_else(|| (!stream.label.is_empty()).then(|| stream.label.clone()))
+        .unwrap_or_else(|| format!("Stream {sid}"));
     let size = if focused {
         (640.0, 360.0)
     } else {
@@ -51,7 +56,7 @@ pub(super) fn render_tile(
                 .items_center()
                 .justify_between()
                 .child(
-                    text(sharer.clone())
+                    text(sharer)
                         .key(format!("stream-sharer-{sid}"))
                         .font(type_::LABEL)
                         .color(t.text),
@@ -91,11 +96,11 @@ pub(super) fn render_tile(
         }
     }
 
-    tile = tile.child(render_badges(stream, metrics, &sid));
+    tile = tile.child(badges::render_badges(stream, metrics, dims, &sid));
 
     if control.stats_overlay {
         tile = tile.child(
-            text(stats_overlay_text(stream, metrics, control))
+            text(badges::stats_overlay_text(stream, metrics, dims, control))
                 .key(format!("stream-stats-{sid}"))
                 .font(type_::MONO_CAPTION.mono())
                 .color(t.text_secondary)
@@ -176,98 +181,4 @@ pub(super) fn render_tile(
         UiAction::StopWatchingStream(sid),
     ));
     tile.child(controls)
-}
-
-fn render_badges(stream: &VdoStreamInfoDto, metrics: Option<&VdoMetricsDto>, sid: &str) -> El {
-    let t = theme::current_theme();
-    let mut badges = row().gap(theme::current_space(tok::space::S1));
-    if let Some(metrics) = metrics {
-        badges = badges.child(badge(
-            &format!("stream-resolution-{sid}"),
-            format!(
-                "{}x{} @ {:.0}fps",
-                metrics.width,
-                metrics.height,
-                metrics.fps_centi as f32 / 100.0
-            ),
-            t.text_secondary,
-            t.card,
-        ));
-    } else if let (Some(w), Some(h)) = (stream.width, stream.height) {
-        badges = badges.child(badge(
-            &format!("stream-resolution-{sid}"),
-            format!("{w}x{h}"),
-            t.text_secondary,
-            t.card,
-        ));
-    }
-    badges = badges.child(icon_badge(
-        &format!("stream-audio-{sid}"),
-        if stream.has_audio {
-            "Desktop Audio"
-        } else {
-            "No Audio"
-        },
-        if stream.has_audio {
-            &icons::VOLUME
-        } else {
-            &icons::VOLUME_OFF
-        },
-        t.text_secondary,
-        t.card,
-    ));
-    if stream.password_protected {
-        badges = badges.child(icon_badge(
-            &format!("stream-lock-{sid}"),
-            "Locked",
-            &icons::LOCK,
-            theme::current_accent(3),
-            t.card,
-        ));
-    }
-    if let Some(label) = &stream.publisher_name {
-        badges = badges.child(line(
-            &format!("stream-publisher-{sid}"),
-            label.clone(),
-            true,
-        ));
-    }
-    badges
-}
-
-fn stats_overlay_text(
-    stream: &VdoStreamInfoDto,
-    metrics: Option<&VdoMetricsDto>,
-    control: StreamControl,
-) -> String {
-    let codec = stream
-        .video_codec
-        .map(|c| format!("{c:?}"))
-        .unwrap_or_else(|| "auto".to_owned());
-    match metrics {
-        Some(m) => format!(
-            "{}x{} | {:.0} fps | {} kbps | RTT {} ms | {} | {} audio",
-            m.width,
-            m.height,
-            m.fps_centi as f32 / 100.0,
-            m.bitrate_kbps,
-            m.rtt_ms,
-            codec,
-            if control.muted { "muted" } else { "on" }
-        ),
-        None => format!(
-            "stats pending | {codec} | ICE {} | HW/SW decoder",
-            m_state_label(stream)
-        ),
-    }
-}
-
-fn m_state_label(stream: &VdoStreamInfoDto) -> &'static str {
-    match stream.state {
-        emumble_core::VdoStreamStateDto::Announced => "announced",
-        emumble_core::VdoStreamStateDto::Negotiating => "negotiating",
-        emumble_core::VdoStreamStateDto::Active => "active",
-        emumble_core::VdoStreamStateDto::Stopped => "stopped",
-        emumble_core::VdoStreamStateDto::Failed => "failed",
-    }
 }

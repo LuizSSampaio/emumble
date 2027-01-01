@@ -181,8 +181,10 @@ async fn forward_vdo_event(
                 metrics: map_metrics(metrics, ice_state),
             });
         }
-        VdoCoordinatorEvent::PeerClosed { stream_id, .. } => {
-            services.vdo_lifecycle.on_peer_closed(&stream_id).await;
+        VdoCoordinatorEvent::PeerClosed { stream_id, reason } => {
+            if reason != "unsubscribed" && reason != "publish stopped" {
+                services.vdo_lifecycle.on_peer_closed(&stream_id).await;
+            }
         }
         VdoCoordinatorEvent::PasswordFailed { stream_id } => {
             services.vdo_lifecycle.on_password_failed(&stream_id).await;
@@ -241,6 +243,7 @@ fn map_stream_info(info: VdoStreamInfo) -> VdoStreamInfoDto {
         video_codec: info.video_codec.map(map_codec),
         width: info.width,
         height: info.height,
+        generation: info.generation,
     }
 }
 

@@ -10,6 +10,7 @@ use crate::services::VdoDecodedFrameStore;
 
 struct PresentedFrame {
     pixels: Pixels,
+    rgba: Arc<[u8]>,
     width: u32,
     height: u32,
     pts_us: u64,
@@ -36,20 +37,25 @@ impl VideoFramePresenter {
         rgba: Arc<[u8]>,
     ) -> bool {
         if let Some(existing) = self.frames.get_mut(stream_id) {
-            if existing.pts_us == pts_us && existing.width == width && existing.height == height {
+            if Arc::ptr_eq(&existing.rgba, &rgba)
+                && existing.width == width
+                && existing.height == height
+            {
                 return false;
             }
-            existing.pixels.set_shared(width, height, rgba);
+            existing.pixels.set_shared(width, height, Arc::clone(&rgba));
+            existing.rgba = rgba;
             existing.width = width;
             existing.height = height;
             existing.pts_us = pts_us;
             return true;
         }
-        let pixels = Pixels::from_shared(width, height, rgba);
+        let pixels = Pixels::from_shared(width, height, Arc::clone(&rgba));
         self.frames.insert(
             stream_id.to_owned(),
             PresentedFrame {
                 pixels,
+                rgba,
                 width,
                 height,
                 pts_us,
@@ -69,10 +75,13 @@ impl VideoFramePresenter {
         )
     }
 
-    /// Pulls each stream's newest decoded frame from `store`; never queues stale frames.
+    /// Pulls each stream's newest decoded frame from `store` and evicts removed streams.
     pub fn sync_from_store(&mut self, store: &VdoDecodedFrameStore) -> bool {
-        let mut changed = false;
-        for stream_id in store.stream_ids() {
+        let active = store.stream_ids();
+        let before = self.frames.len();
+        self.retain_streams(&active);
+        let mut changed = self.frames.len() != before;
+        for stream_id in active {
             if let Some(frame) = store.latest(&stream_id) {
                 changed |= self.push_decoded(&stream_id, &frame);
             }

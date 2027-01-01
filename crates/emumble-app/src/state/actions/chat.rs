@@ -29,8 +29,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         } => {
             state
                 .chat
-                .password_drafts
-                .insert(stream_id.clone(), password.clone());
+                .set_stream_password_draft(&stream_id, password.clone());
             watch_stream(state, stream_id, Some(password))
         }
         UiAction::CopyStreamLink(stream_id) => copy_stream_link(state, &stream_id),
@@ -165,7 +164,7 @@ fn watch_stream(state: &mut AppState, stream_id: String, password: Option<String
         .or_else(|| state.current_channel_id());
     let password = password.filter(|p| !p.is_empty());
     state.chat.watched_streams.insert(stream_id.clone());
-    state.chat.password_drafts.remove(&stream_id);
+    state.chat.clear_stream_password_draft(&stream_id);
     state.vdo_password_prompt_stream = state
         .vdo_password_prompt_stream
         .take()
@@ -173,11 +172,13 @@ fn watch_stream(state: &mut AppState, stream_id: String, password: Option<String
     if state.stage.focused_stream.is_none() {
         state.stage.focused_stream = Some(stream_id.clone());
     }
+    let watch_gen = state.chat.bump_watch_generation(&stream_id);
     state.queue_command(BackendCommand::SubscribeVdoStream(VdoSubscribeArgsDto {
         stream_id,
         channel_id,
         no_password: false,
         password,
+        watch_gen: Some(watch_gen),
     }));
     true
 }

@@ -103,6 +103,7 @@ fn live_services_vdo_media_audio_lifecycle_and_shutdown() {
             channel_id: Some(10),
             password: None,
             no_password: false,
+            watch_gen: None,
         }))
         .expect("subscribe locked");
     assert!(wait_until(TEST_WAIT_TIMEOUT, || {
@@ -117,6 +118,7 @@ fn live_services_vdo_media_audio_lifecycle_and_shutdown() {
             channel_id: Some(10),
             password: Some("secret_pw".to_owned()),
             no_password: false,
+            watch_gen: None,
         }))
         .expect("subscribe with password");
     assert!(wait_until(TEST_WAIT_TIMEOUT, || {

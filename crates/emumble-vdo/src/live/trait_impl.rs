@@ -8,7 +8,7 @@ use super::coordinator::LiveVdoCoordinator;
 use super::state::{stop_publish_inner, teardown_all, unsubscribe_inner};
 use crate::protocol::sanitize::PasswordMode;
 use crate::traits::{
-    BoxFuture, StreamAnnouncement, VdoCoordinator, VdoError, VdoPublishRequest, VdoRole, VdoRoomId,
+    BoxFuture, StreamAnnouncement, VdoCoordinator, VdoError, VdoPublishRequest, VdoRoomId,
     VdoSignalingConfig, VdoSignalingState, VdoStreamInfo, VdoStreamState, VdoSubscribeRequest,
     WebRtcMetrics,
 };
@@ -81,12 +81,11 @@ impl VdoCoordinator for LiveVdoCoordinator {
     }
 
     fn metrics(&self, stream_id: &str) -> Option<WebRtcMetrics> {
-        self.inner
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .latest_metrics
+        let guard = self.inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .pub_metrics
             .get(stream_id)
+            .or_else(|| guard.sub_metrics.get(stream_id))
             .cloned()
     }
 
@@ -99,12 +98,11 @@ impl VdoCoordinator for LiveVdoCoordinator {
     }
 
     fn active_streams(&self) -> Vec<VdoStreamInfo> {
-        self.inner
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .stream_infos
+        let guard = self.inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .pub_stream_infos
             .values()
+            .chain(guard.sub_stream_infos.values())
             .filter(|s| !matches!(s.state, VdoStreamState::Stopped))
             .cloned()
             .collect()
@@ -130,15 +128,15 @@ impl VdoCoordinator for LiveVdoCoordinator {
                     sig.clear_room_intent();
                 }
                 let pubs: Vec<String> = guard
-                    .stream_infos
+                    .pub_stream_infos
                     .values()
-                    .filter(|s| s.room_id == room_id && s.role == VdoRole::Publish)
+                    .filter(|s| s.room_id == room_id)
                     .map(|s| s.stream_id.clone())
                     .collect();
                 let subs: Vec<String> = guard
-                    .stream_infos
+                    .sub_stream_infos
                     .values()
-                    .filter(|s| s.room_id == room_id && s.role == VdoRole::Subscribe)
+                    .filter(|s| s.room_id == room_id)
                     .map(|s| s.stream_id.clone())
                     .collect();
                 (pubs, subs)

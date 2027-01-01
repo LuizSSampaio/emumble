@@ -2,36 +2,27 @@
 
 mod codec;
 mod frame_store;
+mod outbound;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use emumble_core::EmumbleError;
-use emumble_core::events::{AppEvent, NoticeLevel, UiWaker, VdoPublishStartDto, VdoVideoCodecDto};
-use emumble_media::{
-    LiveMediaPipeline, MediaPipeline, PixelFormat, ScreenCaptureConfig, ScreenCaptureProvider,
-    VideoCodecKind,
-};
+use emumble_core::config::VdoEncoderPreference;
+use emumble_core::events::{AppEvent, UiWaker, VdoPublishStartDto, VdoVideoCodecDto};
+use emumble_media::{LiveMediaPipeline, MediaPipeline, ScreenCaptureProvider, VideoCodecKind};
 use emumble_vdo::{
     LiveVdoCoordinator, VdoInboundVideoPacket, VdoInboundVideoSink, VdoKeyframeRequestSink,
 };
-use tokio::sync::{mpsc, watch};
-use tokio::task::JoinHandle;
+use tokio::sync::mpsc;
 use tracing::{debug, warn};
 
 pub use codec::{build_encoder_config, media_to_vdo_codec};
 pub use frame_store::VdoDecodedFrameStore;
 
-use self::codec::{
-    DecoderSlot, EncodeFrameArgs, decode_inbound_packet, dto_to_codec_kind, encode_and_push_frame,
-    map_encoder_backend, preset_fps,
-};
-
-struct OutboundState {
-    cancel_tx: watch::Sender<bool>,
-    task: JoinHandle<()>,
-}
+use self::codec::{DecoderSlot, decode_inbound_packet, dto_to_codec_kind};
+use self::outbound::{CaptureEndedCb, OutboundState, build_capture_config, spawn_outbound_tasks};
 
 /// Bridges outbound screen capture encoding and inbound video decoding for VDO.ninja streams.
 pub struct VdoMediaBridge {
@@ -40,9 +31,10 @@ pub struct VdoMediaBridge {
     frame_store: Arc<VdoDecodedFrameStore>,
     event_tx: mpsc::UnboundedSender<AppEvent>,
     waker: Arc<dyn UiWaker>,
-    outbound_gen: AtomicU64,
+    outbound_gen: Arc<AtomicU64>,
     outbound: Mutex<Option<OutboundState>>,
-    decoders: Mutex<HashMap<String, DecoderSlot>>,
+    capture_ended_cb: Mutex<Option<CaptureEndedCb>>,
+    decoders: Mutex<HashMap<String, Arc<Mutex<DecoderSlot>>>>,
 }
 
 impl VdoMediaBridge {
@@ -59,8 +51,9 @@ impl VdoMediaBridge {
             frame_store,
             event_tx,
             waker,
-            outbound_gen: AtomicU64::new(0),
+            outbound_gen: Arc::new(AtomicU64::new(0)),
             outbound: Mutex::new(None),
+            capture_ended_cb: Mutex::new(None),
             decoders: Mutex::new(HashMap::new()),
         }
     }
@@ -69,28 +62,44 @@ impl VdoMediaBridge {
         &self.frame_store
     }
 
+    /// Registers a callback invoked when active capture ends unexpectedly (e.g. portal close).
+    pub fn set_capture_ended_cb(&self, cb: Option<CaptureEndedCb>) {
+        *self
+            .capture_ended_cb
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = cb;
+    }
+
     /// Selects the target video codec (explicit or probed `H264` -> `Vp8` fallback).
     pub fn resolve_codec(&self, requested: Option<VdoVideoCodecDto>) -> VideoCodecKind {
+        self.resolve_codec_for(requested, VdoEncoderPreference::Auto)
+    }
+
+    /// Selects the target video codec honoring `preferred_encoder` software filtering.
+    pub fn resolve_codec_for(
+        &self,
+        requested: Option<VdoVideoCodecDto>,
+        preferred_encoder: VdoEncoderPreference,
+    ) -> VideoCodecKind {
         if let Some(dto) = requested {
             return dto_to_codec_kind(dto);
         }
         let caps = self.live_media.encoder_capabilities();
-        if caps
-            .iter()
-            .any(|c| c.available && c.codec == VideoCodecKind::H264)
-        {
+        let sw_only = preferred_encoder == VdoEncoderPreference::Software;
+        let matches = |codec| {
+            caps.iter()
+                .any(|c| c.available && c.codec == codec && (!sw_only || !c.hardware_accelerated))
+        };
+        if matches(VideoCodecKind::H264) {
             VideoCodecKind::H264
-        } else if caps
-            .iter()
-            .any(|c| c.available && c.codec == VideoCodecKind::Vp8)
-        {
+        } else if matches(VideoCodecKind::Vp8) {
             VideoCodecKind::Vp8
         } else {
             VideoCodecKind::H264
         }
     }
 
-    /// Starts screen capture and spawns the lazy encoder pump for `dto`.
+    /// Starts screen capture synchronously and spawns the lazy encoder pump for `dto`.
     pub fn start_outbound(
         &self,
         dto: &VdoPublishStartDto,
@@ -98,76 +107,82 @@ impl VdoMediaBridge {
         codec: VideoCodecKind,
     ) -> Result<(), EmumbleError> {
         self.stop_outbound();
-
-        let target_fps = preset_fps(&dto.preset);
-        let capture_cfg = ScreenCaptureConfig {
-            source_id: dto.source_id.clone(),
-            target_fps,
-            include_cursor: true,
-            preferred_format: PixelFormat::Bgra8,
-            persist_token: None,
-        };
-        let mut frame_rx = self
+        let capture_cfg = build_capture_config(dto);
+        let frame_rx = self
             .live_media
             .subscribe_frames()
             .ok_or_else(|| EmumbleError::Media("capture frame subscription unavailable".into()))?;
+        let cap_event_rx = self.live_media.capture().subscribe_events();
         self.live_media.start_capture_with_config(capture_cfg)?;
-
-        let gen_id = self.outbound_gen.fetch_add(1, Ordering::AcqRel) + 1;
-        let (cancel_tx, mut cancel_rx) = watch::channel(false);
-        let media = Arc::clone(&self.live_media);
-        let vdo = Arc::clone(&self.live_vdo);
-        let event_tx = self.event_tx.clone();
-        let waker = Arc::clone(&self.waker);
-        let preset = dto.preset.clone();
-        let backend = map_encoder_backend(dto.encoder);
-        let configured = Arc::new(AtomicBool::new(false));
-
-        let task = tokio::spawn(async move {
-            while !*cancel_rx.borrow() {
-                let maybe_frame = tokio::select! {
-                    biased;
-                    _ = cancel_rx.changed() => break,
-                    f = frame_rx.recv() => f,
-                };
-                let Some(frame) = maybe_frame else {
-                    break;
-                };
-                let m = Arc::clone(&media);
-                let v = Arc::clone(&vdo);
-                let preset_c = preset.clone();
-                let cfg_flag = Arc::clone(&configured);
-                let res = tokio::task::spawn_blocking(move || {
-                    encode_and_push_frame(EncodeFrameArgs {
-                        media: &m,
-                        vdo: &v,
-                        frame: &frame,
-                        configured: &cfg_flag,
-                        codec,
-                        backend,
-                        preset: &preset_c,
-                        custom_bitrate_kbps,
-                    })
-                })
-                .await;
-                if let Ok(Err(err)) = res {
-                    warn!(error = %err, "outbound video encoding failed");
-                    let _ = event_tx.send(AppEvent::Notification {
-                        level: NoticeLevel::Warning,
-                        message: format!("Screen share video encoding warning: {err}"),
-                    });
-                    waker.wake();
-                }
-            }
-        });
-
-        *self.outbound.lock().unwrap_or_else(|e| e.into_inner()) =
-            Some(OutboundState { cancel_tx, task });
-        debug!(gen_id, ?codec, "started VdoMediaBridge outbound capture");
+        self.install_outbound(dto, custom_bitrate_kbps, codec, 0, frame_rx, cap_event_rx);
         Ok(())
     }
 
-    /// Stops outbound screen capture and terminates the encoding loop.
+    /// Starts screen capture on a blocking thread (safe for Wayland portals) and spawns pumps.
+    pub async fn start_outbound_async(
+        &self,
+        dto: &VdoPublishStartDto,
+        custom_bitrate_kbps: Option<u32>,
+        codec: VideoCodecKind,
+        lifecycle_gen: u64,
+    ) -> Result<(), EmumbleError> {
+        self.stop_outbound();
+        let capture_cfg = build_capture_config(dto);
+        let frame_rx = self
+            .live_media
+            .subscribe_frames()
+            .ok_or_else(|| EmumbleError::Media("capture frame subscription unavailable".into()))?;
+        let cap_event_rx = self.live_media.capture().subscribe_events();
+        let media = Arc::clone(&self.live_media);
+        tokio::task::spawn_blocking(move || media.start_capture_with_config(capture_cfg))
+            .await
+            .map_err(|err| EmumbleError::Media(format!("capture startup task failed: {err}")))??;
+        self.install_outbound(
+            dto,
+            custom_bitrate_kbps,
+            codec,
+            lifecycle_gen,
+            frame_rx,
+            cap_event_rx,
+        );
+        Ok(())
+    }
+
+    fn install_outbound(
+        &self,
+        dto: &VdoPublishStartDto,
+        custom_bitrate_kbps: Option<u32>,
+        codec: VideoCodecKind,
+        lifecycle_gen: u64,
+        frame_rx: mpsc::Receiver<emumble_media::CapturedVideoFrame>,
+        cap_event_rx: mpsc::Receiver<emumble_media::CaptureSessionEvent>,
+    ) {
+        let gen_id = self.outbound_gen.fetch_add(1, Ordering::AcqRel) + 1;
+        let ended_cb = self
+            .capture_ended_cb
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let state = spawn_outbound_tasks(outbound::OutboundSpawnArgs {
+            gen_id,
+            lifecycle_gen,
+            outbound_gen: Arc::clone(&self.outbound_gen),
+            live_media: Arc::clone(&self.live_media),
+            live_vdo: Arc::clone(&self.live_vdo),
+            event_tx: self.event_tx.clone(),
+            waker: Arc::clone(&self.waker),
+            dto: dto.clone(),
+            custom_bitrate_kbps,
+            codec,
+            frame_rx,
+            cap_event_rx,
+            ended_cb,
+        });
+        *self.outbound.lock().unwrap_or_else(|e| e.into_inner()) = Some(state);
+        debug!(gen_id, ?codec, "started VdoMediaBridge outbound capture");
+    }
+
+    /// Stops outbound screen capture and terminates the encoding and event watcher loops.
     pub fn stop_outbound(&self) {
         self.outbound_gen.fetch_add(1, Ordering::AcqRel);
         if let Some(state) = self
@@ -178,6 +193,7 @@ impl VdoMediaBridge {
         {
             let _ = state.cancel_tx.send(true);
             state.task.abort();
+            state.event_task.abort();
         }
         let _ = self.live_media.stop_capture();
     }
@@ -214,6 +230,7 @@ impl VdoInboundVideoSink for VdoMediaBridge {
     fn on_video_frame(&self, frame: VdoInboundVideoPacket) {
         decode_inbound_packet(
             &self.live_media,
+            &self.live_vdo,
             &self.decoders,
             &self.frame_store,
             &self.event_tx,

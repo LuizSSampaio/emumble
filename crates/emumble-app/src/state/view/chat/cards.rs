@@ -8,7 +8,7 @@ use rune::{El, icon, row};
 
 use super::super::super::{AppState, UiAction};
 use super::super::icons;
-use super::super::widgets::{badge, card, icon_badge, icon_button, line};
+use super::super::widgets::{badge, card, icon_badge, icon_button, line, text_field};
 
 pub(super) fn current_channel_streams(s: &AppState) -> Vec<&VdoChannelStreamDto> {
     let Some(channel_id) = s.current_channel_id() else {
@@ -135,6 +135,8 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
         &format!("stream-card-state-{sid}"),
         if ended {
             "Ended"
+        } else if stream.local_owned {
+            "Sharing"
         } else if stream.subscribed {
             "Watching / Live"
         } else if stream.unlocked || !stream.password_protected {
@@ -144,7 +146,11 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
         },
         if ended {
             &icons::CLOSE
-        } else if stream.subscribed || stream.unlocked || !stream.password_protected {
+        } else if stream.local_owned
+            || stream.subscribed
+            || stream.unlocked
+            || !stream.password_protected
+        {
             &icons::BROADCAST
         } else {
             &icons::LOCK
@@ -159,26 +165,38 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
 
     let mut actions = row()
         .key(format!("stream-card-actions-{sid}"))
-        .gap(theme::current_space(tok::space::S1));
-    actions = actions.child(icon_button(
-        &format!("stream-card-watch-{sid}"),
-        &format!("stream-card-watch-{sid}-icon"),
-        if watched { "Stop Watching" } else { "Watch" },
-        if watched { &icons::CLOSE } else { &icons::EYE },
-        if watched {
-            theme::current_accent(2)
-        } else {
-            theme::current_accent(4)
-        },
-        if watched {
-            UiAction::StopWatchingStream(sid.clone())
-        } else {
-            UiAction::WatchStream {
-                stream_id: sid.clone(),
-                password: None,
-            }
-        },
-    ));
+        .gap(theme::current_space(tok::space::S1))
+        .items_center();
+    if stream.local_owned {
+        actions = actions.child(icon_button(
+            &format!("stream-card-stop-share-{sid}"),
+            &format!("stream-card-stop-share-{sid}-icon"),
+            "Stop Sharing",
+            &icons::CLOSE,
+            theme::current_accent(2),
+            UiAction::StopSharing,
+        ));
+    } else {
+        actions = actions.child(icon_button(
+            &format!("stream-card-watch-{sid}"),
+            &format!("stream-card-watch-{sid}-icon"),
+            if watched { "Stop Watching" } else { "Watch" },
+            if watched { &icons::CLOSE } else { &icons::EYE },
+            if watched {
+                theme::current_accent(2)
+            } else {
+                theme::current_accent(4)
+            },
+            if watched {
+                UiAction::StopWatchingStream(sid.clone())
+            } else {
+                UiAction::WatchStream {
+                    stream_id: sid.clone(),
+                    password: None,
+                }
+            },
+        ));
+    }
     actions = actions.child(icon_button(
         &format!("stream-card-copy-{sid}"),
         &format!("stream-card-copy-{sid}-icon"),
@@ -187,23 +205,46 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
         theme::current_accent(0),
         UiAction::CopyStreamLink(sid.clone()),
     ));
-    if stream.password_protected && !stream.unlocked {
+    if !stream.local_owned && stream.password_protected && !stream.unlocked {
+        let sid_edit = sid.clone();
+        let sid_change = sid.clone();
+        let sid_submit = sid.clone();
         let draft = s
             .chat
             .password_drafts
             .get(&sid)
             .cloned()
             .unwrap_or_default();
+        let pw_input = text_field(
+            &format!("stream-card-password-field-{sid}"),
+            s.chat.password_edit(&sid),
+            "Stream password",
+            "Password",
+            false,
+        )
+        .w(150.0)
+        .on_edit(move |s: &mut AppState| s.chat.password_edit_mut(&sid_edit))
+        .on_input_change(move |s: &mut AppState, _tx| {
+            s.chat.sync_password_from_edit(&sid_change);
+        })
+        .on_submit(move |s: &mut AppState, _tx| {
+            s.chat.sync_password_from_edit(&sid_submit);
+            let password = s
+                .chat
+                .password_drafts
+                .get(&sid_submit)
+                .cloned()
+                .unwrap_or_default();
+            s.dispatch(UiAction::SubmitStreamPassword {
+                stream_id: sid_submit.clone(),
+                password,
+            });
+        });
         actions = actions.child(
             row()
                 .gap(theme::current_space(tok::space::S1))
                 .items_center()
-                .child(
-                    rune::text(format!("Password: {}", "*".repeat(draft.chars().count())))
-                        .key(format!("stream-card-password-field-{sid}"))
-                        .font(type_::LABEL)
-                        .color(t.text_secondary),
-                )
+                .child(pw_input)
                 .child(icon_button(
                     &format!("stream-card-password-submit-{sid}"),
                     &format!("stream-card-password-submit-{sid}-icon"),

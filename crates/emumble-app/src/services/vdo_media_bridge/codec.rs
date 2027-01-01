@@ -1,8 +1,9 @@
-//! Video encoder configuration mapping and inbound FFmpeg decoding helpers.
+//! Video encoder configuration mapping and per-stream inbound FFmpeg decoding helpers.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use emumble_core::EmumbleError;
 use emumble_core::config::{VdoEncoderPreference, VdoPreset};
@@ -18,12 +19,18 @@ use tracing::warn;
 
 use super::VdoDecodedFrameStore;
 
+const KEYFRAME_REQUEST_COOLDOWN: Duration = Duration::from_millis(250);
+
 pub(super) struct DecoderSlot {
     pub(super) codec: VideoCodecKind,
     pub(super) decoder: FfmpegVideoDecoder,
+    pub(super) awaiting_keyframe: bool,
+    pub(super) last_kf_req: Option<Instant>,
 }
 
 pub(super) struct EncodeFrameArgs<'a> {
+    pub(super) gen_id: u64,
+    pub(super) outbound_gen: &'a std::sync::atomic::AtomicU64,
     pub(super) media: &'a LiveMediaPipeline,
     pub(super) vdo: &'a LiveVdoCoordinator,
     pub(super) frame: &'a CapturedVideoFrame,
@@ -36,6 +43,8 @@ pub(super) struct EncodeFrameArgs<'a> {
 
 pub(super) fn encode_and_push_frame(args: EncodeFrameArgs<'_>) -> Result<(), EmumbleError> {
     let EncodeFrameArgs {
+        gen_id,
+        outbound_gen,
         media,
         vdo,
         frame,
@@ -45,6 +54,9 @@ pub(super) fn encode_and_push_frame(args: EncodeFrameArgs<'_>) -> Result<(), Emu
         preset,
         custom_bitrate_kbps,
     } = args;
+    if outbound_gen.load(Ordering::Acquire) != gen_id {
+        return Ok(());
+    }
     if !configured.load(Ordering::Acquire) {
         let cfg = build_encoder_config(
             codec,
@@ -54,12 +66,21 @@ pub(super) fn encode_and_push_frame(args: EncodeFrameArgs<'_>) -> Result<(), Emu
             frame.meta.width,
             frame.meta.height,
         )?;
+        if outbound_gen.load(Ordering::Acquire) != gen_id {
+            return Ok(());
+        }
         media.configure_encoder(cfg)?;
         configured.store(true, Ordering::Release);
+    }
+    if outbound_gen.load(Ordering::Acquire) != gen_id {
+        return Ok(());
     }
     let duration_us = 1_000_000 / u64::from(preset_fps(preset).max(1));
     let packets = media.encode_frame(frame)?;
     for pkt in packets {
+        if outbound_gen.load(Ordering::Acquire) != gen_id {
+            return Ok(());
+        }
         vdo.push_video_frame(VdoEncodedVideoFrame {
             codec: media_to_vdo_codec(pkt.codec),
             data: pkt.data,
@@ -75,44 +96,69 @@ pub(super) fn encode_and_push_frame(args: EncodeFrameArgs<'_>) -> Result<(), Emu
 
 pub(super) fn decode_inbound_packet(
     live_media: &LiveMediaPipeline,
-    decoders: &Mutex<HashMap<String, DecoderSlot>>,
+    live_vdo: &LiveVdoCoordinator,
+    decoders: &Mutex<HashMap<String, Arc<Mutex<DecoderSlot>>>>,
     frame_store: &VdoDecodedFrameStore,
     event_tx: &mpsc::UnboundedSender<AppEvent>,
     waker: &dyn UiWaker,
     frame: VdoInboundVideoPacket,
 ) {
     let codec_kind = vdo_to_media_codec(frame.codec);
-    let decoded = {
+    let slot_arc = {
         let mut guard = decoders.lock().unwrap_or_else(|e| e.into_inner());
         let needs_init = guard
             .get(&frame.stream_id)
-            .is_none_or(|slot| slot.codec != codec_kind);
+            .is_none_or(|arc| arc.lock().unwrap_or_else(|e| e.into_inner()).codec != codec_kind);
         if needs_init {
             match live_media.create_decoder(codec_kind, VideoDecoderBackend::Auto) {
                 Ok(decoder) => {
-                    guard.insert(
-                        frame.stream_id.clone(),
-                        DecoderSlot {
-                            codec: codec_kind,
-                            decoder,
-                        },
-                    );
+                    let arc = Arc::new(Mutex::new(DecoderSlot {
+                        codec: codec_kind,
+                        decoder,
+                        awaiting_keyframe: frame.codec != VdoVideoCodec::Av1,
+                        last_kf_req: None,
+                    }));
+                    guard.insert(frame.stream_id.clone(), Arc::clone(&arc));
+                    arc
                 }
                 Err(err) => {
                     warn!(stream_id = %frame.stream_id, error = %err, "failed to create video decoder");
                     return;
                 }
             }
+        } else {
+            Arc::clone(guard.get(&frame.stream_id).expect("decoder present"))
         }
-        let slot = guard.get_mut(&frame.stream_id).expect("decoder inserted");
+    };
+
+    let decoded = {
+        let mut slot = slot_arc.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.awaiting_keyframe && !frame.is_keyframe && frame.codec != VdoVideoCodec::Av1 {
+            request_kf_rate_limited(live_vdo, &mut slot, &frame.stream_id);
+            return;
+        }
+        if frame.is_keyframe {
+            slot.awaiting_keyframe = false;
+        }
         match slot.decoder.decode(&frame.access_unit, frame.pts_us) {
             Ok(frames) => frames,
             Err(err) => {
                 warn!(stream_id = %frame.stream_id, error = %err, "inbound video decode failed");
+                slot.awaiting_keyframe = frame.codec != VdoVideoCodec::Av1;
+                request_kf_rate_limited(live_vdo, &mut slot, &frame.stream_id);
                 return;
             }
         }
     };
+
+    let still_active = decoders
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&frame.stream_id)
+        .is_some_and(|cur| Arc::ptr_eq(cur, &slot_arc));
+    if !still_active {
+        return;
+    }
 
     for out_frame in decoded {
         let width = out_frame.width;
@@ -126,6 +172,17 @@ pub(super) fn decode_inbound_packet(
             pts_us,
         });
         waker.wake();
+    }
+}
+
+fn request_kf_rate_limited(live_vdo: &LiveVdoCoordinator, slot: &mut DecoderSlot, stream_id: &str) {
+    let now = Instant::now();
+    if slot
+        .last_kf_req
+        .is_none_or(|at| now.duration_since(at) >= KEYFRAME_REQUEST_COOLDOWN)
+    {
+        slot.last_kf_req = Some(now);
+        live_vdo.request_remote_keyframe(stream_id);
     }
 }
 

@@ -24,7 +24,7 @@ use webrtc::rtp_transceiver::RtpSender;
 
 use super::config::ice_state_to_string;
 use super::peer_common::{
-    PeerCallbacks, is_terminal_ice_state, is_terminal_peer_state, send_local_ice_candidate,
+    PeerCallbacks, is_terminal_ice_state, is_terminal_peer_state, send_publisher_ice_candidate,
     wait_ready_or_cancel,
 };
 use super::publisher::PublisherObserver;
@@ -36,6 +36,7 @@ use crate::traits::VdoError;
 
 pub(crate) struct PubPeerCallbacks {
     pub peer_uuid: String,
+    pub session_id: String,
     pub raw_stream_id: String,
     pub hashed_stream_id: String,
     pub password_mode: PasswordMode,
@@ -46,10 +47,11 @@ pub(crate) struct PubPeerCallbacks {
 
 impl PeerCallbacks for PubPeerCallbacks {
     fn on_ice_candidate(&self, candidate: WireIceCandidate) {
-        send_local_ice_candidate(
+        send_publisher_ice_candidate(
             &self.signaling,
             &self.peer_uuid,
             &self.hashed_stream_id,
+            Some(&self.session_id),
             &self.password_mode,
             &candidate,
         );
@@ -67,7 +69,17 @@ impl PeerCallbacks for PubPeerCallbacks {
     }
 
     fn on_connection_state(&self, state: RTCPeerConnectionState) {
-        if is_terminal_peer_state(state) {
+        if state == RTCPeerConnectionState::Connected {
+            if let Some(sink) = self
+                .observer
+                .keyframe_sink
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone()
+            {
+                sink.on_keyframe_requested(&self.raw_stream_id);
+            }
+        } else if is_terminal_peer_state(state) {
             (self.observer.on_peer_closed)(
                 &self.raw_stream_id,
                 &self.peer_uuid,

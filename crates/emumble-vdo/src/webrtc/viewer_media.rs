@@ -13,7 +13,7 @@ use webrtc::media_stream::track_remote::TrackRemote;
 use super::config::{codec_from_mime, ice_state_to_string};
 use super::metrics::MediaStatsState;
 use super::peer_common::{
-    PeerCallbacks, is_terminal_ice_state, is_terminal_peer_state, send_local_ice_candidate,
+    PeerCallbacks, is_terminal_ice_state, is_terminal_peer_state, send_viewer_ice_candidate,
     spawn_data_channel_loop,
 };
 use super::viewer::ViewerObserver;
@@ -25,6 +25,7 @@ use crate::traits::VdoVideoCodec;
 
 pub(crate) struct ViewPeerCallbacks {
     pub peer_uuid: String,
+    pub session_id: Option<String>,
     pub raw_stream_id: String,
     pub hashed_stream_id: String,
     pub password_mode: PasswordMode,
@@ -39,14 +40,16 @@ pub(crate) struct ViewPeerCallbacks {
     pub has_audio: Arc<AtomicBool>,
     pub connected: Arc<AtomicBool>,
     pub connected_notify: Arc<Notify>,
+    pub pli_notify: Arc<Notify>,
 }
 
 impl PeerCallbacks for ViewPeerCallbacks {
     fn on_ice_candidate(&self, candidate: WireIceCandidate) {
-        send_local_ice_candidate(
+        send_viewer_ice_candidate(
             &self.signaling,
             &self.peer_uuid,
             &self.hashed_stream_id,
+            self.session_id.as_deref(),
             &self.password_mode,
             &candidate,
         );
@@ -96,6 +99,7 @@ impl PeerCallbacks for ViewPeerCallbacks {
         let has_audio_flag = Arc::clone(&self.has_audio);
         let connected = Arc::clone(&self.connected);
         let connected_notify = Arc::clone(&self.connected_notify);
+        let pli_notify = Arc::clone(&self.pli_notify);
 
         let handle = tokio::spawn(async move {
             let kind = track.kind().await;
@@ -121,6 +125,7 @@ impl PeerCallbacks for ViewPeerCallbacks {
                         media_state,
                         connected,
                         connected_notify,
+                        pli_notify,
                     },
                     &mut cancel_rx,
                 )

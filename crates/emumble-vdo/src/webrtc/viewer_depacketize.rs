@@ -1,7 +1,7 @@
 //! Inbound RTP depacketization (`SampleBuilder`), Opus forwarding, and PLI feedback.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use rtc::media::io::sample_builder::SampleBuilder;
@@ -16,7 +16,6 @@ use tokio::sync::{Notify, watch};
 use webrtc::media_stream::track_remote::{TrackRemote, TrackRemoteEvent};
 
 use super::metrics::MediaStatsState;
-use super::peer_common::wait_ready_or_cancel;
 use super::viewer::ViewerObserver;
 use crate::live::{VdoInboundAudioPacket, VdoInboundVideoPacket};
 use crate::traits::VdoVideoCodec;
@@ -24,6 +23,7 @@ use crate::traits::VdoVideoCodec;
 const SAMPLE_BUILDER_MAX_LATE: u16 = 256;
 const SAMPLE_BUILDER_MAX_DELAY: Duration = Duration::from_millis(200);
 const PLI_GAP_COOLDOWN: Duration = Duration::from_millis(250);
+const PLI_KEYFRAME_RETRY: Duration = Duration::from_millis(500);
 
 enum CodecSampleBuilder {
     H264(SampleBuilder<H264Packet>),
@@ -87,6 +87,16 @@ pub(crate) struct VideoTrackPumpArgs {
     pub media_state: Arc<MediaStatsState>,
     pub connected: Arc<AtomicBool>,
     pub connected_notify: Arc<Notify>,
+    pub pli_notify: Arc<Notify>,
+}
+
+async fn send_pli(track: &Arc<dyn TrackRemote>, media_ssrc: u32) {
+    let _ = track
+        .write_rtcp(vec![Box::new(PictureLossIndication {
+            sender_ssrc: 0,
+            media_ssrc,
+        })])
+        .await;
 }
 
 pub(crate) async fn pump_video_track(
@@ -102,19 +112,22 @@ pub(crate) async fn pump_video_track(
         media_state,
         connected,
         connected_notify,
+        pli_notify,
     } = args;
-    if wait_ready_or_cancel(&connected_notify, &connected, cancel_rx).await {
-        let _ = track
-            .write_rtcp(vec![Box::new(PictureLossIndication {
-                sender_ssrc: 0,
-                media_ssrc,
-            })])
-            .await;
+    let mut effective_ssrc = media_ssrc;
+    let mut initial_pli_sent = false;
+    let mut seen_keyframe = codec == VdoVideoCodec::Av1;
+    let mut last_pli_at: Option<Instant> = None;
+    if connected.load(Ordering::Acquire) {
+        send_pli(&track, effective_ssrc).await;
+        initial_pli_sent = true;
+        last_pli_at = Some(Instant::now());
     }
     let mut builder = CodecSampleBuilder::new(codec);
     let mut last_seq: Option<u16> = None;
-    let mut last_pli_at: Option<Instant> = None;
     let mut base_ts: Option<u32> = None;
+    let mut kf_ticker = tokio::time::interval(PLI_KEYFRAME_RETRY);
+    kf_ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
     loop {
         tokio::select! {
@@ -123,8 +136,34 @@ pub(crate) async fn pump_video_track(
                     break;
                 }
             }
+            _ = connected_notify.notified(), if !initial_pli_sent => {
+                if connected.load(Ordering::Acquire) {
+                    send_pli(&track, effective_ssrc).await;
+                    initial_pli_sent = true;
+                    last_pli_at = Some(Instant::now());
+                }
+            }
+            _ = pli_notify.notified() => {
+                let now = Instant::now();
+                if connected.load(Ordering::Acquire)
+                    && last_pli_at.is_none_or(|t| now.duration_since(t) >= PLI_GAP_COOLDOWN)
+                {
+                    last_pli_at = Some(now);
+                    send_pli(&track, effective_ssrc).await;
+                }
+            }
+            _ = kf_ticker.tick(), if !seen_keyframe && connected.load(Ordering::Acquire) => {
+                let now = Instant::now();
+                if last_pli_at.is_none_or(|t| now.duration_since(t) >= PLI_GAP_COOLDOWN) {
+                    last_pli_at = Some(now);
+                    send_pli(&track, effective_ssrc).await;
+                }
+            }
             evt = track.poll() => match evt {
                 Some(TrackRemoteEvent::OnRtpPacket(pkt)) => {
+                    if effective_ssrc == 0 && pkt.header.ssrc != 0 {
+                        effective_ssrc = pkt.header.ssrc;
+                    }
                     let seq = pkt.header.sequence_number;
                     if let Some(prev) = last_seq {
                         let gap = seq.wrapping_sub(prev);
@@ -132,10 +171,7 @@ pub(crate) async fn pump_video_track(
                             let now = Instant::now();
                             if last_pli_at.is_none_or(|t| now.duration_since(t) >= PLI_GAP_COOLDOWN) {
                                 last_pli_at = Some(now);
-                                let _ = track.write_rtcp(vec![Box::new(PictureLossIndication {
-                                    sender_ssrc: 0,
-                                    media_ssrc,
-                                })]).await;
+                                send_pli(&track, effective_ssrc).await;
                             }
                         }
                     }
@@ -148,6 +184,9 @@ pub(crate) async fn pump_video_track(
                         let origin = *base_ts.get_or_insert(rtp_ts);
                         let pts_us = (rtp_ts.wrapping_sub(origin) as u64) * 1_000_000 / 90_000;
                         let is_keyframe = detect_keyframe(codec, &sample.data);
+                        if is_keyframe {
+                            seen_keyframe = true;
+                        }
                         media_state.record_video_frame(0, 0);
                         if let Some(sink) = observer.video_sink.lock().unwrap_or_else(|e| e.into_inner()).clone() {
                             sink.on_video_frame(VdoInboundVideoPacket {

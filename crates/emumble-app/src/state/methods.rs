@@ -130,6 +130,11 @@ impl AppState {
         {
             self.share_picker.selected_source = None;
         }
+        if self.share_picker.selected_source.is_none()
+            && let Some(first) = self.share_picker.sources.first()
+        {
+            self.share_picker.selected_source = Some(first.id.clone());
+        }
         changed
     }
 
