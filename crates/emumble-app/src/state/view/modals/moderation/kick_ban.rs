@@ -4,26 +4,35 @@ use rune::tok::{self, type_};
 use rune::{El, row, text};
 
 use crate::state::theme;
+use crate::state::view::context_menu::attach_text_edit_menu;
 use crate::state::view::widgets::{button, input_row, line, modal_shell, text_field};
 use crate::state::{AppState, KickBanDialog, UiAction};
 
 pub(super) fn render(dialog: &KickBanDialog) -> El {
     let invalid = dialog.error.is_some();
-    let reason = text_field(
-        "kickban-reason",
-        &dialog.reason_buf.edit,
-        "Reason",
-        "Reason for this action",
-        invalid,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.moderation.kick_ban.as_mut()?.reason_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(dialog) = s.moderation.kick_ban.as_mut() {
-            dialog.sync_reason();
-        }
-    });
+    let reason = attach_text_edit_menu(
+        text_field(
+            "kickban-reason",
+            &dialog.reason_buf.edit,
+            "Reason",
+            "Reason for this action",
+            invalid,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.moderation.kick_ban.as_mut()?.reason_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(dialog) = s.moderation.kick_ban.as_mut() {
+                dialog.sync_reason();
+            }
+        }),
+        |s| Some(&mut s.moderation.kick_ban.as_mut()?.reason_buf.edit),
+        |s| {
+            if let Some(dialog) = s.moderation.kick_ban.as_mut() {
+                dialog.sync_reason();
+            }
+        },
+    );
     let mut body = vec![
         line(
             "kickban-target",

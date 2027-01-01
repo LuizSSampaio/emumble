@@ -2,7 +2,7 @@
 
 use emumble_core::AdminUserAction;
 
-use super::super::models::{ChatTab, ContextMenuState, ContextTarget};
+use super::super::models::{ChatTab, ContextMenuState, ContextTarget, PopupMenuState};
 use super::{AppState, UiAction};
 
 mod moderation;
@@ -19,6 +19,7 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             channel_id,
             expanded,
         } => state.channel_tree.set_expanded(channel_id, expanded),
+        UiAction::SetAllChannelsExpanded(expanded) => set_all_channels_expanded(state, expanded),
         UiAction::SelectChannel(channel_id) => {
             if state.channel_tree.selected_channel == Some(channel_id) {
                 false
@@ -45,7 +46,10 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             open_context_menu(state, target, position)
         }
         UiAction::CloseContextMenu => {
-            state.context_menu.take().is_some() || state.channel_tree.context_menu.take().is_some()
+            let had_popup = s_take_popup(state);
+            state.context_menu.take().is_some()
+                || state.channel_tree.context_menu.take().is_some()
+                || had_popup
         }
         UiAction::SetLocalUserVolume {
             session,
@@ -164,9 +168,46 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
     }
 }
 
+fn s_take_popup(state: &mut AppState) -> bool {
+    if let Some(old) = state.popup_menu.take() {
+        old.discard();
+        true
+    } else {
+        false
+    }
+}
+
 fn open_context_menu(state: &mut AppState, target: ContextTarget, position: [f32; 2]) -> bool {
     let menu = ContextMenuState::new(target, position);
-    state.context_menu = Some(menu);
+    s_take_popup(state);
+    state.context_menu = Some(menu.clone());
     state.channel_tree.context_menu = Some(menu);
     true
+}
+
+fn set_all_channels_expanded(state: &mut AppState, expanded: bool) -> bool {
+    if expanded {
+        let mut changed = false;
+        let ids: Vec<u32> = state.channels.keys().copied().collect();
+        for id in ids {
+            changed |= state.channel_tree.expanded.insert(id);
+        }
+        changed
+    } else {
+        let had = !state.channel_tree.expanded.is_empty();
+        state.channel_tree.expanded.clear();
+        had
+    }
+}
+
+impl AppState {
+    /// Stores an active Rune in-window pop-up menu request and closes any app context menu.
+    pub fn open_popup_menu(&mut self, request: rune::PopupMenuRequest) {
+        self.context_menu = None;
+        self.channel_tree.context_menu = None;
+        if let Some(old) = self.popup_menu.take() {
+            old.discard();
+        }
+        self.popup_menu = Some(PopupMenuState::new(request));
+    }
 }

@@ -10,36 +10,53 @@ use super::super::widgets::{button, line};
 pub(super) fn render(s: &AppState) -> Option<El> {
     let tofu = s.pending_tofu.as_ref()?;
     let t = theme::current_theme();
-    let mut children = vec![line(
-        "tofu-endpoint",
-        format!("Server: {}", tofu.endpoint),
-        false,
-    )];
+    let mut details =
+        vec![line("tofu-endpoint", format!("Server: {}", tofu.endpoint), false).selectable(true)];
     if let Some(subject) = &tofu.cert.subject {
-        children.push(line("tofu-subject", format!("Subject: {subject}"), true));
+        details.push(line("tofu-subject", format!("Subject: {subject}"), true).selectable(true));
     }
     if let Some(issuer) = &tofu.cert.issuer {
-        children.push(line("tofu-issuer", format!("Issuer: {issuer}"), true));
+        details.push(line("tofu-issuer", format!("Issuer: {issuer}"), true).selectable(true));
     }
     if let Some(valid_until) = &tofu.cert.valid_until {
-        children.push(line(
-            "tofu-valid-until",
-            format!("Valid until: {valid_until}"),
-            true,
-        ));
+        details.push(
+            line(
+                "tofu-valid-until",
+                format!("Valid until: {valid_until}"),
+                true,
+            )
+            .selectable(true),
+        );
     }
     if !s.pending_tofu_san.is_empty() {
-        children.push(line(
-            "tofu-san",
-            format!("SAN: {}", s.pending_tofu_san.join(", ")),
-            true,
-        ));
+        details.push(
+            line(
+                "tofu-san",
+                format!("SAN: {}", s.pending_tofu_san.join(", ")),
+                true,
+            )
+            .selectable(true),
+        );
     }
-    children.push(line(
-        "tofu-sha256",
-        format!("SHA-256: {}", tofu.cert.sha256_hex),
-        false,
-    ));
+    let sha256_el = super::super::context_menu::attach_copyable_selection_menu(
+        line(
+            "tofu-sha256",
+            format!("SHA-256: {}", tofu.cert.sha256_hex),
+            false,
+        )
+        .selectable(true),
+        "Copy SHA-256 Fingerprint",
+        tofu.cert.sha256_hex.clone(),
+    );
+    details.push(sha256_el);
+    let mut children = vec![
+        col()
+            .key("tofu-details")
+            .w_full()
+            .gap(2.0)
+            .selection_group(true)
+            .children(details),
+    ];
     if let Some(previous) = &tofu.previous_sha256 {
         children.push(
             text(format!(
@@ -72,7 +89,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             )),
     );
 
-    Some(
+    Some(super::super::context_menu::attach(
         col()
             .key("tofu-card")
             .w_full()
@@ -87,5 +104,6 @@ pub(super) fn render(s: &AppState) -> Option<El> {
                     .color(theme::current_accent(3)),
             )
             .children(children),
-    )
+        super::super::super::ContextTarget::TofuCert,
+    ))
 }

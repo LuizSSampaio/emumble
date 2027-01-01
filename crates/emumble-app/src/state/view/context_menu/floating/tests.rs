@@ -1,4 +1,4 @@
-use rune::{Cx, Env, Runtime, col, row, text};
+use rune::{Color, Cx, Env, Runtime, col, row, text};
 
 use super::*;
 use crate::state::{ContextMenuState, ContextTarget, UiAction};
@@ -104,4 +104,52 @@ fn floating_menu_clamps_to_window_bounds_and_sanitizes_anchor() {
         ..AppState::default()
     };
     assert_eq!(state.context_menu.unwrap().position, [0.0, 0.0]);
+}
+
+#[test]
+fn disabled_entry_and_copy_text_entry_behave_properly() {
+    fn view(_s: &AppState, _cx: &mut Cx<AppState>) -> El {
+        let mut menu = FloatingContextMenu::new("copy-menu", "Actions", [40.0, 40.0]);
+        menu.push(ContextMenuEntry::item(
+            "disabled-item",
+            "Disabled",
+            &icons::COPY,
+            Color::WHITE,
+            false,
+            false,
+            Some("Ctrl+C".to_owned()),
+            Option::<fn(&mut AppState, &mut Tx)>::None,
+        ));
+        menu.push(ContextMenuEntry::copy_text(
+            "copy-item",
+            "Copy Value",
+            "copied-payload",
+        ));
+        col()
+            .key("test-root")
+            .size(800.0, 600.0)
+            .child(menu.into_el(UiAction::CloseContextMenu))
+    }
+
+    let board = rune::clipboard::memory();
+    let mut rt = Runtime::new(
+        AppState::default(),
+        view as fn(&AppState, &mut Cx<AppState>) -> El,
+        (800.0, 600.0),
+        Env::new(true, 1.0),
+    );
+    rt.use_clipboard(&board);
+    rt.frame(0.0);
+    let disabled = rt
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("disabled-item"))
+        .expect("disabled item");
+    assert!(disabled.disabled);
+    rt.click("copy-item");
+    rt.frame(0.0);
+    assert_eq!(
+        board.text().as_deref().map(String::as_str),
+        Some("copied-payload")
+    );
 }

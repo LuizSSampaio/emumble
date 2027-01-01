@@ -57,63 +57,66 @@ pub(super) fn render(s: &AppState) -> El {
         .and_then(|metrics| metrics.rtt_ms)
         .map_or_else(|| "RTT n/a".to_owned(), |ms| format!("RTT {ms} ms"));
 
-    let mut bar = row()
-        .key("bottom-status-bar")
-        .w_full()
-        .gap(theme::current_space(tok::space::S2))
-        .items_center()
-        .padding(theme::current_space(tok::space::S2))
-        .radius(tok::radius::MD)
-        .fill(t.card)
-        .border(1.0, t.card_border)
-        .child(
-            row()
-                .gap(theme::current_space(tok::space::S1))
-                .items_center()
-                .child(
-                    icon(
-                        if s.self_muted {
-                            &icons::MIC_OFF
-                        } else {
-                            &icons::MIC
-                        },
-                        14.0,
-                    )
-                    .key("status-mic-icon")
-                    .color(if s.self_muted {
-                        theme::current_accent(2)
-                    } else if meter.transmitting {
-                        theme::current_accent(4)
+    let mut bar = super::context_menu::attach(
+        row()
+            .key("bottom-status-bar")
+            .w_full()
+            .gap(theme::current_space(tok::space::S2))
+            .items_center()
+            .padding(theme::current_space(tok::space::S2))
+            .radius(tok::radius::MD)
+            .fill(t.card)
+            .border(1.0, t.card_border),
+        super::super::ContextTarget::StatusBar,
+    )
+    .child(
+        row()
+            .gap(theme::current_space(tok::space::S1))
+            .items_center()
+            .child(
+                icon(
+                    if s.self_muted {
+                        &icons::MIC_OFF
                     } else {
-                        t.text_secondary
-                    }),
+                        &icons::MIC
+                    },
+                    14.0,
                 )
-                .child(
-                    text(format!("Mic {:.1} dBFS", meter.input_dbfs()))
-                        .key("status-mic-label")
-                        .font(type_::MONO_CAPTION.mono())
-                        .color(t.text_secondary),
-                ),
-        )
-        .child(vu)
-        .child(icon_badge(
-            "status-ptt-vad-badge",
-            ptt_vad_label,
-            &icons::SPEAKING,
-            if meter.transmitting {
-                theme::current_accent(4)
-            } else {
-                t.text_secondary
-            },
-            t.control_track,
-        ))
-        .child(icon_badge(
-            "status-transport-rtt",
-            format!("{transport} | {rtt}"),
-            &icons::GLOBE,
-            t.text_secondary,
-            t.control_track,
-        ));
+                .key("status-mic-icon")
+                .color(if s.self_muted {
+                    theme::current_accent(2)
+                } else if meter.transmitting {
+                    theme::current_accent(4)
+                } else {
+                    t.text_secondary
+                }),
+            )
+            .child(
+                text(format!("Mic {:.1} dBFS", meter.input_dbfs()))
+                    .key("status-mic-label")
+                    .font(type_::MONO_CAPTION.mono())
+                    .color(t.text_secondary),
+            ),
+    )
+    .child(vu)
+    .child(icon_badge(
+        "status-ptt-vad-badge",
+        ptt_vad_label,
+        &icons::SPEAKING,
+        if meter.transmitting {
+            theme::current_accent(4)
+        } else {
+            t.text_secondary
+        },
+        t.control_track,
+    ))
+    .child(icon_badge(
+        "status-transport-rtt",
+        format!("{transport} | {rtt}"),
+        &icons::GLOBE,
+        t.text_secondary,
+        t.control_track,
+    ));
     if s.self_muted {
         bar = bar.child(icon_badge(
             "status-self-muted",

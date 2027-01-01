@@ -128,15 +128,18 @@ pub(super) fn render(s: &AppState) -> El {
                     )
                     .help("Connect to a server or manage saved bookmarks"),
                 )
-                .child(badge(
-                    "server-channel-status",
-                    status,
-                    if s.is_connected() {
-                        theme::current_accent(4)
-                    } else {
-                        t.text_secondary
-                    },
-                    t.control_track,
+                .child(super::context_menu::attach(
+                    badge(
+                        "server-channel-status",
+                        status,
+                        if s.is_connected() {
+                            theme::current_accent(4)
+                        } else {
+                            t.text_secondary
+                        },
+                        t.control_track,
+                    ),
+                    super::super::ContextTarget::ServerStatus,
                 )),
         )
         .child(actions)

@@ -41,18 +41,22 @@ pub(super) fn header(s: &AppState) -> El {
 
 pub(super) fn header_controls(s: &AppState) -> El {
     let t = theme::current_theme();
-    let search = text_input(s.settings_panel.search.edit(), type_::BODY)
-        .key("settings-search-input")
-        .label("Search settings")
-        .single_line()
-        .h(34.0)
-        .grow(1.0)
-        .min_w(0.0)
-        .px(space(tok::space::S1))
-        .align_y(Align::Center)
-        .color(t.text)
-        .placeholder("Search settings…", t.text_secondary)
-        .on_edit(|s: &mut AppState| s.settings_panel.search.edit_mut());
+    let search = super::super::super::context_menu::attach_text_edit_menu(
+        text_input(s.settings_panel.search.edit(), type_::BODY)
+            .key("settings-search-input")
+            .label("Search settings")
+            .single_line()
+            .h(34.0)
+            .grow(1.0)
+            .min_w(0.0)
+            .px(space(tok::space::S1))
+            .align_y(Align::Center)
+            .color(t.text)
+            .placeholder("Search settings…", t.text_secondary)
+            .on_edit(|s: &mut AppState| s.settings_panel.search.edit_mut()),
+        |s| Some(s.settings_panel.search.edit_mut()),
+        |_| {},
+    );
     let mut box_el = row()
         .key("settings-search-box")
         .w(300.0)

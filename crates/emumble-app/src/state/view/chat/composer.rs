@@ -37,7 +37,7 @@ pub(super) fn render_composer(s: &AppState) -> El {
         .child(controls::attach_image_button())
         .child(controls::attach_gif_button())
         .child(toolbar_divider())
-        .child(
+        .child(super::super::context_menu::attach_composer_menu(
             text_input(s.chat.composer_edit(), type_::BODY)
                 .key("chat-composer-text")
                 .label("Message")
@@ -61,7 +61,7 @@ pub(super) fn render_composer(s: &AppState) -> El {
                 .on_submit(|s: &mut AppState, _tx| {
                     s.dispatch(UiAction::SendChat);
                 }),
-        )
+        ))
         .child(send_button());
 
     let mut area = col()

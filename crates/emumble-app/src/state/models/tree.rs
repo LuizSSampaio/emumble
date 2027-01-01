@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+pub use super::context_menu::ContextMenuState;
+
 const DEFAULT_USER_GAIN_MILLIS: u16 = 1_000;
 
 /// Expand/collapse, selection, and context-menu state for the channel/user tree.
@@ -30,35 +32,6 @@ impl ChannelTreeState {
         self.set_expanded(channel_id, expanded);
         expanded
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ContextTarget {
-    User(u32),
-    Channel(u32),
-    ChannelTree,
-}
-
-/// Open right-click context menu target and pointer anchor in window points.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ContextMenuState {
-    pub target: ContextTarget,
-    pub position: [f32; 2],
-}
-
-impl ContextMenuState {
-    pub fn new(target: ContextTarget, position: [f32; 2]) -> Self {
-        Self {
-            target,
-            position: [finite_position(position[0]), finite_position(position[1])],
-        }
-    }
-}
-
-impl Eq for ContextMenuState {}
-
-fn finite_position(value: f32) -> f32 {
-    if value.is_finite() { value } else { 0.0 }
 }
 
 /// Per-user local volume and mute state mirrored from UI actions/mixer telemetry.

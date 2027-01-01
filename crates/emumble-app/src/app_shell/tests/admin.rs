@@ -50,7 +50,7 @@ fn create_channel_button_is_gone_and_lives_in_channel_tree_context_menu() {
     rt.secondary_up(x, y);
     rt.frame(0.0);
     assert_eq!(
-        rt.state.context_menu.expect("tree menu").target,
+        rt.state.context_menu.as_ref().expect("tree menu").target,
         ContextTarget::ChannelTree
     );
     let keys = element_keys(&rt);

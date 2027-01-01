@@ -112,7 +112,11 @@ fn right_clicking_channel_opens_floating_context_menu_at_pointer() {
     rt.secondary_up(click_x, click_y);
     rt.frame(0.0);
 
-    let menu_state = rt.state.context_menu.expect("right click should open menu");
+    let menu_state = rt
+        .state
+        .context_menu
+        .as_ref()
+        .expect("right click should open menu");
     assert_eq!(menu_state.target, ContextTarget::Channel(4));
     assert!((menu_state.position[0] - click_x).abs() < 1.0);
     assert!((menu_state.position[1] - click_y).abs() < 1.0);

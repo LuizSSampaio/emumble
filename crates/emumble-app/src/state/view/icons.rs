@@ -12,8 +12,10 @@ macro_rules! stroke_icon {
     };
 }
 
+mod edit;
 mod media;
 
+pub(super) use edit::{COPY, CUT, DOWNLOAD, EXTERNAL_LINK, PASTE, QUOTE, REDO, SELECT_ALL, UNDO};
 pub(super) use media::{
     BROADCAST, CHAT, COLLAPSE, EYE, FOCUS, FULLSCREEN, GIF, GRID, IMAGE, PAUSE, PLAY, ROTATE_CCW,
     ROTATE_CW, SEND, SMILE, STATS, VOLUME, VOLUME_OFF, ZOOM_IN, ZOOM_OUT,

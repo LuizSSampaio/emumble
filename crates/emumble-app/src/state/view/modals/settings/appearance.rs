@@ -179,18 +179,24 @@ fn color_scheme_row(draft: &AppSettingsSnapshot, scheme: &ColorScheme, builtin: 
         theme: draft.ui.theme,
         color_scheme: Some(scheme.id.clone()),
     };
-    let mut row_el = row()
-        .key(format!("settings-color-scheme-row-{}", scheme.id))
-        .w_full()
-        .gap(space(tok::space::S1))
-        .items_center()
-        .child(theme_option(
-            &format!("settings-color-scheme-{}", scheme.id),
-            scheme.name.clone(),
-            selected,
-            UiAction::UpdateSettingsDraft(Box::new(next)),
-            preview,
-        ));
+    let mut row_el = super::super::super::context_menu::attach(
+        row()
+            .key(format!("settings-color-scheme-row-{}", scheme.id))
+            .w_full()
+            .gap(space(tok::space::S1))
+            .items_center(),
+        super::super::super::super::ContextTarget::ColorScheme {
+            id: scheme.id.clone(),
+            builtin,
+        },
+    )
+    .child(theme_option(
+        &format!("settings-color-scheme-{}", scheme.id),
+        scheme.name.clone(),
+        selected,
+        UiAction::UpdateSettingsDraft(Box::new(next)),
+        preview,
+    ));
     if !builtin {
         row_el = row_el.child(secondary_button(
             &format!("settings-color-scheme-edit-{}", scheme.id),

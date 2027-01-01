@@ -5,88 +5,132 @@ use super::super::super::super::theme;
 use rune::tok::{self, type_};
 use rune::{El, ScrollSpec, col, row, text};
 
+#[path = "editor_credentials.rs"]
+mod editor_credentials;
+
 use super::super::super::super::{AppState, UiAction};
+use super::super::super::context_menu::attach_text_edit_menu;
 use super::super::super::widgets::{button, input_row, line, popup_shell, text_field};
 
 pub(super) fn render(s: &AppState) -> Option<El> {
     let editor = s.bookmark_editor.as_ref()?;
     let invalid = editor.error.is_some();
 
-    let label = text_field(
-        "bookmark-editor-label",
-        &editor.label_buf.edit,
-        "Label",
-        "My Server",
-        false,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.bookmark_editor.as_mut()?.label_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.bookmark_editor.as_mut() {
-            editor.sync_label();
-        }
-    });
-    let host = text_field(
-        "bookmark-editor-host",
-        &editor.host_buf.edit,
-        "Server address",
-        "voice.example.com or IP",
-        invalid,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.bookmark_editor.as_mut()?.host_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.bookmark_editor.as_mut() {
-            editor.sync_host();
-        }
-    });
-    let port = text_field(
-        "bookmark-editor-port",
-        &editor.port_buf.edit,
-        "Port",
-        "64738",
-        invalid,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.bookmark_editor.as_mut()?.port_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.bookmark_editor.as_mut() {
-            editor.sync_port();
-        }
-    });
-    let username = text_field(
-        "bookmark-editor-username",
-        &editor.username_buf.edit,
-        "Username",
-        "alice",
-        invalid,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.bookmark_editor.as_mut()?.username_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.bookmark_editor.as_mut() {
-            editor.sync_username();
-        }
-    });
-    let password = text_field(
-        "bookmark-editor-password",
-        &editor.password_buf.edit,
-        "Password",
-        "Optional password",
-        false,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.bookmark_editor.as_mut()?.password_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.bookmark_editor.as_mut() {
-            editor.sync_password();
-        }
-    });
+    let label = attach_text_edit_menu(
+        text_field(
+            "bookmark-editor-label",
+            &editor.label_buf.edit,
+            "Label",
+            "My Server",
+            false,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.bookmark_editor.as_mut()?.label_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_label();
+            }
+        }),
+        |s| Some(&mut s.bookmark_editor.as_mut()?.label_buf.edit),
+        |s| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_label();
+            }
+        },
+    );
+    let host = attach_text_edit_menu(
+        text_field(
+            "bookmark-editor-host",
+            &editor.host_buf.edit,
+            "Server address",
+            "voice.example.com or IP",
+            invalid,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.bookmark_editor.as_mut()?.host_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_host();
+            }
+        }),
+        |s| Some(&mut s.bookmark_editor.as_mut()?.host_buf.edit),
+        |s| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_host();
+            }
+        },
+    );
+    let port = attach_text_edit_menu(
+        text_field(
+            "bookmark-editor-port",
+            &editor.port_buf.edit,
+            "Port",
+            "64738",
+            invalid,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.bookmark_editor.as_mut()?.port_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_port();
+            }
+        }),
+        |s| Some(&mut s.bookmark_editor.as_mut()?.port_buf.edit),
+        |s| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_port();
+            }
+        },
+    );
+    let username = attach_text_edit_menu(
+        text_field(
+            "bookmark-editor-username",
+            &editor.username_buf.edit,
+            "Username",
+            "alice",
+            invalid,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.bookmark_editor.as_mut()?.username_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_username();
+            }
+        }),
+        |s| Some(&mut s.bookmark_editor.as_mut()?.username_buf.edit),
+        |s| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_username();
+            }
+        },
+    );
+    let password = attach_text_edit_menu(
+        text_field(
+            "bookmark-editor-password",
+            &editor.password_buf.edit,
+            "Password",
+            "Optional password",
+            false,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.bookmark_editor.as_mut()?.password_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_password();
+            }
+        }),
+        |s| Some(&mut s.bookmark_editor.as_mut()?.password_buf.edit),
+        |s| {
+            if let Some(editor) = s.bookmark_editor.as_mut() {
+                editor.sync_password();
+            }
+        },
+    );
 
     let mut credentials = col()
         .key("bookmark-editor-credentials")
@@ -112,7 +156,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         ));
     }
     for (idx, credential) in editor.saved_credentials.iter().enumerate() {
-        credentials = credentials.child(render_credential_row(idx, credential));
+        credentials = credentials.child(editor_credentials::render_credential_row(idx, credential));
     }
 
     let mut body = vec![
@@ -176,76 +220,4 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         UiAction::CloseBookmarkEditor,
         "connect-bookmarks-button",
     ))
-}
-
-fn render_credential_row(
-    idx: usize,
-    credential: &super::super::super::super::BookmarkCredentialDraft,
-) -> El {
-    let username = text_field(
-        &format!("bookmark-editor-credential-username-{idx}"),
-        &credential.username_buf.edit,
-        "Username",
-        "Second username",
-        false,
-    )
-    .on_edit_opt(rune::edit_access_opt(move |s: &mut AppState| {
-        Some(
-            &mut s
-                .bookmark_editor
-                .as_mut()?
-                .saved_credentials
-                .get_mut(idx)?
-                .username_buf
-                .edit,
-        )
-    }))
-    .on_input_change(move |s: &mut AppState, _| {
-        if let Some(credential) = s
-            .bookmark_editor
-            .as_mut()
-            .and_then(|editor| editor.saved_credentials.get_mut(idx))
-        {
-            credential.sync_username();
-        }
-    });
-    let password = text_field(
-        &format!("bookmark-editor-credential-password-{idx}"),
-        &credential.password_buf.edit,
-        "Password",
-        "Password for this username",
-        false,
-    )
-    .on_edit_opt(rune::edit_access_opt(move |s: &mut AppState| {
-        Some(
-            &mut s
-                .bookmark_editor
-                .as_mut()?
-                .saved_credentials
-                .get_mut(idx)?
-                .password_buf
-                .edit,
-        )
-    }))
-    .on_input_change(move |s: &mut AppState, _| {
-        if let Some(credential) = s
-            .bookmark_editor
-            .as_mut()
-            .and_then(|editor| editor.saved_credentials.get_mut(idx))
-        {
-            credential.sync_password();
-        }
-    });
-    row()
-        .key(format!("bookmark-editor-credential-{idx}"))
-        .w_full()
-        .gap(theme::current_space(tok::space::S1))
-        .items_end()
-        .child(col().grow(1.0).gap(2.0).child(username))
-        .child(col().grow(1.0).gap(2.0).child(password))
-        .child(button(
-            &format!("bookmark-editor-credential-remove-{idx}"),
-            "Remove",
-            UiAction::RemoveBookmarkCredential(idx),
-        ))
 }

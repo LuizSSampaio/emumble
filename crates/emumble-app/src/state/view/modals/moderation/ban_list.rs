@@ -8,35 +8,42 @@ use crate::state::theme;
 use crate::state::view::widgets::{button, line, modal_shell};
 
 pub(super) fn render(s: &AppState) -> El {
-    let mut rows = col().key("ban-list-entries").w_full().gap(4.0);
+    let mut rows = col()
+        .key("ban-list-entries")
+        .w_full()
+        .gap(4.0)
+        .selection_group(true);
     if s.moderation.ban_list_draft.is_empty() {
         rows = rows.child(line("ban-list-empty", "Ban list is empty.", true));
     }
     for (idx, entry) in s.moderation.ban_list_draft.iter().enumerate() {
-        rows = rows.child(
+        let entry_text = format!(
+            "{}/{} {} | reason: {} | hash: {}",
+            entry.address_cidr,
+            entry.mask_bits,
+            entry.name.as_deref().unwrap_or("(no name)"),
+            entry.reason.as_deref().unwrap_or("(none)"),
+            entry.hash.as_deref().unwrap_or("(none)")
+        );
+        let entry_el = crate::state::view::context_menu::attach_copyable_selection_menu(
+            line(&format!("ban-entry-{idx}"), entry_text.clone(), false).selectable(true),
+            "Copy Ban Details",
+            entry_text,
+        );
+        rows = rows.child(crate::state::view::context_menu::attach(
             row()
                 .key(format!("ban-entry-row-{idx}"))
                 .w_full()
                 .items_center()
                 .gap(4.0)
-                .child(line(
-                    &format!("ban-entry-{idx}"),
-                    format!(
-                        "{}/{} {} | reason: {} | hash: {}",
-                        entry.address_cidr,
-                        entry.mask_bits,
-                        entry.name.as_deref().unwrap_or("(no name)"),
-                        entry.reason.as_deref().unwrap_or("(none)"),
-                        entry.hash.as_deref().unwrap_or("(none)")
-                    ),
-                    false,
-                ))
+                .child(entry_el)
                 .child(button(
                     &format!("ban-entry-remove-{idx}"),
                     "Remove",
                     crate::state::UiAction::RemoveBanEntry(idx),
                 )),
-        );
+            crate::state::ContextTarget::BanEntry(idx),
+        ));
     }
     let body = vec![
         line(

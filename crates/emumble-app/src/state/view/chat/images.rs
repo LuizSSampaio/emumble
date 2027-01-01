@@ -48,11 +48,17 @@ fn viewer_image_limits() -> ImageLimits {
         .with_stream_animations_over(STREAM_ANIMATIONS_OVER_BYTES)
 }
 
+#[derive(Clone)]
+struct CachedImage {
+    image: Image,
+    bytes: Arc<[u8]>,
+}
+
 struct Store {
     cache: Option<ImageCache>,
-    images: HashMap<String, Image>,
+    images: HashMap<String, CachedImage>,
     order: VecDeque<String>,
-    viewer_images: HashMap<String, Image>,
+    viewer_images: HashMap<String, CachedImage>,
     viewer_order: VecDeque<String>,
 }
 
@@ -73,61 +79,65 @@ impl Store {
     }
 
     fn insert_bounded(
-        map: &mut HashMap<String, Image>,
+        map: &mut HashMap<String, CachedImage>,
         order: &mut VecDeque<String>,
         limit: usize,
         src: &str,
-        image: Image,
+        entry: CachedImage,
     ) {
         while order.len() >= limit {
             if let Some(old) = order.pop_front() {
                 map.remove(&old);
             }
         }
-        map.insert(src.to_owned(), image);
+        map.insert(src.to_owned(), entry);
         order.push_back(src.to_owned());
     }
 
-    fn image(&mut self, src: &str) -> Option<Image> {
-        if let Some(image) = self.images.get(src) {
-            return Some(image.clone());
+    fn image(&mut self, src: &str) -> Option<CachedImage> {
+        if let Some(entry) = self.images.get(src) {
+            return Some(entry.clone());
         }
         let (_mime, bytes) = decode_image_data_uri(src)?;
+        let raw: Arc<[u8]> = Arc::from(bytes.clone());
         let image = self.cache_mut().load_scaled_with_limits(
             bytes,
             IMAGE_WIDTH,
             SCALE,
             chat_image_limits(),
         );
+        let entry = CachedImage { image, bytes: raw };
         Self::insert_bounded(
             &mut self.images,
             &mut self.order,
             MAX_CACHED_IMAGES,
             src,
-            image.clone(),
+            entry.clone(),
         );
-        Some(image)
+        Some(entry)
     }
 
-    fn viewer_image(&mut self, src: &str) -> Option<Image> {
-        if let Some(image) = self.viewer_images.get(src) {
-            return Some(image.clone());
+    fn viewer_image(&mut self, src: &str) -> Option<CachedImage> {
+        if let Some(entry) = self.viewer_images.get(src) {
+            return Some(entry.clone());
         }
         let (_mime, bytes) = decode_image_data_uri(src)?;
+        let raw: Arc<[u8]> = Arc::from(bytes.clone());
         let image = self.cache_mut().load_scaled_with_limits(
             bytes,
             MAX_VIEWER_SIDE as f32,
             1.0,
             viewer_image_limits(),
         );
+        let entry = CachedImage { image, bytes: raw };
         Self::insert_bounded(
             &mut self.viewer_images,
             &mut self.viewer_order,
             MAX_VIEWER_IMAGES,
             src,
-            image.clone(),
+            entry.clone(),
         );
-        Some(image)
+        Some(entry)
     }
 }
 
@@ -148,41 +158,61 @@ pub(super) fn init(waker: Waker) {
 }
 
 /// Returns a bounded full-resolution decoded handle for the chat image viewer modal.
+#[cfg(test)]
 pub(super) fn viewer_image(src: &str) -> Option<Image> {
-    STORE.with(|cell| cell.borrow_mut().viewer_image(src))
+    STORE.with(|cell| cell.borrow_mut().viewer_image(src).map(|entry| entry.image))
+}
+
+/// Returns a bounded full-resolution decoded handle and raw bytes for the image viewer modal.
+pub(super) fn viewer_image_with_bytes(src: &str) -> Option<(Image, Arc<[u8]>)> {
+    STORE.with(|cell| {
+        cell.borrow_mut()
+            .viewer_image(src)
+            .map(|entry| (entry.image, entry.bytes))
+    })
 }
 
 pub(super) fn render_image(msg_idx: usize, img_idx: usize, sender: &str, src: &str) -> Option<El> {
     let t = theme::current_theme();
     let key = format!("chat-image-{msg_idx}-{img_idx}");
     let src_for_press = src.to_owned();
+    let src_for_menu = src.to_owned();
     let sender_for_press = (!sender.is_empty()).then(|| sender.to_owned());
+    let sender_for_menu = sender_for_press.clone();
     let return_focus_key = key.clone();
+    let return_focus_menu = key.clone();
     STORE.with(|cell| {
         let mut store = cell.borrow_mut();
-        let image = store.image(src)?;
-        let pixels = image.pixels().clone();
-        Some(
-            el().key(key)
-                .w(IMAGE_WIDTH)
-                .h(IMAGE_HEIGHT)
-                .radius(tok::radius::SM)
-                .fill(t.control_track)
-                .border(1.0, t.card_border)
-                .hover_border(theme::current_accent(4))
-                .cursor(Cursor::ZoomIn)
-                .help("Click to zoom or rotate image")
-                .on_press(move |s: &mut AppState| {
-                    s.dispatch(UiAction::ImageViewer(ImageViewerAction::Open {
-                        src: src_for_press.clone(),
-                        sender: sender_for_press.clone(),
-                        return_focus_key: return_focus_key.clone(),
-                    }));
-                })
-                .role("img")
-                .label("Chat image")
-                .pixels_fit(&pixels, SurfaceFit::Fit),
-        )
+        let entry = store.image(src)?;
+        let pixels = entry.image.pixels().clone();
+        let img_el = el()
+            .key(key)
+            .w(IMAGE_WIDTH)
+            .h(IMAGE_HEIGHT)
+            .radius(tok::radius::SM)
+            .fill(t.control_track)
+            .border(1.0, t.card_border)
+            .hover_border(theme::current_accent(4))
+            .cursor(Cursor::ZoomIn)
+            .help("Click to zoom or rotate image")
+            .on_press(move |s: &mut AppState| {
+                s.dispatch(UiAction::ImageViewer(ImageViewerAction::Open {
+                    src: src_for_press.clone(),
+                    sender: sender_for_press.clone(),
+                    return_focus_key: return_focus_key.clone(),
+                }));
+            })
+            .role("img")
+            .label("Chat image")
+            .pixels_fit(&pixels, SurfaceFit::Fit);
+        Some(super::super::context_menu::attach_inline_image_menu(
+            img_el,
+            &entry.image,
+            entry.bytes,
+            src_for_menu,
+            sender_for_menu,
+            return_focus_menu,
+        ))
     })
 }
 

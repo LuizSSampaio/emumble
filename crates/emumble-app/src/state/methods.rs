@@ -71,7 +71,7 @@ impl AppState {
     }
 
     pub fn close_all_modals(&mut self) -> bool {
-        let had = self.has_modal_open() || self.context_menu.is_some();
+        let had = self.has_modal_open() || self.context_menu.is_some() || self.popup_menu.is_some();
         self.bookmarks_open = false;
         self.bookmark_editor = None;
         self.settings_panel.open = false;
@@ -85,6 +85,9 @@ impl AppState {
         self.chat.image_viewer = None;
         self.context_menu = None;
         self.channel_tree.context_menu = None;
+        if let Some(old) = self.popup_menu.take() {
+            old.discard();
+        }
         had
     }
 

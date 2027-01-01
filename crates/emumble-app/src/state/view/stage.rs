@@ -86,15 +86,18 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
         render_grid(s, frames, &streams)
     };
 
-    let mut stage = col()
-        .key("video-stage")
-        .w_full()
-        .gap(theme::current_space(tok::space::S2))
-        .padding(theme::current_space(tok::space::S3))
-        .radius(tok::radius::MD)
-        .fill(t.card)
-        .border(1.0, t.card_border)
-        .child(header);
+    let mut stage = super::context_menu::attach(
+        col()
+            .key("video-stage")
+            .w_full()
+            .gap(theme::current_space(tok::space::S2))
+            .padding(theme::current_space(tok::space::S3))
+            .radius(tok::radius::MD)
+            .fill(t.card)
+            .border(1.0, t.card_border),
+        super::super::ContextTarget::VideoStage,
+    )
+    .child(header);
     if s.settings.ui.show_advanced_screen_share {
         stage = stage.child(
             text(format!("Layout: {}", s.stage.layout.label()))

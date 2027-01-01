@@ -2,6 +2,7 @@
 
 mod chat;
 mod color_scheme_editor;
+mod context_menu;
 mod image_viewer;
 mod layout;
 mod moderation;
@@ -15,6 +16,7 @@ mod tree;
 
 pub use chat::{ChatState, ChatTab, message_length_status, message_tab, messages_for_tab};
 pub use color_scheme_editor::{ColorSchemeEditorState, contrast_report, unique_color_scheme_id};
+pub use context_menu::{ContextMenuState, ContextTarget, PopupMenuState, SummaryCardKind};
 pub use image_viewer::{
     ChatImageViewerState, DEFAULT_IMAGE_VIEWER_ZOOM, IMAGE_VIEWER_DOUBLE_CLICK_ZOOM,
     IMAGE_VIEWER_ZOOM_STEP, ImageViewerAction, MAX_IMAGE_VIEWER_ZOOM, MIN_IMAGE_VIEWER_ZOOM,
@@ -40,4 +42,4 @@ pub use stage::{
     SharePickerState, StageLayout, StreamControl, VideoStageState, WindowActivityState,
     grid_dimensions,
 };
-pub use tree::{ChannelTreeState, ContextMenuState, ContextTarget, LocalUserControl};
+pub use tree::{ChannelTreeState, LocalUserControl};

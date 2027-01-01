@@ -39,11 +39,11 @@ pub use models::{
     MAX_IMAGE_VIEWER_ZOOM, MAX_NOTIFICATION_TOASTS, MAX_PANEL_SIZE, MIN_IMAGE_VIEWER_ZOOM,
     MIN_PANEL_SIZE, ModerationState, MoveUserDialog, NotificationCenterState, NotificationToast,
     PANEL_RESIZE_HANDLE_SUFFIX, PANEL_RESIZE_HANDLE_THICKNESS, PanelAxis, PanelDock,
-    PanelLayoutState, QuickConnectForm, SettingsGroup, SettingsPanelState, SettingsSearch,
-    SettingsTab, SetupWizardState, SetupWizardStep, SharePickerState, SplitKind, StageLayout,
-    StreamControl, UiEffect, VideoStageState, WindowActivityState, contrast_report,
-    default_layout_root, panel_group_panel_space, panel_label, panel_resize_handle_key, panel_spec,
-    sanitize_panel_size, unique_color_scheme_id,
+    PanelLayoutState, PopupMenuState, QuickConnectForm, SettingsGroup, SettingsPanelState,
+    SettingsSearch, SettingsTab, SetupWizardState, SetupWizardStep, SharePickerState, SplitKind,
+    StageLayout, StreamControl, SummaryCardKind, UiEffect, VideoStageState, WindowActivityState,
+    contrast_report, default_layout_root, panel_group_panel_space, panel_label,
+    panel_resize_handle_key, panel_spec, sanitize_panel_size, unique_color_scheme_id,
 };
 pub use render::{render, render_with_frames, view};
 
@@ -125,6 +125,7 @@ pub struct AppState {
     pub channel_tree: ChannelTreeState,
     pub local_user_controls: BTreeMap<u32, LocalUserControl>,
     pub context_menu: Option<ContextMenuState>,
+    pub popup_menu: Option<PopupMenuState>,
     pub moderation: ModerationState,
     pub chat: ChatState,
     pub stage: VideoStageState,
@@ -212,6 +213,7 @@ impl fmt::Debug for AppState {
             .field("channel_tree", &self.channel_tree)
             .field("local_user_controls", &self.local_user_controls)
             .field("context_menu", &self.context_menu)
+            .field("popup_menu", &self.popup_menu)
             .field("moderation", &self.moderation)
             .field("chat", &self.chat)
             .field("stage", &self.stage)
