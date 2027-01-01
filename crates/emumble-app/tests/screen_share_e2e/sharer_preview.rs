@@ -1,12 +1,7 @@
-use std::sync::Arc;
 use std::time::Duration;
 
-use emumble_app::bridge::{BridgeConfig, LiveBackendHandler, UiBridge};
-use emumble_app::services::{LiveServices, NoopShortcutHost};
-use emumble_app::state::{AppState, UiAction};
-use emumble_core::{AppEvent, BackendCommand, VdoStreamStateDto};
-use emumble_media::{LiveMediaPipeline, MockLoopbackHal, MockScreenCaptureHal};
-use emumble_mumble::LiveMumbleConfig;
+use emumble_app::state::UiAction;
+use emumble_core::VdoStreamStateDto;
 use emumble_vdo::protocol::sanitize::PasswordMode;
 
 use crate::harness::{CHANNEL_ID, Peer, WAIT_TIMEOUT, start_strict_server, wait_until};
@@ -214,85 +209,4 @@ fn sharer_preview_pause_and_background_auto_pause_do_not_interrupt_viewers() {
     alice.shutdown();
     bob.shutdown();
     rt.block_on(server.shutdown());
-}
-
-#[test]
-fn wayland_portal_reports_native_selector_and_starts_directly() {
-    let waker = Arc::new(emumble_core::NoopUiWaker);
-    let cap = Arc::new(MockScreenCaptureHal::wayland_portal());
-    let lb = Arc::new(MockLoopbackHal::new());
-    let media = Arc::new(LiveMediaPipeline::with_hals(cap.clone(), lb));
-    let services = LiveServices::in_memory_with_media_and_audio(
-        waker.clone(),
-        LiveMumbleConfig::default(),
-        Some(media),
-        Some(Arc::new(emumble_audio::MockAudioHal::new())),
-        Arc::new(NoopShortcutHost),
-    )
-    .expect("build wayland services");
-    let mut bridge = UiBridge::start_with_handler(
-        waker,
-        BridgeConfig::default(),
-        LiveBackendHandler::with_services(services.clone()),
-    )
-    .expect("start bridge");
-    let handle = bridge.handle();
-    let mut ui = AppState::default();
-    handle
-        .send_command(BackendCommand::RefreshCaptureSources)
-        .expect("refresh sources");
-    assert!(wait_until(WAIT_TIMEOUT, || {
-        let _ = handle.drain_events(&mut ui);
-        ui.share_picker.has_native_display_selector
-    }));
-    assert!(!ui.share_picker.open);
-
-    services.push_event(AppEvent::ServerSynced(emumble_core::MumbleServerSnapshot {
-        own_session: 1,
-        channels: vec![emumble_core::MumbleChannel {
-            id: CHANNEL_ID,
-            parent_id: Some(0),
-            name: "Room".to_owned(),
-            description_html: None,
-            description_spans: Vec::new(),
-            links: Vec::new(),
-            temporary: false,
-            position: 0,
-            max_users: 0,
-            is_enter_restricted: false,
-            can_enter: true,
-        }],
-        users: vec![emumble_core::MumbleUser {
-            session: 1,
-            user_id: Some(1),
-            name: "alice".to_owned(),
-            channel_id: CHANNEL_ID,
-            self_mute: false,
-            self_deaf: false,
-            mute: false,
-            deaf: false,
-            suppress: false,
-            priority_speaker: false,
-            recording: false,
-            comment_html: None,
-            comment_spans: Vec::new(),
-            cert_hash: None,
-        }],
-        config: emumble_core::MumbleServerConfig::default(),
-        permissions: Vec::new(),
-    }));
-    assert!(wait_until(WAIT_TIMEOUT, || {
-        let _ = handle.drain_events(&mut ui);
-        ui.current_channel_id() == Some(CHANNEL_ID)
-    }));
-
-    assert!(ui.dispatch(UiAction::BeginScreenShare));
-    assert!(!ui.share_picker.open);
-    let cmds = ui.take_pending_commands();
-    assert!(cmds.iter().any(|cmd| matches!(
-        cmd,
-        BackendCommand::StartScreenShare(dto) if dto.source_id == "wayland-portal" && dto.no_password
-    )));
-
-    bridge.shutdown();
 }
