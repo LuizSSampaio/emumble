@@ -6,7 +6,8 @@ use rune::{El, row};
 
 use super::super::super::super::{AppState, UiAction};
 use super::controls::{
-    Filter, secondary_button, section, setting_row, space, update_button, update_choice, value_text,
+    Filter, secondary_button, secondary_button_enabled, section, setting_row, space,
+    update_button_enabled, update_choice, value_text,
 };
 
 mod dsp;
@@ -141,10 +142,11 @@ fn ptt_rows(
                     },
                     UiAction::TogglePttCapture,
                 ))
-                .child(secondary_button(
+                .child(secondary_button_enabled(
                     "settings-ptt-unbind",
                     "Unbind",
                     UiAction::CompletePttCapture(String::new()),
+                    draft.audio.ptt_shortcut.is_some(),
                 )),
         ),
         setting_row(
@@ -156,12 +158,22 @@ fn ptt_rows(
             row()
                 .gap(space(tok::space::S1))
                 .items_center()
-                .child(update_button("settings-ptt-tail-down", "−", lower))
+                .child(update_button_enabled(
+                    "settings-ptt-tail-down",
+                    "−",
+                    lower,
+                    draft.audio.ptt_release_delay_ms > 0,
+                ))
                 .child(value_text(
                     "settings-ptt-release-delay-value",
                     format!("{} ms", draft.audio.ptt_release_delay_ms),
                 ))
-                .child(update_button("settings-ptt-tail-up", "+", higher)),
+                .child(update_button_enabled(
+                    "settings-ptt-tail-up",
+                    "+",
+                    higher,
+                    draft.audio.ptt_release_delay_ms < 5_000,
+                )),
         ),
     ]
 }

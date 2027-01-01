@@ -9,7 +9,7 @@ use crate::state::view::modals::settings::audio::device_presentation::{
     DirectionCopy, audio_format, copy_for, device_name, picker_option, selection_description,
 };
 use crate::state::view::modals::settings::controls::{
-    choice_button, secondary_button, space, value_text,
+    choice_button_enabled, secondary_button, space, value_text,
 };
 use crate::state::{AppState, UiAction, theme};
 
@@ -83,11 +83,12 @@ fn test_rows(s: &AppState) -> Vec<El> {
         .key("setup-wizard-volume-controls")
         .gap(space(tok::space::S1))
         .items_center()
-        .child(choice_button(
+        .child(choice_button_enabled(
             "setup-wizard-volume-down",
             "−",
             false,
             UiAction::UpdateSetupWizardDraft(Box::new(lower)),
+            draft.audio.master_output_gain_millis > 0,
         ))
         .child(value_text(
             "setup-wizard-volume-value",
@@ -96,11 +97,12 @@ fn test_rows(s: &AppState) -> Vec<El> {
                 f32::from(draft.audio.master_output_gain_millis) / 10.0
             ),
         ))
-        .child(choice_button(
+        .child(choice_button_enabled(
             "setup-wizard-volume-up",
             "+",
             false,
             UiAction::UpdateSetupWizardDraft(Box::new(higher)),
+            draft.audio.master_output_gain_millis < 2_000,
         ));
     let input_word = if s.audio_inputs.len() == 1 {
         "microphone"

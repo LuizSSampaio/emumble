@@ -1,10 +1,12 @@
 //! Shared small builders for the Rune shell views.
 
 mod buttons;
+pub(crate) mod disabled;
 
 pub(super) use buttons::{
-    button, choice_button, close_button, icon_action, icon_button, icon_hover_button,
-    primary_button, primary_icon_button,
+    button, button_enabled, choice_button, close_button, icon_action_enabled, icon_button,
+    icon_button_enabled, icon_hover_button, icon_hover_button_enabled, primary_button_enabled,
+    primary_icon_button, primary_icon_button_enabled,
 };
 
 use super::super::theme;

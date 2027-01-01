@@ -5,9 +5,11 @@ use rune::tok;
 use rune::{El, row};
 
 use super::super::super::icons;
-use super::super::super::widgets::{icon_action, icon_button, line};
+use super::super::super::widgets::{icon_action_enabled, icon_button, icon_button_enabled, line};
 use crate::state::models::StreamControl;
-use crate::state::{AppState, UiAction, theme};
+use crate::state::{AppState, StageLayout, UiAction, theme};
+
+const MAX_STREAM_GAIN_MILLIS: u16 = 2_000;
 
 pub(super) fn render_controls(
     s: &AppState,
@@ -72,13 +74,14 @@ pub(super) fn render_controls(
                 UiAction::ToggleStreamStats(sid.to_owned()),
             ));
         }
-        controls = controls.child(icon_button(
+        controls = controls.child(icon_button_enabled(
             &format!("stream-focus-{sid}"),
             &format!("stream-focus-{sid}-icon"),
             "Focus",
             &icons::FOCUS,
             theme::current_accent(0),
             UiAction::FocusStream(sid.to_owned()),
+            !is_focused(s, sid),
         ));
         controls = controls.child(icon_button(
             &format!("stream-stop-share-{sid}"),
@@ -111,7 +114,7 @@ pub(super) fn render_controls(
             muted: !control.muted,
         },
     ));
-    controls = controls.child(icon_action(
+    controls = controls.child(icon_action_enabled(
         &format!("stream-volume-down-{sid}"),
         &format!("stream-volume-down-{sid}-icon"),
         &icons::MINUS,
@@ -120,21 +123,26 @@ pub(super) fn render_controls(
             stream_id: sid.to_owned(),
             gain_millis: control.gain_millis.saturating_sub(100),
         },
+        control.gain_millis > 0,
     ));
     controls = controls.child(line(
         &format!("stream-volume-{sid}"),
         format!("{}%", u32::from(control.gain_millis) / 10),
         true,
     ));
-    controls = controls.child(icon_action(
+    controls = controls.child(icon_action_enabled(
         &format!("stream-volume-up-{sid}"),
         &format!("stream-volume-up-{sid}-icon"),
         &icons::PLUS,
         t.text_secondary,
         UiAction::SetStreamGain {
             stream_id: sid.to_owned(),
-            gain_millis: control.gain_millis.saturating_add(100).min(2000),
+            gain_millis: control
+                .gain_millis
+                .saturating_add(100)
+                .min(MAX_STREAM_GAIN_MILLIS),
         },
+        control.gain_millis < MAX_STREAM_GAIN_MILLIS,
     ));
     if show_advanced {
         controls = controls.child(icon_button(
@@ -146,13 +154,14 @@ pub(super) fn render_controls(
             UiAction::ToggleStreamStats(sid.to_owned()),
         ));
     }
-    controls = controls.child(icon_button(
+    controls = controls.child(icon_button_enabled(
         &format!("stream-focus-{sid}"),
         &format!("stream-focus-{sid}-icon"),
         "Focus",
         &icons::FOCUS,
         theme::current_accent(0),
         UiAction::FocusStream(sid.to_owned()),
+        !is_focused(s, sid),
     ));
     controls.child(icon_button(
         &format!("stream-stop-{sid}"),
@@ -162,4 +171,8 @@ pub(super) fn render_controls(
         theme::current_accent(2),
         UiAction::StopWatchingStream(sid.to_owned()),
     ))
+}
+
+fn is_focused(s: &AppState, sid: &str) -> bool {
+    s.stage.layout == StageLayout::Focus && s.stage.focused_stream.as_deref() == Some(sid)
 }

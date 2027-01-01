@@ -7,7 +7,7 @@ use rune::{El, col, icon, row, text};
 
 use crate::state::view::icons;
 use crate::state::view::modals::settings::controls::{
-    choice_button, secondary_button, space, value_text,
+    choice_button_enabled, secondary_button, secondary_button_enabled, space, value_text,
 };
 use crate::state::{AppState, UiAction, theme};
 
@@ -148,10 +148,11 @@ fn ptt_section(s: &AppState) -> El {
             },
             UiAction::ToggleSetupWizardPttCapture,
         ))
-        .child(secondary_button(
+        .child(secondary_button_enabled(
             "setup-wizard-ptt-unbind",
             "Unbind",
             UiAction::CompleteSetupWizardPttCapture(String::new()),
+            draft.audio.ptt_shortcut.is_some(),
         ));
     section(
         "setup-wizard-ptt-section",
@@ -186,11 +187,12 @@ fn vad_section(s: &AppState) -> El {
         .key("setup-wizard-vad-controls")
         .gap(space(tok::space::S1))
         .items_center()
-        .child(choice_button(
+        .child(choice_button_enabled(
             "setup-wizard-vad-threshold-down",
             "−",
             false,
             UiAction::UpdateSetupWizardDraft(Box::new(lower)),
+            draft.audio.vad_threshold_centi_db > -9_600,
         ))
         .child(value_text(
             "setup-wizard-vad-threshold-value",
@@ -199,11 +201,12 @@ fn vad_section(s: &AppState) -> El {
                 f32::from(draft.audio.vad_threshold_centi_db) / 100.0
             ),
         ))
-        .child(choice_button(
+        .child(choice_button_enabled(
             "setup-wizard-vad-threshold-up",
             "+",
             false,
             UiAction::UpdateSetupWizardDraft(Box::new(higher)),
+            draft.audio.vad_threshold_centi_db < 0,
         ));
     section(
         "setup-wizard-vad-section",

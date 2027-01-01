@@ -10,7 +10,9 @@ mod quick_connect;
 
 use super::super::super::super::{AppState, UiAction};
 use super::super::super::icons;
-use super::super::super::widgets::{button, line, popup_shell, primary_icon_button};
+use super::super::super::widgets::{
+    button, button_enabled, line, popup_shell, primary_icon_button,
+};
 
 pub(super) fn render(s: &AppState) -> Option<El> {
     let mut body = Vec::new();
@@ -29,8 +31,9 @@ pub(super) fn render(s: &AppState) -> Option<El> {
             true,
         ));
     }
-    for bookmark in &s.bookmarks {
-        bookmarks = bookmarks.child(render_bookmark(s, bookmark));
+    let count = s.bookmarks.len();
+    for (index, bookmark) in s.bookmarks.iter().enumerate() {
+        bookmarks = bookmarks.child(render_bookmark(s, bookmark, index, count));
     }
     body.push(bookmarks);
     body.push(
@@ -42,10 +45,11 @@ pub(super) fn render(s: &AppState) -> Option<El> {
                 "Add Bookmark",
                 UiAction::OpenBookmarkEditor(None),
             ))
-            .child(button(
+            .child(button_enabled(
                 "bookmarks-ping-all",
                 "Ping All",
                 UiAction::PingAllBookmarks,
+                !s.bookmarks.is_empty(),
             )),
     );
     body.push(quick_connect::render(s));
@@ -58,7 +62,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     ))
 }
 
-fn render_bookmark(s: &AppState, bookmark: &ServerBookmark) -> El {
+fn render_bookmark(s: &AppState, bookmark: &ServerBookmark, index: usize, count: usize) -> El {
     let t = theme::current_theme();
     let id = bookmark.id.clone();
     let endpoint = ServerEndpointKey::new(&bookmark.host, bookmark.port).ok();
@@ -138,18 +142,20 @@ fn render_bookmark(s: &AppState, bookmark: &ServerBookmark) -> El {
                 "Delete",
                 UiAction::DeleteBookmark(id.clone()),
             ))
-            .child(button(
+            .child(button_enabled(
                 &format!("bookmark-up-{id}"),
                 "Up",
                 UiAction::MoveBookmark {
                     id: id.clone(),
                     offset: -1,
                 },
+                index > 0,
             ))
-            .child(button(
+            .child(button_enabled(
                 &format!("bookmark-down-{id}"),
                 "Down",
                 UiAction::MoveBookmark { id, offset: 1 },
+                index + 1 < count,
             )),
     );
     card

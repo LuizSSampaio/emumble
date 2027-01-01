@@ -222,8 +222,19 @@ fn render_item(
 ) -> El {
     let t = theme::current_theme();
     let active = enabled && on_press.is_some();
-    let icon_color = if active { color } else { t.text_secondary };
-    let text_color = if active { t.text } else { t.text_secondary };
+    let disabled_text = crate::state::view::widgets::disabled::text();
+    let icon_color = if active { color } else { disabled_text };
+    let text_color = if active { t.text } else { disabled_text };
+    let fill = if active {
+        t.control_track
+    } else {
+        crate::state::view::widgets::disabled::fill()
+    };
+    let border = if active {
+        t.card_border
+    } else {
+        crate::state::view::widgets::disabled::border()
+    };
     let mut item = el()
         .key(key.clone())
         .role("menuitem")
@@ -234,8 +245,8 @@ fn render_item(
         .gap(theme::current_space(tok::space::S1))
         .items_center()
         .radius(tok::radius::SM)
-        .fill(t.control_track)
-        .border(1.0, t.card_border)
+        .fill(fill)
+        .border(1.0, border)
         .child(
             icon(glyph, 14.0)
                 .key(format!("{key}-icon"))
@@ -268,7 +279,7 @@ fn render_item(
                 handler(s, tx);
             });
     } else {
-        item = item.disabled(true);
+        item = item.disabled(true).grayscale(1.0).opacity(0.62);
     }
     item
 }

@@ -4,7 +4,7 @@ use rune::{row, tok};
 
 use super::super::super::{AppState, UiAction, theme};
 use super::super::icons;
-use super::super::widgets::icon_action;
+use super::super::widgets::icon_action_enabled;
 use super::{ContextMenuEntry, FloatingContextMenu};
 
 mod admin;
@@ -95,7 +95,7 @@ pub(super) fn populate_menu(s: &AppState, session: u32, menu: &mut FloatingConte
     menu.push(ContextMenuEntry::custom(
         row()
             .gap(theme::current_space(tok::space::S1))
-            .child(icon_action(
+            .child(icon_action_enabled(
                 "context-volume-down",
                 "context-volume-down-icon",
                 &icons::MINUS,
@@ -104,8 +104,9 @@ pub(super) fn populate_menu(s: &AppState, session: u32, menu: &mut FloatingConte
                     session,
                     gain_millis: local.gain_millis.saturating_sub(100),
                 },
+                local.gain_millis > 0,
             ))
-            .child(icon_action(
+            .child(icon_action_enabled(
                 "context-volume-up",
                 "context-volume-up-icon",
                 &icons::PLUS,
@@ -114,6 +115,7 @@ pub(super) fn populate_menu(s: &AppState, session: u32, menu: &mut FloatingConte
                     session,
                     gain_millis: local.gain_millis.saturating_add(100).min(2000),
                 },
+                local.gain_millis < 2000,
             )),
     ));
     if local.gain_millis != 1_000 {

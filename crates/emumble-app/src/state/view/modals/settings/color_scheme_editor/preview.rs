@@ -4,7 +4,7 @@ use emumble_core::config::{ThemeVariant, builtin_color_schemes};
 use rune::tok::{self, type_};
 use rune::{Color, El, col, el, row, text};
 
-use super::super::controls::{secondary_button, space};
+use super::super::controls::{secondary_button_enabled, space};
 use crate::state::theme;
 use crate::state::{ColorSchemeEditorState, UiAction, contrast_report};
 
@@ -29,10 +29,11 @@ pub(super) fn presets_field(editor: &ColorSchemeEditorState) -> Option<El> {
     for chunk in entries.chunks(3) {
         let mut row_el = row().w_full().gap(space(tok::space::S2));
         for (id, name) in chunk {
-            row_el = row_el.child(secondary_button(
+            row_el = row_el.child(secondary_button_enabled(
                 &format!("color-scheme-editor-preset-{id}"),
                 name,
                 UiAction::ColorSchemeEditorApplyPreset(id.clone()),
+                editor.can_apply_preset(id),
             ));
         }
         grid = grid.child(row_el);

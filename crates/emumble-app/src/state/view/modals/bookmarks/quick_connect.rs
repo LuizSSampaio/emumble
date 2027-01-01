@@ -5,7 +5,7 @@ use rune::{El, col, text};
 
 use crate::state::view::context_menu::attach_text_edit_menu;
 use crate::state::view::icons;
-use crate::state::view::widgets::{input_row, line, primary_icon_button, text_field};
+use crate::state::view::widgets::{input_row, line, primary_icon_button_enabled, text_field};
 use crate::state::{AppState, UiAction, theme};
 
 pub(super) fn render(s: &AppState) -> El {
@@ -99,11 +99,20 @@ pub(super) fn render(s: &AppState) -> El {
     if let Some(err) = &form.error {
         quick = quick.child(line("quick-connect-error", err.clone(), false));
     }
-    quick.child(primary_icon_button(
+    let port_ok = form
+        .port_buf
+        .edit
+        .text
+        .trim()
+        .parse::<u16>()
+        .is_ok_and(|port| port > 0);
+    let can_connect = !form.host.trim().is_empty() && !form.username.trim().is_empty() && port_ok;
+    quick.child(primary_icon_button_enabled(
         "quick-connect-button",
         "quick-connect-button-icon",
         "Connect",
         &icons::CONNECT,
         UiAction::ConnectQuick,
+        can_connect,
     ))
 }

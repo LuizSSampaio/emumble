@@ -6,7 +6,7 @@ use rune::{El, Pixels, SurfaceFit, col, el, row};
 
 use super::super::super::super::theme;
 use super::super::super::super::{AppState, UiAction};
-use super::super::super::widgets::{badge, button, line};
+use super::super::super::widgets::{badge, button_enabled, line};
 
 pub(super) fn render_source(s: &AppState, source: &CaptureSourceDto, show_advanced: bool) -> El {
     let t = theme::current_theme();
@@ -75,9 +75,10 @@ pub(super) fn render_source(s: &AppState, source: &CaptureSourceDto, show_advanc
         theme::current_accent(4),
         t.card,
     ))
-    .child(button(
+    .child(button_enabled(
         &format!("capture-source-select-{}", source.id),
         "Use",
         UiAction::SelectShareSource(source.id.clone()),
+        !selected,
     ))
 }

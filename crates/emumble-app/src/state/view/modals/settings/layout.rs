@@ -5,9 +5,12 @@ use rune::{El, col, row};
 
 use super::super::super::super::{
     AppState, LAYOUT_PANEL_CATALOG, LAYOUT_ROOT_ID, LAYOUT_WORKSPACE_ID, LayoutAction, LayoutNode,
-    LayoutOrientation, LayoutSplit, PanelDock, SplitKind, UiAction, panel_label,
+    LayoutOrientation, LayoutSplit, PanelDock, SplitKind, UiAction, default_layout_root,
+    panel_label,
 };
-use super::controls::{Filter, choice_button, secondary_button, section, setting_row, space};
+use super::controls::{
+    Filter, choice_button, secondary_button_enabled, section, setting_row, space,
+};
 
 pub(super) fn sections(s: &AppState, filter: &Filter) -> Vec<El> {
     let mut out = Vec::new();
@@ -122,10 +125,11 @@ fn structure_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
         "Reset layout",
         "Restore the default panel arrangement and bring back hidden panels.",
         &["reset", "default", "layout", "panel", "restore"],
-        secondary_button(
+        secondary_button_enabled(
             "settings-layout-reset",
             "Reset Layout",
             UiAction::Layout(LayoutAction::ResetLayout),
+            s.layout.root() != &default_layout_root() || !s.layout.removed().is_empty(),
         ),
     ));
     rows
@@ -143,7 +147,7 @@ fn panel_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
         let mut move_row = row()
             .key(format!("settings-layout-move-row-{panel_id}"))
             .gap(space(tok::space::S1));
-        move_row = move_row.child(secondary_button(
+        move_row = move_row.child(secondary_button_enabled(
             &format!("settings-layout-move-earlier-{panel_id}"),
             "Earlier",
             UiAction::Layout(LayoutAction::MovePanel {
@@ -151,8 +155,9 @@ fn panel_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
                 target_split: Some(parent.clone()),
                 index: index.saturating_sub(1),
             }),
+            index > 0,
         ));
-        move_row = move_row.child(secondary_button(
+        move_row = move_row.child(secondary_button_enabled(
             &format!("settings-layout-move-later-{panel_id}"),
             "Later",
             UiAction::Layout(LayoutAction::MovePanel {
@@ -160,6 +165,7 @@ fn panel_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
                 target_split: Some(parent.clone()),
                 index: (index + 1).min(count),
             }),
+            index + 1 < count,
         ));
         let next_panel = root
             .find_split(&parent)
@@ -169,26 +175,28 @@ fn panel_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
                 LayoutNode::Split(_) => None,
             });
         if let Some(second) = next_panel {
-            move_row = move_row.child(secondary_button(
+            move_row = move_row.child(secondary_button_enabled(
                 &format!("settings-layout-swap-{panel_id}"),
                 "Swap Next",
                 UiAction::Layout(LayoutAction::SwapPanels {
                     first: panel_id.clone(),
                     second,
                 }),
+                true,
             ));
         }
         let mut dock_row = row()
             .key(format!("settings-layout-dock-row-{panel_id}"))
             .gap(space(tok::space::S1));
         for dock in PanelDock::ALL {
-            dock_row = dock_row.child(secondary_button(
+            dock_row = dock_row.child(secondary_button_enabled(
                 &format!("settings-layout-dock-{panel_id}-{}", dock.key()),
                 dock.label(),
                 UiAction::Layout(LayoutAction::DockPanel {
                     panel_id: panel_id.clone(),
                     dock,
                 }),
+                !already_docked(s, &parent, index, count, dock),
             ));
         }
         let mut control = col()
@@ -200,7 +208,7 @@ fn panel_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
             let workspace_index = root
                 .find_split(LAYOUT_WORKSPACE_ID)
                 .map_or(0, |split| split.children.len());
-            control = control.child(secondary_button(
+            control = control.child(secondary_button_enabled(
                 &format!("settings-layout-to-workspace-{panel_id}"),
                 "To Workspace",
                 UiAction::Layout(LayoutAction::MovePanel {
@@ -208,14 +216,16 @@ fn panel_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
                     target_split: Some(LAYOUT_WORKSPACE_ID.to_owned()),
                     index: workspace_index,
                 }),
+                true,
             ));
         }
-        control = control.child(secondary_button(
+        control = control.child(secondary_button_enabled(
             &format!("settings-layout-remove-{panel_id}"),
             "Remove",
             UiAction::Layout(LayoutAction::RemovePanel {
                 panel_id: panel_id.clone(),
             }),
+            true,
         ));
         rows.push(setting_row(
             &format!("settings-layout-panel-{panel_id}"),
@@ -248,7 +258,7 @@ fn add_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
             &label,
             spec.description,
             &["layout", "add", "new", "panel", "show", spec.label, spec.id],
-            secondary_button(
+            secondary_button_enabled(
                 &format!("settings-layout-add-{}", spec.id),
                 "Add Panel",
                 UiAction::Layout(LayoutAction::AddPanel {
@@ -256,8 +266,25 @@ fn add_rows(s: &AppState, filter: &Filter) -> Vec<Option<El>> {
                     target_split: None,
                     index: None,
                 }),
+                true,
             ),
         ));
     }
     rows
+}
+
+fn already_docked(s: &AppState, parent: &str, index: usize, count: usize, dock: PanelDock) -> bool {
+    if parent != LAYOUT_ROOT_ID {
+        return false;
+    }
+    let root = s.layout.root();
+    if root.orientation != dock.orientation() {
+        return false;
+    }
+    let edge = if dock.inserts_at_start() {
+        0
+    } else {
+        count.saturating_sub(1)
+    };
+    index == edge
 }

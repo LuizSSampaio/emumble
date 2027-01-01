@@ -7,6 +7,7 @@ use super::super::super::models::message_length_status;
 use super::super::super::theme;
 use super::super::super::{AppState, UiAction};
 use super::super::icons;
+use super::super::widgets::disabled;
 use super::composer_controls as controls;
 use super::emoji;
 
@@ -62,7 +63,7 @@ pub(super) fn render_composer(s: &AppState) -> El {
                     s.dispatch(UiAction::SendChat);
                 }),
         ))
-        .child(send_button());
+        .child(send_button(!s.chat.composer.trim().is_empty() && !too_long));
 
     let mut area = col()
         .key("chat-composer-area")
@@ -92,9 +93,17 @@ fn toolbar_divider() -> El {
         .fill(t.card_border)
 }
 
-fn send_button() -> El {
+fn send_button(enabled: bool) -> El {
     let accent = theme::current_accent(4);
-    el().key("chat-send-button")
+    let fill = if enabled { accent } else { disabled::fill() };
+    let border = if enabled { accent } else { disabled::border() };
+    let icon_color = if enabled {
+        Color::WHITE
+    } else {
+        disabled::text()
+    };
+    let el = el()
+        .key("chat-send-button")
         .role("button")
         .label("Send")
         .help("Send")
@@ -104,16 +113,17 @@ fn send_button() -> El {
         .items_center()
         .justify_center()
         .radius(tok::radius::SM)
-        .fill(accent)
-        .border(1.0, accent)
-        .hover(accent)
-        .press(accent)
+        .fill(fill)
+        .border(1.0, border)
+        .hover(fill)
+        .press(fill)
         .on_press(|s: &mut AppState| {
             s.dispatch(UiAction::SendChat);
         })
         .child(
             icon(&icons::SEND, 15.0)
                 .key("chat-send-button-icon")
-                .color(Color::WHITE),
-        )
+                .color(icon_color),
+        );
+    disabled::apply(el, !enabled)
 }

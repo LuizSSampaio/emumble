@@ -5,7 +5,7 @@ use rune::tok::{self, type_};
 use rune::{El, row, text};
 
 use super::super::super::super::super::theme;
-use super::super::controls::{Filter, setting_row, space, update_button, update_choice};
+use super::super::controls::{Filter, setting_row, space, update_button_enabled, update_choice};
 
 pub(super) fn effective_custom_bitrate(draft: &emumble_core::AppSettingsSnapshot) -> u32 {
     match &draft.vdo.default_preset {
@@ -52,14 +52,24 @@ pub(super) fn custom_bitrate_row(
         row()
             .gap(space(tok::space::S1))
             .items_center()
-            .child(update_button("settings-vdo-bitrate-down", "−", lower))
+            .child(update_button_enabled(
+                "settings-vdo-bitrate-down",
+                "−",
+                lower,
+                custom_bitrate > 100,
+            ))
             .child(
                 text(format!("{custom_bitrate} kbps"))
                     .key("settings-vdo-bitrate-value")
                     .font(type_::MONO_CAPTION.mono())
                     .color(t.text),
             )
-            .child(update_button("settings-vdo-bitrate-up", "+", higher)),
+            .child(update_button_enabled(
+                "settings-vdo-bitrate-up",
+                "+",
+                higher,
+                custom_bitrate < 100_000,
+            )),
     )
 }
 

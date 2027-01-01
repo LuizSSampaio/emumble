@@ -6,7 +6,7 @@ use rune::{row, tok};
 use super::super::super::models::StageLayout;
 use super::super::super::{AppState, UiAction, theme};
 use super::super::icons;
-use super::super::widgets::icon_action;
+use super::super::widgets::icon_action_enabled;
 use super::{ContextMenuEntry, FloatingContextMenu};
 
 mod viewer;
@@ -98,7 +98,7 @@ pub(super) fn populate_video_tile(s: &AppState, stream_id: &str, menu: &mut Floa
         menu.push(ContextMenuEntry::custom(
             row()
                 .gap(theme::current_space(tok::space::S1))
-                .child(icon_action(
+                .child(icon_action_enabled(
                     "context-tile-volume-down",
                     "context-tile-volume-down-icon",
                     &icons::MINUS,
@@ -107,8 +107,9 @@ pub(super) fn populate_video_tile(s: &AppState, stream_id: &str, menu: &mut Floa
                         stream_id: stream_id.to_owned(),
                         gain_millis: control.gain_millis.saturating_sub(100),
                     },
+                    control.gain_millis > 0,
                 ))
-                .child(icon_action(
+                .child(icon_action_enabled(
                     "context-tile-volume-up",
                     "context-tile-volume-up-icon",
                     &icons::PLUS,
@@ -117,6 +118,7 @@ pub(super) fn populate_video_tile(s: &AppState, stream_id: &str, menu: &mut Floa
                         stream_id: stream_id.to_owned(),
                         gain_millis: control.gain_millis.saturating_add(100).min(2000),
                     },
+                    control.gain_millis < 2000,
                 )),
         ));
         if control.gain_millis != 1_000 {
