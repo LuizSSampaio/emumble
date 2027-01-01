@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use emumble_core::{VdoRoleDto, VdoStreamInfoDto, VdoStreamStateDto};
 use rune::tok::{self, type_};
-use rune::{El, col, row, text};
+use rune::{El, ScrollSpec, col, row, text};
 
 use super::super::models::grid_dimensions;
 use super::super::{AppState, StageLayout, UiAction, VideoFramePresenter};
@@ -16,7 +16,7 @@ use super::widgets::{icon_button, line};
 
 pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     let t = theme::current_theme();
-    let streams = watched_streams(s);
+    let streams = stage_streams(s);
     let header = row()
         .w_full()
         .items_center()
@@ -86,7 +86,7 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
         render_grid(s, frames, &streams)
     };
 
-    col()
+    let mut stage = col()
         .key("video-stage")
         .w_full()
         .gap(theme::current_space(tok::space::S2))
@@ -94,68 +94,104 @@ pub(super) fn render(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
         .radius(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
-        .child(header)
-        .child(
+        .child(header);
+    if s.settings.ui.show_advanced_screen_share {
+        stage = stage.child(
             text(format!("Layout: {}", s.stage.layout.label()))
                 .key("stage-layout-label")
                 .font(type_::MONO_CAPTION.mono())
                 .color(t.text_secondary),
-        )
-        .child(body)
+        );
+    }
+    stage.child(
+        col()
+            .key("video-stage-body")
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(body),
+    )
 }
 
-fn watched_streams(s: &AppState) -> Vec<VdoStreamInfoDto> {
-    let mut ids = BTreeSet::new();
+fn stage_streams(s: &AppState) -> Vec<VdoStreamInfoDto> {
+    let mut local_ids = BTreeSet::new();
     for (id, info) in &s.vdo_streams {
-        if info.role == VdoRoleDto::Subscribe && info.state != VdoStreamStateDto::Stopped {
-            ids.insert(id.clone());
+        if info.role == VdoRoleDto::Publish
+            && !matches!(
+                info.state,
+                VdoStreamStateDto::Stopped | VdoStreamStateDto::Failed
+            )
+        {
+            local_ids.insert(id.clone());
+        }
+    }
+    let mut remote_ids = BTreeSet::new();
+    for (id, info) in &s.vdo_streams {
+        if info.role == VdoRoleDto::Subscribe
+            && info.state != VdoStreamStateDto::Stopped
+            && !local_ids.contains(id)
+        {
+            remote_ids.insert(id.clone());
         }
     }
     for id in &s.chat.watched_streams {
-        ids.insert(id.clone());
+        if !local_ids.contains(id) {
+            remote_ids.insert(id.clone());
+        }
     }
-    ids.into_iter()
-        .map(|id| {
-            let discovered = s
-                .vdo_channel_streams
-                .values()
-                .flatten()
-                .find(|stream| stream.stream_id == id);
-            match s.vdo_streams.get(&id).cloned() {
-                Some(mut info) => {
-                    if let Some(disc) = discovered {
-                        if info.publisher_name.is_none() {
-                            info.publisher_name = disc.publisher_name.clone();
-                        }
-                        if info.label.is_empty() || info.label == info.stream_id {
-                            info.label = disc.label.clone();
-                        }
-                        info.has_audio |= disc.has_audio;
-                        info.password_protected |= disc.password_protected;
-                    }
-                    info
-                }
-                None => VdoStreamInfoDto {
-                    stream_id: id.clone(),
-                    room_id: String::new(),
-                    label: discovered.map_or_else(|| id.clone(), |d| d.label.clone()),
-                    peer_id: None,
-                    publisher_name: discovered.and_then(|d| d.publisher_name.clone()),
-                    role: VdoRoleDto::Subscribe,
-                    state: VdoStreamStateDto::Negotiating,
-                    channel_id: discovered
-                        .map(|d| d.channel_id)
-                        .or_else(|| s.current_channel_id()),
-                    has_audio: discovered.is_none_or(|d| d.has_audio),
-                    password_protected: discovered.is_some_and(|d| d.password_protected),
-                    video_codec: None,
-                    width: None,
-                    height: None,
-                    generation: None,
-                },
-            }
-        })
+    local_ids
+        .into_iter()
+        .map(|id| resolve_stream_info(s, id, VdoRoleDto::Publish))
+        .chain(
+            remote_ids
+                .into_iter()
+                .map(|id| resolve_stream_info(s, id, VdoRoleDto::Subscribe)),
+        )
         .collect()
+}
+
+fn resolve_stream_info(s: &AppState, id: String, fallback_role: VdoRoleDto) -> VdoStreamInfoDto {
+    let discovered = s
+        .vdo_channel_streams
+        .values()
+        .flatten()
+        .find(|stream| stream.stream_id == id);
+    match s.vdo_streams.get(&id).cloned() {
+        Some(mut info) => {
+            if let Some(disc) = discovered {
+                if info.publisher_name.is_none() {
+                    info.publisher_name = disc.publisher_name.clone();
+                }
+                if info.label.is_empty() || info.label == info.stream_id {
+                    info.label = disc.label.clone();
+                }
+                info.has_audio |= disc.has_audio;
+                info.password_protected |= disc.password_protected;
+            }
+            info
+        }
+        None => VdoStreamInfoDto {
+            stream_id: id.clone(),
+            room_id: String::new(),
+            label: discovered.map_or_else(|| id.clone(), |d| d.label.clone()),
+            peer_id: None,
+            publisher_name: discovered.and_then(|d| d.publisher_name.clone()),
+            role: fallback_role,
+            state: VdoStreamStateDto::Negotiating,
+            channel_id: discovered
+                .map(|d| d.channel_id)
+                .or_else(|| s.current_channel_id()),
+            has_audio: discovered.is_none_or(|d| d.has_audio),
+            password_protected: discovered.is_some_and(|d| d.password_protected),
+            video_codec: None,
+            width: None,
+            height: None,
+            generation: None,
+        },
+    }
 }
 
 fn render_grid(

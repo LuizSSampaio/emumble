@@ -5,7 +5,7 @@ mod frame_store;
 mod outbound;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use emumble_core::EmumbleError;
@@ -32,6 +32,7 @@ pub struct VdoMediaBridge {
     event_tx: mpsc::UnboundedSender<AppEvent>,
     waker: Arc<dyn UiWaker>,
     outbound_gen: Arc<AtomicU64>,
+    local_preview_paused: Arc<AtomicBool>,
     outbound: Mutex<Option<OutboundState>>,
     capture_ended_cb: Mutex<Option<CaptureEndedCb>>,
     decoders: Mutex<HashMap<String, Arc<Mutex<DecoderSlot>>>>,
@@ -52,6 +53,7 @@ impl VdoMediaBridge {
             event_tx,
             waker,
             outbound_gen: Arc::new(AtomicU64::new(0)),
+            local_preview_paused: Arc::new(AtomicBool::new(false)),
             outbound: Mutex::new(None),
             capture_ended_cb: Mutex::new(None),
             decoders: Mutex::new(HashMap::new()),
@@ -60,6 +62,16 @@ impl VdoMediaBridge {
 
     pub fn frame_store(&self) -> &Arc<VdoDecodedFrameStore> {
         &self.frame_store
+    }
+
+    /// Pauses or resumes local sharer preview conversion without affecting remote viewers.
+    pub fn set_local_preview_paused(&self, paused: bool) {
+        self.local_preview_paused.store(paused, Ordering::Release);
+    }
+
+    /// Returns `true` when local sharer preview conversion is currently paused.
+    pub fn is_local_preview_paused(&self) -> bool {
+        self.local_preview_paused.load(Ordering::Acquire)
     }
 
     /// Registers a callback invoked when active capture ends unexpectedly (e.g. portal close).
@@ -103,6 +115,7 @@ impl VdoMediaBridge {
     pub fn start_outbound(
         &self,
         dto: &VdoPublishStartDto,
+        stream_id: String,
         custom_bitrate_kbps: Option<u32>,
         codec: VideoCodecKind,
     ) -> Result<(), EmumbleError> {
@@ -114,7 +127,15 @@ impl VdoMediaBridge {
             .ok_or_else(|| EmumbleError::Media("capture frame subscription unavailable".into()))?;
         let cap_event_rx = self.live_media.capture().subscribe_events();
         self.live_media.start_capture_with_config(capture_cfg)?;
-        self.install_outbound(dto, custom_bitrate_kbps, codec, 0, frame_rx, cap_event_rx);
+        self.install_outbound(
+            dto,
+            stream_id,
+            custom_bitrate_kbps,
+            codec,
+            0,
+            frame_rx,
+            cap_event_rx,
+        );
         Ok(())
     }
 
@@ -122,6 +143,7 @@ impl VdoMediaBridge {
     pub async fn start_outbound_async(
         &self,
         dto: &VdoPublishStartDto,
+        stream_id: String,
         custom_bitrate_kbps: Option<u32>,
         codec: VideoCodecKind,
         lifecycle_gen: u64,
@@ -139,6 +161,7 @@ impl VdoMediaBridge {
             .map_err(|err| EmumbleError::Media(format!("capture startup task failed: {err}")))??;
         self.install_outbound(
             dto,
+            stream_id,
             custom_bitrate_kbps,
             codec,
             lifecycle_gen,
@@ -148,9 +171,11 @@ impl VdoMediaBridge {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn install_outbound(
         &self,
         dto: &VdoPublishStartDto,
+        stream_id: String,
         custom_bitrate_kbps: Option<u32>,
         codec: VideoCodecKind,
         lifecycle_gen: u64,
@@ -167,6 +192,9 @@ impl VdoMediaBridge {
             gen_id,
             lifecycle_gen,
             outbound_gen: Arc::clone(&self.outbound_gen),
+            stream_id,
+            frame_store: Arc::clone(&self.frame_store),
+            preview_paused: Arc::clone(&self.local_preview_paused),
             live_media: Arc::clone(&self.live_media),
             live_vdo: Arc::clone(&self.live_vdo),
             event_tx: self.event_tx.clone(),
@@ -194,6 +222,7 @@ impl VdoMediaBridge {
             let _ = state.cancel_tx.send(true);
             state.task.abort();
             state.event_task.abort();
+            self.frame_store.remove(&state.stream_id);
         }
         let _ = self.live_media.stop_capture();
     }

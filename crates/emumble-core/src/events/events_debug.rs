@@ -169,9 +169,13 @@ impl fmt::Debug for AppEvent {
             Self::UpdateStatusChanged(status) => {
                 f.debug_tuple("UpdateStatusChanged").field(status).finish()
             }
-            Self::CaptureSourcesUpdated { sources } => f
+            Self::CaptureSourcesUpdated {
+                sources,
+                has_native_display_selector,
+            } => f
                 .debug_struct("CaptureSourcesUpdated")
                 .field("sources", sources)
+                .field("has_native_display_selector", has_native_display_selector)
                 .finish(),
             Self::CaptureThumbnailUpdated {
                 source_id,

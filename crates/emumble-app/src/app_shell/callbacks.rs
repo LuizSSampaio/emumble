@@ -87,12 +87,28 @@ pub(crate) fn on_modifiers_shell(_ui: &mut AppState, mods: Mods, tx: &mut Tx) {
     });
 }
 
-pub(crate) fn on_focus_shell(_ui: &mut AppState, focused: bool, tx: &mut Tx) {
+pub(crate) fn on_focus_shell(ui: &mut AppState, focused: bool, tx: &mut Tx) {
+    let ui_changed = ui.dispatch(emumble_app::state::UiAction::SetWindowFocused(focused));
+    let preview_paused = ui.is_local_preview_effectively_paused();
+    let ptt_handled = with_runtime(|runtime| {
+        if let Some(services) = &runtime.services {
+            services.vdo_media.set_local_preview_paused(preview_paused);
+            return services.ptt.handle_focus_change(focused);
+        }
+        false
+    })
+    .unwrap_or(false);
+    if ptt_handled && !ui_changed {
+        tx.live_only();
+    }
+}
+
+pub(crate) fn on_visibility_shell(ui: &mut AppState, visible: bool, _tx: &mut Tx) {
+    ui.dispatch(emumble_app::state::UiAction::SetWindowVisible(visible));
+    let preview_paused = ui.is_local_preview_effectively_paused();
     let _ = with_runtime(|runtime| {
-        if let Some(services) = &runtime.services
-            && services.ptt.handle_focus_change(focused)
-        {
-            tx.live_only();
+        if let Some(services) = &runtime.services {
+            services.vdo_media.set_local_preview_paused(preview_paused);
         }
     });
 }
@@ -111,7 +127,12 @@ pub(crate) fn on_close_request_shell(ui: &mut AppState, _tx: &mut Tx) -> CloseRe
     })
     .unwrap_or(false);
     if should_defer_close(ui.settings.ui.minimize_to_tray_on_close, tray_installed) {
+        ui.dispatch(emumble_app::state::UiAction::SetWindowVisible(false));
+        let preview_paused = ui.is_local_preview_effectively_paused();
         let _ = with_runtime_ref(|runtime| {
+            if let Some(services) = &runtime.services {
+                services.vdo_media.set_local_preview_paused(preview_paused);
+            }
             if let Some(handle) = runtime.app_handle_slot.get() {
                 handle.hide();
             }

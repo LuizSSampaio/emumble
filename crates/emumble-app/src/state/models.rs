@@ -36,5 +36,8 @@ pub use shell::{
     BookmarkCredentialDraft, BookmarkEditor, IdentityManagerState, QuickConnectForm, SettingsGroup,
     SettingsPanelState, SettingsSearch, SettingsTab, UiEffect,
 };
-pub use stage::{SharePickerState, StageLayout, StreamControl, VideoStageState, grid_dimensions};
+pub use stage::{
+    SharePickerState, StageLayout, StreamControl, VideoStageState, WindowActivityState,
+    grid_dimensions,
+};
 pub use tree::{ChannelTreeState, ContextMenuState, ContextTarget, LocalUserControl};

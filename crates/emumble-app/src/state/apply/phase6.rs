@@ -15,10 +15,17 @@ pub(super) fn apply_phase6_event(state: &mut AppState, event: AppEvent) -> bool 
             }
         }
         AppEvent::SettingsUpdated(settings) => {
+            let prev_paused = state.is_local_preview_effectively_paused();
             let changed = state.settings != settings;
             state.settings = settings.clone();
             if !state.settings_panel.dirty {
                 state.settings_panel.draft = settings;
+            }
+            let next_paused = state.is_local_preview_effectively_paused();
+            if prev_paused != next_paused {
+                state.queue_command(emumble_core::BackendCommand::SetLocalSharePreviewPaused(
+                    next_paused,
+                ));
             }
             changed
         }
@@ -38,7 +45,10 @@ pub(super) fn apply_phase6_event(state: &mut AppState, event: AppEvent) -> bool 
                 true
             }
         }
-        AppEvent::CaptureSourcesUpdated { sources } => state.apply_capture_sources(sources),
+        AppEvent::CaptureSourcesUpdated {
+            sources,
+            has_native_display_selector,
+        } => state.apply_capture_sources_update(sources, has_native_display_selector),
         AppEvent::CaptureThumbnailUpdated {
             source_id,
             thumbnail,

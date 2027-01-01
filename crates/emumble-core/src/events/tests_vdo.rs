@@ -169,6 +169,7 @@ fn vdo_defaults_and_commands_events_roundtrip_serde() {
             channel_switch_policy: VdoChannelSwitchPolicy::ReAdvertise,
         }),
         BackendCommand::StopScreenShare,
+        BackendCommand::SetLocalSharePreviewPaused(true),
         BackendCommand::SubscribeVdoStream(VdoSubscribeArgsDto {
             stream_id: "stream_xyz".to_owned(),
             channel_id: Some(1),
@@ -255,6 +256,10 @@ fn vdo_defaults_and_commands_events_roundtrip_serde() {
         AppEvent::VdoPasswordRequired {
             stream_id: "stream_xyz".to_owned(),
         },
+        AppEvent::CaptureSourcesUpdated {
+            sources: Vec::new(),
+            has_native_display_selector: true,
+        },
     ];
 
     for ev in events {
@@ -264,4 +269,15 @@ fn vdo_defaults_and_commands_events_roundtrip_serde() {
         let back: AppEvent = serde_json::from_str(&json).expect("deserialize vdo ev");
         assert_eq!(back, ev);
     }
+
+    let legacy_sources_json = r#"{"type":"capture_sources_updated","payload":{"sources":[]}}"#;
+    let decoded_sources: AppEvent =
+        serde_json::from_str(legacy_sources_json).expect("deserialize legacy capture sources");
+    assert_eq!(
+        decoded_sources,
+        AppEvent::CaptureSourcesUpdated {
+            sources: Vec::new(),
+            has_native_display_selector: false,
+        }
+    );
 }

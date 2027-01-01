@@ -115,6 +115,19 @@ impl AppState {
             .and_then(|bookmark| ServerEndpointKey::new(&bookmark.host, bookmark.port).ok())
     }
 
+    /// Replaces available capture sources and updates native display selector detection.
+    pub(crate) fn apply_capture_sources_update(
+        &mut self,
+        sources: Vec<CaptureSourceDto>,
+        has_native_display_selector: bool,
+    ) -> bool {
+        let selector_changed =
+            self.share_picker.has_native_display_selector != has_native_display_selector;
+        self.share_picker.has_native_display_selector = has_native_display_selector;
+        let sources_changed = self.apply_capture_sources(sources);
+        selector_changed || sources_changed
+    }
+
     /// Replaces available capture sources in both shared state and the share picker.
     pub(crate) fn apply_capture_sources(&mut self, sources: Vec<CaptureSourceDto>) -> bool {
         let changed = self.capture_sources != sources || self.share_picker.sources != sources;
@@ -127,13 +140,16 @@ impl AppState {
                 .sources
                 .iter()
                 .any(|source| source.id == selected)
+            && !(self.share_picker.has_native_display_selector && selected == "wayland-portal")
         {
             self.share_picker.selected_source = None;
         }
-        if self.share_picker.selected_source.is_none()
-            && let Some(first) = self.share_picker.sources.first()
-        {
-            self.share_picker.selected_source = Some(first.id.clone());
+        if self.share_picker.selected_source.is_none() {
+            if let Some(first) = self.share_picker.sources.first() {
+                self.share_picker.selected_source = Some(first.id.clone());
+            } else if self.share_picker.has_native_display_selector {
+                self.share_picker.selected_source = Some("wayland-portal".to_owned());
+            }
         }
         changed
     }
@@ -149,11 +165,38 @@ impl AppState {
             .is_some_and(|src| src.kind == CaptureSourceKindDto::Window)
     }
 
+    /// Returns the active local published screen-share stream id, if any.
+    pub fn active_local_share_id(&self) -> Option<&str> {
+        self.vdo_streams
+            .values()
+            .find(|stream| {
+                stream.role == emumble_core::VdoRoleDto::Publish
+                    && !matches!(
+                        stream.state,
+                        emumble_core::VdoStreamStateDto::Stopped
+                            | emumble_core::VdoStreamStateDto::Failed
+                    )
+            })
+            .map(|stream| stream.stream_id.as_str())
+    }
+
     pub fn has_active_local_share(&self) -> bool {
-        self.vdo_streams.values().any(|stream| {
-            stream.role == emumble_core::VdoRoleDto::Publish
-                && !matches!(stream.state, emumble_core::VdoStreamStateDto::Stopped)
-        })
+        self.active_local_share_id().is_some()
+    }
+
+    /// Returns `true` when the active local share preview is paused solely due to backgrounding.
+    pub fn is_local_preview_auto_paused(&self) -> bool {
+        self.has_active_local_share()
+            && !self.stage.local_preview_paused
+            && self.settings.vdo.auto_pause_preview_in_background
+            && self.stage.window_activity.is_background()
+    }
+
+    /// Returns `true` when local preview rendering should currently be paused (manual or auto).
+    pub fn is_local_preview_effectively_paused(&self) -> bool {
+        self.stage.local_preview_paused
+            || (self.settings.vdo.auto_pause_preview_in_background
+                && self.stage.window_activity.is_background())
     }
 
     pub fn has_active_remote_streams(&self) -> bool {

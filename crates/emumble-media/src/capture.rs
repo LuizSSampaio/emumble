@@ -4,6 +4,7 @@ pub mod convert;
 mod engine;
 mod fanout;
 pub mod pacer;
+pub mod preview;
 mod thumbnail;
 
 use std::sync::atomic::AtomicBool;
@@ -57,6 +58,16 @@ impl LiveScreenCapture {
     /// Returns the underlying screen capture HAL.
     pub fn hal(&self) -> &Arc<dyn ScreenCaptureHal> {
         &self.hal
+    }
+
+    /// Returns the active screen capture backend technology.
+    pub fn backend_kind(&self) -> crate::platform::ScreenCaptureBackendKind {
+        self.hal.backend_kind()
+    }
+
+    /// Returns `true` when the active capture backend provides a native OS display selector.
+    pub fn has_native_display_selector(&self) -> bool {
+        self.hal.backend_kind().has_native_display_selector()
     }
 
     /// Returns a snapshot of current capture engine status and frame counters.

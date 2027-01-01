@@ -181,10 +181,22 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             true
         }
         UiAction::ShowWindow => {
+            let prev = state.is_local_preview_effectively_paused();
+            state.stage.window_activity.visible = true;
+            let next = state.is_local_preview_effectively_paused();
+            if prev != next {
+                state.queue_command(BackendCommand::SetLocalSharePreviewPaused(next));
+            }
             state.queue_effect(UiEffect::ShowWindow);
             true
         }
         UiAction::HideWindow => {
+            let prev = state.is_local_preview_effectively_paused();
+            state.stage.window_activity.visible = false;
+            let next = state.is_local_preview_effectively_paused();
+            if prev != next {
+                state.queue_command(BackendCommand::SetLocalSharePreviewPaused(next));
+            }
             state.queue_effect(UiEffect::HideWindow);
             true
         }
@@ -202,12 +214,17 @@ fn save_settings(state: &mut AppState) -> bool {
         state.settings_panel.save_error = Some(err.to_string());
         return false;
     }
+    let prev_paused = state.is_local_preview_effectively_paused();
     let auto_update_enabled = snapshot.ui.auto_update && !state.settings.ui.auto_update;
     state.settings = snapshot.clone();
     state.settings_panel.dirty = false;
     state.settings_panel.audio_picker = None;
     state.settings_panel.save_error = None;
     state.queue_command(BackendCommand::ApplySettings(snapshot));
+    let next_paused = state.is_local_preview_effectively_paused();
+    if prev_paused != next_paused {
+        state.queue_command(BackendCommand::SetLocalSharePreviewPaused(next_paused));
+    }
     if auto_update_enabled {
         state.update_status = UpdateStatusDto::checking();
         state.queue_command(BackendCommand::CheckForUpdates { auto_install: true });

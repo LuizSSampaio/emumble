@@ -144,7 +144,13 @@ impl VdoChannelLifecycle {
         let vdo_codec = media_to_vdo_codec(codec_kind);
 
         self.vdo_media
-            .start_outbound_async(&dto, settings.custom_bitrate_kbps, codec_kind, gen_id)
+            .start_outbound_async(
+                &dto,
+                stream_id.clone(),
+                settings.custom_bitrate_kbps,
+                codec_kind,
+                gen_id,
+            )
             .await?;
 
         let has_audio = if dto.include_system_audio {

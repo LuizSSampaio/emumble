@@ -1,7 +1,8 @@
 //! Video stage layout, stream controls, and screen share picker UI actions.
 
+mod share;
+
 use emumble_core::BackendCommand;
-use emumble_core::events::{VdoChannelSwitchPolicy, VdoPublishStartDto};
 
 use super::super::models::UiEffect;
 use super::{AppState, UiAction};
@@ -71,78 +72,36 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.queue_effect(UiEffect::SetFullscreen(next));
             true
         }
-        UiAction::OpenSharePicker => {
-            state.share_picker.open = true;
-            state.share_picker.loading = true;
-            state.share_picker.error = None;
-            state.share_picker.preset = state.settings.vdo.default_preset.clone();
-            state.share_picker.encoder = state.settings.vdo.preferred_encoder;
-            state.share_picker.include_system_audio = state.settings.vdo.include_system_audio;
-            state.share_picker.sync_from_fields();
-            state.queue_command(BackendCommand::RefreshCaptureSources);
-            true
+        UiAction::ToggleLocalPreviewPaused => {
+            let next = !state.stage.local_preview_paused;
+            set_local_preview_paused(state, next)
         }
-        UiAction::CloseSharePicker => {
-            let had = state.share_picker.open;
-            state.share_picker.open = false;
-            had
-        }
-        UiAction::RefreshCaptureSources => {
-            state.share_picker.loading = true;
-            state.share_picker.error = None;
-            state.queue_command(BackendCommand::RefreshCaptureSources);
-            true
-        }
-        UiAction::CaptureSourcesLoaded(sources) => state.apply_capture_sources(sources),
-        UiAction::SelectShareSource(source_id) => {
-            if state.share_picker.selected_source.as_deref() == Some(source_id.as_str()) {
+        UiAction::SetLocalPreviewPaused(paused) => set_local_preview_paused(state, paused),
+        UiAction::SetWindowFocused(focused) => {
+            if state.stage.window_activity.focused == focused {
                 return false;
             }
-            state.share_picker.selected_source = Some(source_id);
-            true
+            let prev = state.is_local_preview_effectively_paused();
+            state.stage.window_activity.focused = focused;
+            sync_preview_pause_command(state, prev)
         }
-        UiAction::ToggleShareSystemAudio => {
-            state.share_picker.include_system_audio = !state.share_picker.include_system_audio;
-            true
-        }
-        UiAction::SetSharePreset(preset) => {
-            if state.share_picker.preset == preset {
+        UiAction::SetWindowVisible(visible) => {
+            if state.stage.window_activity.visible == visible {
                 return false;
             }
-            state.share_picker.preset = preset;
-            true
+            let prev = state.is_local_preview_effectively_paused();
+            state.stage.window_activity.visible = visible;
+            sync_preview_pause_command(state, prev)
         }
-        UiAction::SetShareEncoder(encoder) => {
-            if state.share_picker.encoder == encoder {
-                return false;
-            }
-            state.share_picker.encoder = encoder;
-            true
-        }
-        UiAction::SetSharePassword(password) => {
-            if state.share_picker.password == password {
-                return false;
-            }
-            state.share_picker.password = password;
-            state.share_picker.sync_from_fields();
-            true
-        }
-        UiAction::StartSharing => start_sharing(state),
         UiAction::StopSharing => {
             state.stage.share_audio_muted = false;
+            state.stage.local_preview_paused = false;
+            state.queue_command(BackendCommand::SetLocalSharePreviewPaused(false));
             state.queue_command(BackendCommand::StopScreenShare);
             true
         }
         UiAction::ToggleShareAudioMute => {
-            let Some(stream_id) = state
-                .vdo_streams
-                .values()
-                .find(|stream| {
-                    stream.role == emumble_core::VdoRoleDto::Publish
-                        && stream.state != emumble_core::VdoStreamStateDto::Stopped
-                })
-                .map(|stream| stream.stream_id.clone())
-            else {
+            let Some(stream_id) = state.active_local_share_id().map(str::to_owned) else {
                 return false;
             };
             let muted = !state.stage.share_audio_muted;
@@ -150,45 +109,26 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             state.queue_command(BackendCommand::SetVdoStreamMuted { stream_id, muted });
             true
         }
-        _ => unreachable!("non-stage action routed to actions::stage"),
+        other => share::dispatch_share(state, other),
     }
 }
 
-fn start_sharing(state: &mut AppState) -> bool {
-    state.share_picker.collect_fields();
-    let Some(source_id) = state.share_picker.selected_source.clone() else {
-        state.share_picker.error = Some("Select a screen or window to share.".to_owned());
-        return false;
-    };
-    let password =
-        (!state.share_picker.password.is_empty()).then(|| state.share_picker.password.clone());
-    let label = if state.share_picker.label.trim().is_empty() {
-        "Screen Share".to_owned()
-    } else {
-        state.share_picker.label.trim().to_owned()
-    };
-    let dto = VdoPublishStartDto {
-        source_id,
-        label,
-        channel_id: state.current_channel_id(),
-        preset: state.share_picker.preset.clone(),
-        encoder: state.share_picker.encoder,
-        codec: None,
-        include_system_audio: state.share_picker.include_system_audio,
-        no_password: password.is_none(),
-        password,
-        include_password_in_invite: false,
-        channel_switch_policy: VdoChannelSwitchPolicy::default(),
-    };
-    if let Err(err) = dto.validate() {
-        state.share_picker.error = Some(err.to_string());
+fn set_local_preview_paused(state: &mut AppState, paused: bool) -> bool {
+    if state.stage.local_preview_paused == paused {
         return false;
     }
-    state.share_picker.error = None;
-    state.share_picker.open = false;
-    state.share_picker.password.clear();
-    state.share_picker.sync_from_fields();
-    state.stage.share_audio_muted = false;
-    state.queue_command(BackendCommand::StartScreenShare(dto));
+    state.stage.local_preview_paused = paused;
+    let effective = state.is_local_preview_effectively_paused();
+    state.queue_command(BackendCommand::SetLocalSharePreviewPaused(effective));
     true
+}
+
+fn sync_preview_pause_command(state: &mut AppState, prev_effective: bool) -> bool {
+    let next = state.is_local_preview_effectively_paused();
+    if prev_effective != next {
+        state.queue_command(BackendCommand::SetLocalSharePreviewPaused(next));
+        true
+    } else {
+        false
+    }
 }

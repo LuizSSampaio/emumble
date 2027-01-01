@@ -30,6 +30,13 @@ pub enum DisplayServerKind {
     Unknown,
 }
 
+impl DisplayServerKind {
+    /// Returns `true` when the display server provides its own interactive screen/window picker.
+    pub const fn has_native_display_selector(self) -> bool {
+        matches!(self, Self::Wayland)
+    }
+}
+
 /// Screen/window capture backend technology.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ScreenCaptureBackendKind {
@@ -38,6 +45,13 @@ pub enum ScreenCaptureBackendKind {
     DxgiDesktopDuplication,
     WindowsGraphicsCapture,
     Unsupported,
+}
+
+impl ScreenCaptureBackendKind {
+    /// Returns `true` when this capture backend delegates source selection to an OS dialog.
+    pub const fn has_native_display_selector(self) -> bool {
+        matches!(self, Self::WaylandPortalPipeWire)
+    }
 }
 
 /// Desktop/system audio loopback backend technology.

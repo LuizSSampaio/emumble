@@ -15,12 +15,17 @@ use tokio::task::JoinHandle;
 use tracing::warn;
 
 use super::codec::{EncodeFrameArgs, encode_and_push_frame, map_encoder_backend, preset_fps};
+use super::frame_store::VdoDecodedFrameStore;
 
 const ENCODE_WARN_COOLDOWN: Duration = Duration::from_secs(5);
+const LOCAL_PREVIEW_MAX_W: u32 = 1_280;
+const LOCAL_PREVIEW_MAX_H: u32 = 720;
+const LOCAL_PREVIEW_MIN_INTERVAL: Duration = Duration::from_millis(30);
 
 pub(super) type CaptureEndedCb = Arc<dyn Fn(u64, String) + Send + Sync>;
 
 pub(super) struct OutboundState {
+    pub(super) stream_id: String,
     pub(super) cancel_tx: watch::Sender<bool>,
     pub(super) task: JoinHandle<()>,
     pub(super) event_task: JoinHandle<()>,
@@ -30,6 +35,9 @@ pub(super) struct OutboundSpawnArgs {
     pub(super) gen_id: u64,
     pub(super) lifecycle_gen: u64,
     pub(super) outbound_gen: Arc<AtomicU64>,
+    pub(super) stream_id: String,
+    pub(super) frame_store: Arc<VdoDecodedFrameStore>,
+    pub(super) preview_paused: Arc<AtomicBool>,
     pub(super) live_media: Arc<LiveMediaPipeline>,
     pub(super) live_vdo: Arc<LiveVdoCoordinator>,
     pub(super) event_tx: mpsc::UnboundedSender<AppEvent>,
@@ -57,6 +65,9 @@ pub(super) fn spawn_outbound_tasks(args: OutboundSpawnArgs) -> OutboundState {
         gen_id,
         lifecycle_gen,
         outbound_gen,
+        stream_id,
+        frame_store,
+        preview_paused,
         live_media,
         live_vdo,
         event_tx,
@@ -73,10 +84,12 @@ pub(super) fn spawn_outbound_tasks(args: OutboundSpawnArgs) -> OutboundState {
     let preset = dto.preset;
     let backend = map_encoder_backend(dto.encoder);
     let configured = Arc::new(AtomicBool::new(false));
+    let state_stream_id = stream_id.clone();
 
     let task_outbound_gen = Arc::clone(&outbound_gen);
     let task = tokio::spawn(async move {
         let mut last_warn: Option<(Instant, String)> = None;
+        let mut last_preview_at: Option<Instant> = None;
         while !*cancel_rx.borrow() {
             let maybe_frame = tokio::select! {
                 biased;
@@ -84,12 +97,51 @@ pub(super) fn spawn_outbound_tasks(args: OutboundSpawnArgs) -> OutboundState {
                 f = frame_rx.recv() => f,
             };
             let Some(frame) = maybe_frame else { break };
+            let publish_preview = if preview_paused.load(Ordering::Acquire) {
+                last_preview_at = None;
+                false
+            } else {
+                let due =
+                    last_preview_at.is_none_or(|at| at.elapsed() >= LOCAL_PREVIEW_MIN_INTERVAL);
+                if due {
+                    last_preview_at = Some(Instant::now());
+                }
+                due
+            };
             let m = Arc::clone(&live_media);
             let v = Arc::clone(&live_vdo);
             let og = Arc::clone(&task_outbound_gen);
+            let fs = Arc::clone(&frame_store);
+            let pp = Arc::clone(&preview_paused);
+            let sid = stream_id.clone();
+            let ev_tx = event_tx.clone();
+            let wk = Arc::clone(&waker);
             let preset_c = preset.clone();
             let cfg_flag = Arc::clone(&configured);
             let res = tokio::task::spawn_blocking(move || {
+                if publish_preview
+                    && og.load(Ordering::Acquire) == gen_id
+                    && !pp.load(Ordering::Acquire)
+                    && let Ok(preview) = emumble_media::frame_to_preview_decoded(
+                        &frame,
+                        LOCAL_PREVIEW_MAX_W,
+                        LOCAL_PREVIEW_MAX_H,
+                    )
+                    && og.load(Ordering::Acquire) == gen_id
+                    && !pp.load(Ordering::Acquire)
+                {
+                    let width = frame.meta.width;
+                    let height = frame.meta.height;
+                    let pts_us = frame.meta.pts_us;
+                    fs.insert(sid.clone(), preview);
+                    let _ = ev_tx.send(AppEvent::VdoStreamFrameAvailable {
+                        stream_id: sid,
+                        width,
+                        height,
+                        pts_us,
+                    });
+                    wk.wake();
+                }
                 encode_and_push_frame(EncodeFrameArgs {
                     gen_id,
                     outbound_gen: &og,
@@ -147,6 +199,7 @@ pub(super) fn spawn_outbound_tasks(args: OutboundSpawnArgs) -> OutboundState {
     });
 
     OutboundState {
+        stream_id: state_stream_id,
         cancel_tx,
         task,
         event_task,

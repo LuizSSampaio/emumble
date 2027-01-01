@@ -1,6 +1,6 @@
 //! Capture source row card renderer for the Start Screen Share picker popup.
 
-use emumble_core::CaptureSourceDto;
+use emumble_core::{CaptureSourceDto, CaptureSourceKindDto};
 use rune::tok;
 use rune::{El, Pixels, SurfaceFit, col, el, row};
 
@@ -8,9 +8,21 @@ use super::super::super::super::theme;
 use super::super::super::super::{AppState, UiAction};
 use super::super::super::widgets::{badge, button, line};
 
-pub(super) fn render_source(s: &AppState, source: &CaptureSourceDto) -> El {
+pub(super) fn render_source(s: &AppState, source: &CaptureSourceDto, show_advanced: bool) -> El {
     let t = theme::current_theme();
     let selected = s.share_picker.selected_source.as_deref() == Some(source.id.as_str());
+    let kind_label = match source.kind {
+        CaptureSourceKindDto::Monitor => "Display",
+        CaptureSourceKindDto::Window => "Window",
+    };
+    let meta = if show_advanced {
+        format!(
+            "{kind_label} · {}x{} · {}",
+            source.width, source.height, source.id
+        )
+    } else {
+        format!("{kind_label} · {}x{}", source.width, source.height)
+    };
     let mut card = row()
         .key(format!("capture-source-{}", source.id))
         .w_full()
@@ -53,10 +65,7 @@ pub(super) fn render_source(s: &AppState, source: &CaptureSourceDto) -> El {
             ))
             .child(line(
                 &format!("capture-source-meta-{}", source.id),
-                format!(
-                    "{:?} | {}x{} | {}",
-                    source.kind, source.width, source.height, source.id
-                ),
+                meta,
                 true,
             )),
     )
@@ -68,7 +77,7 @@ pub(super) fn render_source(s: &AppState, source: &CaptureSourceDto) -> El {
     ))
     .child(button(
         &format!("capture-source-select-{}", source.id),
-        "Use Source",
+        "Use",
         UiAction::SelectShareSource(source.id.clone()),
     ))
 }
