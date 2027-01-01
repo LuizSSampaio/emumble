@@ -5,11 +5,12 @@ use emumble_core::{ServerBookmark, ServerEndpointKey, ServerId};
 use rune::tok::{self, type_};
 use rune::{El, ScrollSpec, col, row, text};
 
+#[path = "quick_connect.rs"]
+mod quick_connect;
+
 use super::super::super::super::{AppState, UiAction};
 use super::super::super::icons;
-use super::super::super::widgets::{
-    button, input_row, line, popup_shell, primary_icon_button, text_field,
-};
+use super::super::super::widgets::{button, line, popup_shell, primary_icon_button};
 
 pub(super) fn render(s: &AppState) -> Option<El> {
     let mut body = Vec::new();
@@ -47,7 +48,7 @@ pub(super) fn render(s: &AppState) -> Option<El> {
                 UiAction::PingAllBookmarks,
             )),
     );
-    body.push(render_quick_connect(s));
+    body.push(quick_connect::render(s));
     Some(popup_shell(
         "bookmarks-modal",
         "Server Bookmarks & Quick Connect",
@@ -72,29 +73,32 @@ fn render_bookmark(s: &AppState, bookmark: &ServerBookmark) -> El {
         })
         .unwrap_or_else(|| "Offline / not probed".to_owned());
 
-    let mut card = col()
-        .key(format!("bookmark-row-{id}"))
-        .w_full()
-        .gap(2.0)
-        .padding(theme::current_space(tok::space::S2))
-        .radius(tok::radius::SM)
-        .fill(t.card)
-        .border(1.0, t.card_border)
-        .child(line(
-            &format!("bookmark-label-{id}"),
-            format!(
-                "{} — {}:{}",
-                if bookmark.label.is_empty() {
-                    &bookmark.host
-                } else {
-                    &bookmark.label
-                },
-                bookmark.host,
-                bookmark.port,
-            ),
-            false,
-        ))
-        .child(line(&format!("bookmark-ping-{id}"), ping, true));
+    let mut card = super::super::super::context_menu::attach(
+        col()
+            .key(format!("bookmark-row-{id}"))
+            .w_full()
+            .gap(2.0)
+            .padding(theme::current_space(tok::space::S2))
+            .radius(tok::radius::SM)
+            .fill(t.card)
+            .border(1.0, t.card_border),
+        super::super::super::super::ContextTarget::Bookmark(id.clone()),
+    )
+    .child(line(
+        &format!("bookmark-label-{id}"),
+        format!(
+            "{} — {}:{}",
+            if bookmark.label.is_empty() {
+                &bookmark.host
+            } else {
+                &bookmark.label
+            },
+            bookmark.host,
+            bookmark.port,
+        ),
+        false,
+    ))
+    .child(line(&format!("bookmark-ping-{id}"), ping, true));
 
     let mut credentials = col()
         .key(format!("bookmark-credentials-{id}"))
@@ -168,112 +172,34 @@ fn render_credential(
     } else {
         "no password"
     };
-    row()
-        .key(format!("bookmark-credential-{bookmark_id}-{index}"))
-        .w_full()
-        .gap(theme::current_space(tok::space::S1))
-        .items_center()
-        .padding(theme::current_space(tok::space::S1))
-        .radius(tok::radius::SM)
-        .fill(t.control_track)
-        .child(
-            text(format!("{username} · {password_note}"))
-                .grow(1.0)
-                .font(type_::LABEL)
-                .color(t.text),
-        )
-        .child(primary_icon_button(
-            &key,
-            &format!("{key}-icon"),
-            "Connect",
-            &icons::CONNECT,
-            UiAction::ConnectBookmarkCredential {
-                id: bookmark_id.clone(),
-                index,
-            },
-        ))
-}
-
-fn render_quick_connect(s: &AppState) -> El {
-    let t = theme::current_theme();
-    let form = &s.quick_connect;
-    let host = text_field(
-        "quick-connect-host",
-        &form.host_buf.edit,
-        "Server address",
-        "voice.example.com or IP",
-        false,
+    super::super::super::context_menu::attach(
+        row()
+            .key(format!("bookmark-credential-{bookmark_id}-{index}"))
+            .w_full()
+            .gap(theme::current_space(tok::space::S1))
+            .items_center()
+            .padding(theme::current_space(tok::space::S1))
+            .radius(tok::radius::SM)
+            .fill(t.control_track)
+            .child(
+                text(format!("{username} · {password_note}"))
+                    .grow(1.0)
+                    .font(type_::LABEL)
+                    .color(t.text),
+            )
+            .child(primary_icon_button(
+                &key,
+                &format!("{key}-icon"),
+                "Connect",
+                &icons::CONNECT,
+                UiAction::ConnectBookmarkCredential {
+                    id: bookmark_id.clone(),
+                    index,
+                },
+            )),
+        super::super::super::super::ContextTarget::BookmarkCredential {
+            id: bookmark_id.clone(),
+            index,
+        },
     )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.quick_connect.host_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| s.quick_connect.sync_host())
-    .on_submit(|s: &mut AppState, _| {
-        s.dispatch(UiAction::ConnectQuick);
-    });
-    let port = text_field(
-        "quick-connect-port",
-        &form.port_buf.edit,
-        "Port",
-        "64738",
-        false,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.quick_connect.port_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| s.quick_connect.sync_port())
-    .on_submit(|s: &mut AppState, _| {
-        s.dispatch(UiAction::ConnectQuick);
-    });
-    let username = text_field(
-        "quick-connect-username",
-        &form.username_buf.edit,
-        "Username",
-        "alice",
-        false,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.quick_connect.username_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| s.quick_connect.sync_username())
-    .on_submit(|s: &mut AppState, _| {
-        s.dispatch(UiAction::ConnectQuick);
-    });
-    let password = text_field(
-        "quick-connect-password",
-        &form.password_buf.edit,
-        "Password",
-        "Optional server password",
-        false,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.quick_connect.password_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| s.quick_connect.sync_password())
-    .on_submit(|s: &mut AppState, _| {
-        s.dispatch(UiAction::ConnectQuick);
-    });
-
-    let mut quick = col()
-        .key("quick-connect-form")
-        .w_full()
-        .gap(4.0)
-        .padding(theme::current_space(tok::space::S3))
-        .radius(tok::radius::SM)
-        .fill(t.control_track)
-        .child(text("Quick Connect").font(type_::SECTION).color(t.text))
-        .child(input_row("quick-connect-host", "Server Address / IP", host))
-        .child(input_row("quick-connect-port", "Port", port))
-        .child(input_row("quick-connect-username", "Username", username))
-        .child(input_row("quick-connect-password", "Password", password));
-    if let Some(err) = &form.error {
-        quick = quick.child(line("quick-connect-error", err.clone(), false));
-    }
-    quick.child(primary_icon_button(
-        "quick-connect-button",
-        "quick-connect-button-icon",
-        "Connect",
-        &icons::CONNECT,
-        UiAction::ConnectQuick,
-    ))
 }

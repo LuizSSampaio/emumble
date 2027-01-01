@@ -15,43 +15,38 @@ use super::widgets::{icon_badge, icon_button, line};
 
 pub(super) fn render(s: &AppState) -> El {
     let t = theme::current_theme();
-    let mut tree = col()
-        .key("channel-tree-sidebar")
-        .gap(theme::current_space(tok::space::S1))
-        .padding(theme::current_space(tok::space::S2))
-        .radius(tok::radius::MD)
-        .fill(t.card)
-        .border(1.0, t.card_border)
-        .on_secondary_press(
-            move |s: &mut AppState, press: rune::PointerPress, _tx: &mut rune::Tx| {
-                s.dispatch(UiAction::OpenContextMenuAt {
-                    target: ContextTarget::ChannelTree,
-                    position: [press.x, press.y],
-                });
-            },
-        )
-        .child(
-            row()
-                .key("channel-tree-header")
-                .w_full()
-                .items_center()
-                .child(
-                    row()
-                        .gap(theme::current_space(tok::space::S1))
-                        .items_center()
-                        .child(
-                            icon(&icons::USERS, 14.0)
-                                .key("channel-tree-icon")
-                                .color(theme::current_accent(4)),
-                        )
-                        .child(
-                            text("Channel Tree")
-                                .key("channel-tree-title")
-                                .font(type_::SECTION)
-                                .color(t.text_secondary),
-                        ),
-                ),
-        );
+    let mut tree = super::context_menu::attach(
+        col()
+            .key("channel-tree-sidebar")
+            .gap(theme::current_space(tok::space::S1))
+            .padding(theme::current_space(tok::space::S2))
+            .radius(tok::radius::MD)
+            .fill(t.card)
+            .border(1.0, t.card_border),
+        ContextTarget::ChannelTree,
+    )
+    .child(
+        row()
+            .key("channel-tree-header")
+            .w_full()
+            .items_center()
+            .child(
+                row()
+                    .gap(theme::current_space(tok::space::S1))
+                    .items_center()
+                    .child(
+                        icon(&icons::USERS, 14.0)
+                            .key("channel-tree-icon")
+                            .color(theme::current_accent(4)),
+                    )
+                    .child(
+                        text("Channel Tree")
+                            .key("channel-tree-title")
+                            .font(type_::SECTION)
+                            .color(t.text_secondary),
+                    ),
+            ),
+    );
 
     if s.channels.is_empty() {
         return tree.child(
@@ -103,39 +98,34 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
         t.card_border
     };
 
-    let mut header = row()
-        .key(format!("channel-row-{channel_id}"))
-        .w_full()
-        .gap(theme::current_space(tok::space::S1))
-        .items_center()
-        .padding(theme::current_space(tok::space::S1))
-        .radius(tok::radius::SM)
-        .fill(t.control_track)
-        .border(1.0, border)
-        .on_press(move |s: &mut AppState| {
-            s.dispatch(UiAction::SelectChannel(channel_id));
-        })
-        .on_double_press(move |s: &mut AppState| {
-            s.dispatch(UiAction::JoinChannel(channel_id));
-        })
-        .on_secondary_press(
-            move |s: &mut AppState, press: rune::PointerPress, _tx: &mut rune::Tx| {
-                s.dispatch(UiAction::OpenContextMenuAt {
-                    target: ContextTarget::Channel(channel_id),
-                    position: [press.x, press.y],
-                });
-            },
-        )
-        .child(
-            text(format!("{}{}", "  ".repeat(depth), channel.name))
-                .key(format!("channel-name-{channel_id}"))
-                .font(type_::LABEL)
-                .color(if is_active {
-                    theme::current_accent(4)
-                } else {
-                    t.text
-                }),
-        );
+    let mut header = super::context_menu::attach(
+        row()
+            .key(format!("channel-row-{channel_id}"))
+            .w_full()
+            .gap(theme::current_space(tok::space::S1))
+            .items_center()
+            .padding(theme::current_space(tok::space::S1))
+            .radius(tok::radius::SM)
+            .fill(t.control_track)
+            .border(1.0, border)
+            .on_press(move |s: &mut AppState| {
+                s.dispatch(UiAction::SelectChannel(channel_id));
+            })
+            .on_double_press(move |s: &mut AppState| {
+                s.dispatch(UiAction::JoinChannel(channel_id));
+            }),
+        ContextTarget::Channel(channel_id),
+    )
+    .child(
+        text(format!("{}{}", "  ".repeat(depth), channel.name))
+            .key(format!("channel-name-{channel_id}"))
+            .font(type_::LABEL)
+            .color(if is_active {
+                theme::current_accent(4)
+            } else {
+                t.text
+            }),
+    );
 
     if channel.temporary {
         header = header.child(icon_badge(
@@ -177,21 +167,29 @@ fn render_channel(s: &AppState, channel_id: u32, depth: usize, visited: &mut BTr
             .map(|span| span.text.as_str())
             .collect::<Vec<_>>()
             .join(" ");
+        let desc_text = if description.is_empty() {
+            "No channel description".to_owned()
+        } else {
+            description.clone()
+        };
+        let desc_el = super::context_menu::attach_copyable_selection_menu(
+            line(
+                &format!("channel-description-{channel_id}"),
+                desc_text,
+                true,
+            )
+            .selectable(true),
+            "Copy Channel Description",
+            description,
+        );
         let mut info = col()
             .key(format!("channel-info-card-{channel_id}"))
             .padding(theme::current_space(tok::space::S2))
             .gap(2.0)
             .radius(tok::radius::SM)
             .fill(t.control_track)
-            .child(line(
-                &format!("channel-description-{channel_id}"),
-                if description.is_empty() {
-                    "No channel description"
-                } else {
-                    &description
-                },
-                true,
-            ));
+            .selection_group(true)
+            .child(desc_el);
         if has_permission(s.channel_permissions(channel_id), WRITE) {
             info = info.child(icon_button(
                 &format!("channel-edit-{channel_id}"),

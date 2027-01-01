@@ -121,5 +121,8 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
         );
     }
 
-    Some(card)
+    Some(super::view::attach_context_menu(
+        card,
+        super::ContextTarget::SummaryCard(super::SummaryCardKind::Vdo),
+    ))
 }

@@ -114,7 +114,7 @@ fn render_tabs_split(
         let active = active_index == Some(index);
         let split_id = split.id.clone();
         let label = panel_label(child.id()).to_owned();
-        bar = bar.child(
+        bar = bar.child(super::context_menu::attach(
             el().key(format!("{}-tab-{}", split.id, child.id()))
                 .role("tab")
                 .label(label.clone())
@@ -137,7 +137,12 @@ fn render_tabs_split(
                 } else {
                     t.text
                 })),
-        );
+            super::super::ContextTarget::LayoutTab {
+                split_id: split.id.clone(),
+                index,
+                panel_id: child.id().to_owned(),
+            },
+        ));
     }
     let content = active_index
         .and_then(|index| render_node(s, &split.children[index], frames))

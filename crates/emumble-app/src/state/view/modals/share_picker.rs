@@ -124,17 +124,21 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     }
 
     if show_advanced {
-        let label_input = text_field(
-            "share-picker-label",
-            &picker.label_buf.edit,
-            "Stream label",
-            "Screen Share",
-            false,
-        )
-        .on_edit(|s: &mut AppState| &mut s.share_picker.label_buf.edit)
-        .on_input_change(|s: &mut AppState, _tx| {
-            s.share_picker.sync_label();
-        });
+        let label_input = super::super::context_menu::attach_text_edit_menu(
+            text_field(
+                "share-picker-label",
+                &picker.label_buf.edit,
+                "Stream label",
+                "Screen Share",
+                false,
+            )
+            .on_edit(|s: &mut AppState| &mut s.share_picker.label_buf.edit)
+            .on_input_change(|s: &mut AppState, _tx| {
+                s.share_picker.sync_label();
+            }),
+            |s| Some(&mut s.share_picker.label_buf.edit),
+            |s| s.share_picker.sync_label(),
+        );
         body.push(input_row("share-picker-label", "Stream Label", label_input));
 
         let mut encoders = row()
@@ -164,20 +168,24 @@ pub(super) fn render(s: &AppState) -> Option<El> {
         ));
         body.push(encoders);
 
-        let password_input = text_field(
-            "share-picker-password",
-            &picker.password_buf.edit,
-            "Stream password",
-            "Optional password (leave empty for public)",
-            false,
-        )
-        .on_edit(|s: &mut AppState| &mut s.share_picker.password_buf.edit)
-        .on_input_change(|s: &mut AppState, _tx| {
-            s.share_picker.sync_password();
-        })
-        .on_submit(|s: &mut AppState, _tx| {
-            s.dispatch(UiAction::StartSharing);
-        });
+        let password_input = super::super::context_menu::attach_text_edit_menu(
+            text_field(
+                "share-picker-password",
+                &picker.password_buf.edit,
+                "Stream password",
+                "Optional password (leave empty for public)",
+                false,
+            )
+            .on_edit(|s: &mut AppState| &mut s.share_picker.password_buf.edit)
+            .on_input_change(|s: &mut AppState, _tx| {
+                s.share_picker.sync_password();
+            })
+            .on_submit(|s: &mut AppState, _tx| {
+                s.dispatch(UiAction::StartSharing);
+            }),
+            |s| Some(&mut s.share_picker.password_buf.edit),
+            |s| s.share_picker.sync_password(),
+        );
         body.push(input_row(
             "share-picker-password",
             "Stream Password (optional)",

@@ -72,7 +72,8 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
         .grow(1.0)
         .min_h(0.0)
         .gap(theme::current_space(tok::space::S1))
-        .scroll(ScrollSpec::default());
+        .scroll(ScrollSpec::default())
+        .selection_group(true);
     if s.notifications.is_empty() {
         list = list.child(
             text("No notifications")
@@ -83,7 +84,17 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
     } else {
         for (idx, (level, message)) in s.notifications.iter().enumerate().rev() {
             let (glyph, color, prefix) = level_style(*level, t);
-            list = list.child(
+            let msg_el = super::context_menu::attach_copyable_selection_menu(
+                text(message.clone())
+                    .key(format!("notification-center-message-{idx}"))
+                    .font(type_::LABEL)
+                    .color(t.text)
+                    .wrap()
+                    .selectable(true),
+                "Copy Notification",
+                message.clone(),
+            );
+            list = list.child(super::context_menu::attach(
                 row()
                     .key(format!("notification-center-item-{idx}"))
                     .w_full()
@@ -104,13 +115,7 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
                             .min_w(0.0)
                             .gap(2.0)
                             .child(text(prefix).font(type_::MONO_CAPTION.mono()).color(color))
-                            .child(
-                                text(message.clone())
-                                    .key(format!("notification-center-message-{idx}"))
-                                    .font(type_::LABEL)
-                                    .color(t.text)
-                                    .wrap(),
-                            ),
+                            .child(msg_el),
                     )
                     .child(icon_hover_button(
                         &format!("notification-center-dismiss-{idx}"),
@@ -120,7 +125,8 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
                         t.text_secondary,
                         UiAction::DismissNotification(idx),
                     )),
-            );
+                super::super::ContextTarget::Notification(idx),
+            ));
         }
     }
 
@@ -166,7 +172,7 @@ pub(super) fn render_toasts(s: &AppState) -> Option<El> {
     for toast in s.notification_center.toasts.iter().rev() {
         let (glyph, color, prefix) = level_style(toast.level, t);
         let id = toast.id;
-        stack = stack.child(
+        stack = stack.child(super::context_menu::attach(
             row()
                 .key(format!("notification-toast-{id}"))
                 .w_full()
@@ -205,7 +211,8 @@ pub(super) fn render_toasts(s: &AppState) -> Option<El> {
                     t.text_secondary,
                     UiAction::DismissToast(id),
                 )),
-        );
+            super::super::ContextTarget::Toast(id),
+        ));
     }
     Some(stack)
 }

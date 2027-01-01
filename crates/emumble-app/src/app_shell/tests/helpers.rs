@@ -4,7 +4,11 @@ use rune::{Env, Runtime};
 
 pub(super) fn shell_runtime(state: AppState) -> Runtime<AppState> {
     let spec = crate::shell_app_spec();
-    Runtime::new(state, spec.view, (1120.0, 720.0), Env::new(true, 1.0))
+    rune::AppSpec::<AppState>::without_init("emumble", (1120.0, 720.0), spec.view)
+        .with_init(move || state)
+        .in_window_popup_menus(true)
+        .on_popup_menu(crate::app_shell::on_popup_menu_shell)
+        .headless_runtime((1120.0, 720.0), Env::new(true, 1.0))
 }
 
 pub(super) fn element_keys(rt: &Runtime<AppState>) -> std::collections::BTreeSet<String> {

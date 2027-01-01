@@ -2,7 +2,7 @@
 
 use emumble_core::{BackendCommand, ChatTarget, SanitizedTextMessage, VdoSubscribeArgsDto};
 
-use super::super::models::{ChatTab, UiEffect, message_length_status};
+use super::super::models::{ChatTab, UiEffect, message_length_status, message_tab};
 use super::{AppState, UiAction, chat_image};
 
 const MAX_CHAT_HISTORY: usize = 50;
@@ -10,6 +10,13 @@ const MAX_CHAT_HISTORY: usize = 50;
 pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
     match action {
         UiAction::SwitchChatTab(tab) => state.chat.switch_tab(tab),
+        UiAction::MarkChatTabRead(tab) => state.chat.unread.remove(&tab).is_some(),
+        UiAction::ClearChatTab(tab) => clear_chat_tab(state, &tab),
+        UiAction::QuoteChatMessage { sender, text } => quote_chat_message(state, &sender, &text),
+        UiAction::CopyText(text) => {
+            state.queue_effect(UiEffect::CopyText(text));
+            true
+        }
         UiAction::SendChat => send_chat(state),
         UiAction::SendChatImage { bytes } => chat_image::send_chat_image(state, bytes),
         UiAction::SetComposer(text) => state.chat.set_composer(text),
@@ -190,6 +197,40 @@ fn stop_watching(state: &mut AppState, stream_id: String) -> bool {
     }
     state.queue_command(BackendCommand::UnsubscribeVdoStream { stream_id });
     was_watched
+}
+
+fn clear_chat_tab(state: &mut AppState, tab: &ChatTab) -> bool {
+    let before = state.chat_messages.len();
+    state.chat_messages.retain(|msg| message_tab(msg) != *tab);
+    let cleared_messages = state.chat_messages.len() != before;
+    let cleared_unread = state.chat.unread.remove(tab).is_some();
+    state.context_menu = None;
+    state.channel_tree.context_menu = None;
+    cleared_messages || cleared_unread
+}
+
+fn quote_chat_message(state: &mut AppState, sender: &str, text: &str) -> bool {
+    let single_line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let snippet: String = if single_line.chars().count() > 160 {
+        let mut s: String = single_line.chars().take(157).collect();
+        s.push_str("...");
+        s
+    } else {
+        single_line
+    };
+    let quote = if snippet.is_empty() {
+        format!("> {sender}: ")
+    } else {
+        format!("> {sender}: {snippet} ")
+    };
+    let next = if state.chat.composer.is_empty() {
+        quote
+    } else {
+        format!("{quote}{}", state.chat.composer)
+    };
+    state.context_menu = None;
+    state.channel_tree.context_menu = None;
+    state.chat.set_composer(next)
 }
 
 fn copy_stream_link(state: &mut AppState, stream_id: &str) -> bool {

@@ -4,71 +4,104 @@ use rune::tok::{self, type_};
 use rune::{El, col, row, text};
 
 use crate::state::theme;
+use crate::state::view::context_menu::attach_text_edit_menu;
 use crate::state::view::widgets::{button, input_row, line, modal_shell, text_field};
 use crate::state::{AppState, ChannelEditorState, UiAction};
 
 pub(super) fn render(editor: &ChannelEditorState) -> El {
     let invalid = editor.error.is_some();
-    let name = text_field(
-        "channel-editor-name",
-        &editor.name_buf.edit,
-        "Name",
-        "Channel name",
-        invalid,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.moderation.channel_editor.as_mut()?.name_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.moderation.channel_editor.as_mut() {
-            editor.sync_name();
-        }
-    });
-    let description = text_field(
-        "channel-editor-description",
-        &editor.description_buf.edit,
-        "Description",
-        "Optional channel description",
-        false,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.moderation.channel_editor.as_mut()?.description_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.moderation.channel_editor.as_mut() {
-            editor.sync_description();
-        }
-    });
-    let position = text_field(
-        "channel-editor-position",
-        &editor.position_buf.edit,
-        "Position",
-        "0",
-        invalid,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.moderation.channel_editor.as_mut()?.position_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.moderation.channel_editor.as_mut() {
-            editor.sync_position();
-        }
-    });
-    let max_users = text_field(
-        "channel-editor-max-users",
-        &editor.max_users_buf.edit,
-        "Max Users",
-        "Unlimited",
-        invalid,
-    )
-    .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
-        Some(&mut s.moderation.channel_editor.as_mut()?.max_users_buf.edit)
-    }))
-    .on_input_change(|s: &mut AppState, _| {
-        if let Some(editor) = s.moderation.channel_editor.as_mut() {
-            editor.sync_max_users();
-        }
-    });
+    let name = attach_text_edit_menu(
+        text_field(
+            "channel-editor-name",
+            &editor.name_buf.edit,
+            "Name",
+            "Channel name",
+            invalid,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.moderation.channel_editor.as_mut()?.name_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.moderation.channel_editor.as_mut() {
+                editor.sync_name();
+            }
+        }),
+        |s| Some(&mut s.moderation.channel_editor.as_mut()?.name_buf.edit),
+        |s| {
+            if let Some(editor) = s.moderation.channel_editor.as_mut() {
+                editor.sync_name();
+            }
+        },
+    );
+    let description = attach_text_edit_menu(
+        text_field(
+            "channel-editor-description",
+            &editor.description_buf.edit,
+            "Description",
+            "Optional channel description",
+            false,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.moderation.channel_editor.as_mut()?.description_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.moderation.channel_editor.as_mut() {
+                editor.sync_description();
+            }
+        }),
+        |s| Some(&mut s.moderation.channel_editor.as_mut()?.description_buf.edit),
+        |s| {
+            if let Some(editor) = s.moderation.channel_editor.as_mut() {
+                editor.sync_description();
+            }
+        },
+    );
+    let position = attach_text_edit_menu(
+        text_field(
+            "channel-editor-position",
+            &editor.position_buf.edit,
+            "Position",
+            "0",
+            invalid,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.moderation.channel_editor.as_mut()?.position_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.moderation.channel_editor.as_mut() {
+                editor.sync_position();
+            }
+        }),
+        |s| Some(&mut s.moderation.channel_editor.as_mut()?.position_buf.edit),
+        |s| {
+            if let Some(editor) = s.moderation.channel_editor.as_mut() {
+                editor.sync_position();
+            }
+        },
+    );
+    let max_users = attach_text_edit_menu(
+        text_field(
+            "channel-editor-max-users",
+            &editor.max_users_buf.edit,
+            "Max Users",
+            "Unlimited",
+            invalid,
+        )
+        .on_edit_opt(rune::edit_access_opt(|s: &mut AppState| {
+            Some(&mut s.moderation.channel_editor.as_mut()?.max_users_buf.edit)
+        }))
+        .on_input_change(|s: &mut AppState, _| {
+            if let Some(editor) = s.moderation.channel_editor.as_mut() {
+                editor.sync_max_users();
+            }
+        }),
+        |s| Some(&mut s.moderation.channel_editor.as_mut()?.max_users_buf.edit),
+        |s| {
+            if let Some(editor) = s.moderation.channel_editor.as_mut() {
+                editor.sync_max_users();
+            }
+        },
+    );
     let title = if editor.editing_channel.is_some() {
         "Edit Channel"
     } else {

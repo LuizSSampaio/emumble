@@ -58,6 +58,7 @@ fn right_clicking_user_opens_menu_at_pointer() {
     let menu_state = rt
         .state
         .context_menu
+        .as_ref()
         .expect("right click should open user menu");
     assert_eq!(menu_state.target, ContextTarget::User(1));
     assert!((menu_state.position[0] - click_x).abs() < 1.0);
@@ -80,4 +81,106 @@ fn context_menu_closes_on_escape() {
     rt.key(KeyEvent::from(Key::Escape));
     rt.frame(0.016);
     assert!(rt.state.context_menu.is_none());
+}
+
+#[test]
+fn right_clicking_another_target_reposts_and_switches_menu_in_one_click() {
+    let mut rt = menu_rt();
+    let status_rect = rect(&rt, "server-channel-status");
+    let sx = status_rect[0] + status_rect[2] * 0.5;
+    let sy = status_rect[1] + status_rect[3] * 0.5;
+    let user_row = rect(&rt, "user-row-1");
+    rt.secondary_down(
+        user_row[0] + user_row[2] * 0.5,
+        user_row[1] + user_row[3] * 0.5,
+    );
+    rt.secondary_up(
+        user_row[0] + user_row[2] * 0.5,
+        user_row[1] + user_row[3] * 0.5,
+    );
+    rt.frame(0.016);
+    assert_eq!(
+        rt.state.context_menu.as_ref().expect("user menu").target,
+        ContextTarget::User(1)
+    );
+
+    let menu_rect = rect(&rt, "context-menu");
+    assert!(
+        sx < menu_rect[0]
+            || sx > menu_rect[0] + menu_rect[2]
+            || sy < menu_rect[1]
+            || sy > menu_rect[1] + menu_rect[3],
+        "target ({sx}, {sy}) should sit outside menu {menu_rect:?}"
+    );
+    rt.secondary_down(sx, sy);
+    rt.secondary_up(sx, sy);
+    rt.frame(0.016);
+    assert_eq!(
+        rt.state
+            .context_menu
+            .as_ref()
+            .expect("status menu after repost")
+            .target,
+        ContextTarget::ServerStatus
+    );
+}
+
+#[test]
+fn user_context_menu_copies_username_and_resets_volume() {
+    let mut rt = menu_rt();
+    let board = rune::clipboard::memory();
+    rt.use_clipboard(&board);
+    rt.update(|state, _| {
+        assert!(state.dispatch(UiAction::SetLocalUserVolume {
+            session: 1,
+            gain_millis: 1_500,
+        }));
+        assert!(state.dispatch(UiAction::OpenContextMenu(ContextTarget::User(1))));
+    });
+    rt.frame(0.0);
+    rt.click("context-copy-username");
+    rt.frame(0.0);
+    assert_eq!(board.text().as_deref().map(String::as_str), Some("alice"));
+    assert!(rt.state.context_menu.is_none());
+
+    rt.update(|state, _| {
+        assert!(state.dispatch(UiAction::OpenContextMenu(ContextTarget::User(1))));
+    });
+    rt.frame(0.0);
+    rt.click("context-volume-reset");
+    rt.frame(0.0);
+    assert_eq!(
+        rt.state.local_user_controls.get(&1).unwrap().gain_millis,
+        1_000
+    );
+}
+
+#[test]
+fn channel_and_tree_context_menus_copy_name_and_expand_collapse_all() {
+    let mut rt = menu_rt();
+    let board = rune::clipboard::memory();
+    rt.use_clipboard(&board);
+    rt.update(|state, _| {
+        assert!(state.dispatch(UiAction::OpenContextMenu(ContextTarget::Channel(4))));
+    });
+    rt.frame(0.0);
+    rt.click("context-copy-channel-name");
+    rt.frame(0.0);
+    assert_eq!(board.text().as_deref().map(String::as_str), Some("Lobby"));
+
+    rt.update(|state, _| {
+        assert!(state.dispatch(UiAction::OpenContextMenu(ContextTarget::ChannelTree)));
+    });
+    rt.frame(0.0);
+    rt.click("context-expand-all-channels");
+    rt.frame(0.0);
+    assert!(rt.state.channel_tree.is_expanded(4));
+
+    rt.update(|state, _| {
+        assert!(state.dispatch(UiAction::OpenContextMenu(ContextTarget::ChannelTree)));
+    });
+    rt.frame(0.0);
+    rt.click("context-collapse-all-channels");
+    rt.frame(0.0);
+    assert!(rt.state.channel_tree.expanded.is_empty());
 }

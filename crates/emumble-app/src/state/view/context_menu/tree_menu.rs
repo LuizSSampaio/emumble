@@ -38,4 +38,22 @@ pub(super) fn populate_menu(s: &AppState, menu: &mut FloatingContextMenu) {
             "No administration permissions.",
         ));
     }
+    if !s.channels.is_empty() {
+        let blue = super::super::super::theme::current_accent(0);
+        menu.push(ContextMenuEntry::divider("context-tree-expand-divider"));
+        menu.push(ContextMenuEntry::action(
+            "context-expand-all-channels",
+            "Expand All Channels",
+            &icons::PLUS,
+            blue,
+            UiAction::SetAllChannelsExpanded(true),
+        ));
+        menu.push(ContextMenuEntry::action(
+            "context-collapse-all-channels",
+            "Collapse All Channels",
+            &icons::COLLAPSE,
+            blue,
+            UiAction::SetAllChannelsExpanded(false),
+        ));
+    }
 }

@@ -19,11 +19,12 @@ const WHEEL_PIXEL_DIVISOR: f32 = 40.0;
 pub(super) fn render(s: &AppState) -> Option<El> {
     let viewer = s.chat.image_viewer.as_ref()?;
     let t = theme::current_theme();
-    let image = chat::viewer_image(&viewer.src);
-    let dimensions = image.as_ref().and_then(|img| img.size());
+    let image_and_bytes = chat::viewer_image_with_bytes(&viewer.src);
+    let image = image_and_bytes.as_ref().map(|(img, _)| img);
+    let dimensions = image.and_then(|img| img.size());
 
     let header = render_header(viewer, dimensions);
-    let viewport = render_viewport(viewer, image.as_ref());
+    let viewport = render_viewport(viewer, image_and_bytes.clone());
     let controls = toolbar::render(viewer);
 
     let dialog = col()
@@ -110,8 +111,12 @@ fn render_header(viewer: &ChatImageViewerState, dimensions: Option<[u32; 2]>) ->
         ))
 }
 
-fn render_viewport(viewer: &ChatImageViewerState, image: Option<&rune::Image>) -> El {
+fn render_viewport(
+    viewer: &ChatImageViewerState,
+    image_and_bytes: Option<(rune::Image, std::sync::Arc<[u8]>)>,
+) -> El {
     let t = theme::current_theme();
+    let image = image_and_bytes.as_ref().map(|(img, _)| img);
     let natural = image.and_then(|img| img.size());
     let [base_w, base_h] = viewer.fitted_image_size(natural);
     let pan = viewer.pan();
@@ -142,7 +147,8 @@ fn render_viewport(viewer: &ChatImageViewerState, image: Option<&rune::Image>) -
             .color(t.text_secondary),
     };
 
-    el().key("image-viewer-viewport")
+    let viewport = el()
+        .key("image-viewer-viewport")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -184,7 +190,8 @@ fn render_viewport(viewer: &ChatImageViewerState, image: Option<&rune::Image>) -
             ));
         })
         .on_drag(handle_pan_drag)
-        .child(content)
+        .child(content);
+    super::super::context_menu::attach_image_viewer_menu(viewport, image_and_bytes)
 }
 
 fn handle_wheel(s: &mut AppState, ev: WheelEvent) -> bool {

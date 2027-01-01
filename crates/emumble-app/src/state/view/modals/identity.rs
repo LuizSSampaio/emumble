@@ -36,37 +36,53 @@ pub(super) fn render(s: &AppState) -> Option<El> {
     }
     for identity in &s.client_identities {
         let id = identity.id.clone();
-        let mut card = row()
-            .key(format!("identity-row-{id}"))
-            .w_full()
-            .gap(theme::current_space(tok::space::S1))
-            .items_center()
-            .padding(theme::current_space(tok::space::S2))
-            .radius(tok::radius::SM)
-            .fill(t.control_track)
-            .child(
-                col()
-                    .grow(1.0)
-                    .gap(2.0)
-                    .child(line(
-                        &format!("identity-label-{id}"),
-                        format!(
-                            "{} ({:?}, passphrase={})",
-                            identity.label, identity.format, identity.has_passphrase
-                        ),
-                        false,
-                    ))
-                    .child(line(
-                        &format!("identity-sha1-{id}"),
-                        format!("SHA-1: {}", identity.sha1_hex),
-                        true,
-                    ))
-                    .child(line(
-                        &format!("identity-sha256-{id}"),
-                        format!("SHA-256: {}", identity.sha256_hex),
-                        true,
-                    )),
-            );
+        let sha1_el = super::super::context_menu::attach_copyable_selection_menu(
+            line(
+                &format!("identity-sha1-{id}"),
+                format!("SHA-1: {}", identity.sha1_hex),
+                true,
+            )
+            .selectable(true),
+            "Copy SHA-1 Fingerprint",
+            identity.sha1_hex.clone(),
+        );
+        let sha256_el = super::super::context_menu::attach_copyable_selection_menu(
+            line(
+                &format!("identity-sha256-{id}"),
+                format!("SHA-256: {}", identity.sha256_hex),
+                true,
+            )
+            .selectable(true),
+            "Copy SHA-256 Fingerprint",
+            identity.sha256_hex.clone(),
+        );
+        let mut card = super::super::context_menu::attach(
+            row()
+                .key(format!("identity-row-{id}"))
+                .w_full()
+                .gap(theme::current_space(tok::space::S1))
+                .items_center()
+                .padding(theme::current_space(tok::space::S2))
+                .radius(tok::radius::SM)
+                .fill(t.control_track),
+            super::super::super::ContextTarget::Identity(id.clone()),
+        )
+        .child(
+            col()
+                .grow(1.0)
+                .gap(2.0)
+                .selection_group(true)
+                .child(line(
+                    &format!("identity-label-{id}"),
+                    format!(
+                        "{} ({:?}, passphrase={})",
+                        identity.label, identity.format, identity.has_passphrase
+                    ),
+                    false,
+                ))
+                .child(sha1_el)
+                .child(sha256_el),
+        );
         let export_pem = UiAction::ExportIdentity {
             id: id.clone(),
             format: IdentityFormatDto::Pem,

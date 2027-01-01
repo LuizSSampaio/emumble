@@ -6,7 +6,7 @@ use emumble_core::VdoChannelStreamDto;
 use rune::tok::{self, type_};
 use rune::{El, icon, row};
 
-use super::super::super::{AppState, UiAction};
+use super::super::super::{AppState, ContextTarget, UiAction};
 use super::super::icons;
 use super::super::widgets::{badge, card, icon_badge, icon_button, line, text_field};
 
@@ -50,12 +50,15 @@ pub(super) fn live_stream_strip(s: &AppState) -> Option<El> {
                 ),
         );
     for stream in streams {
-        strip = strip.child(icon_badge(
-            &format!("live-badge-{}", stream.stream_id),
-            stream.label.clone(),
-            &icons::BROADCAST,
-            t.text,
-            t.card,
+        strip = strip.child(super::super::context_menu::attach(
+            icon_badge(
+                &format!("live-badge-{}", stream.stream_id),
+                stream.label.clone(),
+                &icons::BROADCAST,
+                t.text,
+                t.card,
+            ),
+            ContextTarget::StreamCard(stream.stream_id.clone()),
         ));
     }
     Some(strip)
@@ -218,31 +221,37 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
             .get(&sid)
             .cloned()
             .unwrap_or_default();
-        let pw_input = text_field(
-            &format!("stream-card-password-field-{sid}"),
-            s.chat.password_edit(&sid),
-            "Stream password",
-            "Password",
-            false,
-        )
-        .w(150.0)
-        .on_edit(move |s: &mut AppState| s.chat.password_edit_mut(&sid_edit))
-        .on_input_change(move |s: &mut AppState, _tx| {
-            s.chat.sync_password_from_edit(&sid_change);
-        })
-        .on_submit(move |s: &mut AppState, _tx| {
-            s.chat.sync_password_from_edit(&sid_submit);
-            let password = s
-                .chat
-                .password_drafts
-                .get(&sid_submit)
-                .cloned()
-                .unwrap_or_default();
-            s.dispatch(UiAction::SubmitStreamPassword {
-                stream_id: sid_submit.clone(),
-                password,
-            });
-        });
+        let sid_menu = sid.clone();
+        let sid_sync = sid.clone();
+        let pw_input = super::super::context_menu::attach_text_edit_menu(
+            text_field(
+                &format!("stream-card-password-field-{sid}"),
+                s.chat.password_edit(&sid),
+                "Stream password",
+                "Password",
+                false,
+            )
+            .w(150.0)
+            .on_edit(move |s: &mut AppState| s.chat.password_edit_mut(&sid_edit))
+            .on_input_change(move |s: &mut AppState, _tx| {
+                s.chat.sync_password_from_edit(&sid_change);
+            })
+            .on_submit(move |s: &mut AppState, _tx| {
+                s.chat.sync_password_from_edit(&sid_submit);
+                let password = s
+                    .chat
+                    .password_drafts
+                    .get(&sid_submit)
+                    .cloned()
+                    .unwrap_or_default();
+                s.dispatch(UiAction::SubmitStreamPassword {
+                    stream_id: sid_submit.clone(),
+                    password,
+                });
+            }),
+            move |s| Some(s.chat.password_edit_mut(&sid_menu)),
+            move |s| s.chat.sync_password_from_edit(&sid_sync),
+        );
         actions = actions.child(
             row()
                 .gap(theme::current_space(tok::space::S1))
@@ -262,13 +271,16 @@ pub(super) fn render_stream_card(s: &AppState, stream: &VdoChannelStreamDto) -> 
         );
     }
     children.push(actions);
-    card(
-        &format!("vdo-stream-card-{sid}"),
-        if show_advanced {
-            "VDO.ninja Screen Share"
-        } else {
-            "Screen Share"
-        },
-        children,
+    super::super::context_menu::attach(
+        card(
+            &format!("vdo-stream-card-{sid}"),
+            if show_advanced {
+                "VDO.ninja Screen Share"
+            } else {
+                "Screen Share"
+            },
+            children,
+        ),
+        ContextTarget::StreamCard(sid),
     )
 }

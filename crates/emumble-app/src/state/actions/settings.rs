@@ -9,22 +9,15 @@ mod color_schemes;
 
 pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
     match action {
-        UiAction::OpenSettings => {
-            if state.settings_panel.open {
-                return false;
-            }
-            if !state.settings_panel.dirty {
-                state.settings_panel.draft = state.settings.clone();
-            }
-            state.identity_manager.open = false;
-            state.settings_panel.open = true;
+        UiAction::OpenSettings => open_settings(state),
+        UiAction::OpenSettingsTab(tab) => {
+            let opened = open_settings(state);
+            let search_cleared = !state.settings_panel.search.is_empty();
             state.settings_panel.search.clear();
             state.settings_panel.audio_picker = None;
-            state.settings_panel.save_error = None;
-            state.color_scheme_editor = None;
-            state.appearance_preview = None;
-            state.queue_command(BackendCommand::RefreshAudioDevices);
-            true
+            let tab_changed = state.settings_panel.tab != tab;
+            state.settings_panel.tab = tab;
+            opened || search_cleared || tab_changed
         }
         UiAction::CloseSettings => {
             let had = state.settings_panel.open
@@ -50,6 +43,13 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
             }
             state.settings_panel.tab = tab;
             true
+        }
+        UiAction::SelectColorScheme(scheme_id) => {
+            let changed = state.settings_panel.draft.ui.color_scheme != scheme_id;
+            state.settings_panel.draft.ui.color_scheme = scheme_id;
+            state.settings_panel.dirty = state.settings_panel.draft != state.settings;
+            state.settings_panel.save_error = None;
+            changed
         }
         UiAction::ClearSettingsSearch => {
             let had = !state.settings_panel.search.is_empty();
@@ -206,6 +206,24 @@ pub(super) fn dispatch(state: &mut AppState, action: UiAction) -> bool {
         }
         _ => unreachable!("non-settings action routed to actions::settings"),
     }
+}
+
+fn open_settings(state: &mut AppState) -> bool {
+    if state.settings_panel.open {
+        return false;
+    }
+    if !state.settings_panel.dirty {
+        state.settings_panel.draft = state.settings.clone();
+    }
+    state.identity_manager.open = false;
+    state.settings_panel.open = true;
+    state.settings_panel.search.clear();
+    state.settings_panel.audio_picker = None;
+    state.settings_panel.save_error = None;
+    state.color_scheme_editor = None;
+    state.appearance_preview = None;
+    state.queue_command(BackendCommand::RefreshAudioDevices);
+    true
 }
 
 fn save_settings(state: &mut AppState) -> bool {

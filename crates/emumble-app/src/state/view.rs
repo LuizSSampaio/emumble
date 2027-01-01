@@ -25,6 +25,11 @@ pub(crate) fn init_chat_images(waker: rune::Waker) {
     chat::init_images(waker);
 }
 
+/// Attaches a right-click handler opening the app context menu for `target`.
+pub(super) fn attach_context_menu(el: El, target: super::ContextTarget) -> El {
+    context_menu::attach(el, target)
+}
+
 pub fn view_with_frames(s: &AppState, frames: Option<&VideoFramePresenter>) -> El {
     let t = theme::current_theme();
     let mut root = col()

@@ -1,14 +1,13 @@
 //! User context menu actions with permission gating.
 
-use super::super::super::theme;
-use emumble_core::permissions::{BAN, KICK, MOVE, MUTE_DEAFEN, REGISTER, has_permission};
-use rune::row;
-use rune::tok;
+use rune::{row, tok};
 
-use super::super::super::{AppState, UiAction};
+use super::super::super::{AppState, UiAction, theme};
 use super::super::icons;
 use super::super::widgets::icon_action;
 use super::{ContextMenuEntry, FloatingContextMenu};
+
+mod admin;
 
 pub(super) fn populate_menu(s: &AppState, session: u32, menu: &mut FloatingContextMenu) {
     let blue = theme::current_accent(0);
@@ -117,6 +116,18 @@ pub(super) fn populate_menu(s: &AppState, session: u32, menu: &mut FloatingConte
                 },
             )),
     ));
+    if local.gain_millis != 1_000 {
+        menu.push(ContextMenuEntry::action(
+            "context-volume-reset",
+            "Reset Volume (100%)",
+            &icons::REFRESH,
+            blue,
+            UiAction::SetLocalUserVolume {
+                session,
+                gain_millis: 1_000,
+            },
+        ));
+    }
     menu.push(ContextMenuEntry::action(
         "context-local-mute",
         if local.muted {
@@ -149,99 +160,11 @@ pub(super) fn populate_menu(s: &AppState, session: u32, menu: &mut FloatingConte
             stats_only: true,
         },
     ));
+    menu.push(ContextMenuEntry::copy_text(
+        "context-copy-username",
+        "Copy Username",
+        name,
+    ));
 
-    let mask = s.channel_permissions(channel_id);
-    if has_permission(mask, MUTE_DEAFEN) {
-        menu.push(ContextMenuEntry::action(
-            "context-server-mute",
-            "Server Mute",
-            if user.mute {
-                &icons::MIC
-            } else {
-                &icons::MIC_OFF
-            },
-            if user.mute { green } else { red },
-            UiAction::AdminSetMute {
-                session,
-                muted: !user.mute,
-            },
-        ));
-        menu.push(ContextMenuEntry::action(
-            "context-server-deafen",
-            "Server Deafen",
-            if user.deaf {
-                &icons::HEADPHONES
-            } else {
-                &icons::HEADPHONES_OFF
-            },
-            if user.deaf { green } else { red },
-            UiAction::AdminSetDeaf {
-                session,
-                deaf: !user.deaf,
-            },
-        ));
-        menu.push(ContextMenuEntry::action(
-            "context-suppress",
-            if user.suppress {
-                "Unsuppress"
-            } else {
-                "Suppress"
-            },
-            &icons::VOLUME_OFF,
-            red,
-            UiAction::AdminSetSuppress {
-                session,
-                suppressed: !user.suppress,
-            },
-        ));
-        menu.push(ContextMenuEntry::action(
-            "context-priority-speaker",
-            "Priority Speaker",
-            &icons::STAR,
-            theme::current_accent(3),
-            UiAction::AdminSetPrioritySpeaker {
-                session,
-                enabled: !user.priority_speaker,
-            },
-        ));
-    }
-    if has_permission(mask, MOVE) {
-        menu.push(ContextMenuEntry::action(
-            "context-move-to-channel",
-            "Move to Channel",
-            &icons::ARROW_RIGHT,
-            blue,
-            UiAction::OpenMoveUserDialog { session },
-        ));
-    }
-    if has_permission(mask, KICK) {
-        menu.push(ContextMenuEntry::action(
-            "context-kick",
-            "Kick",
-            &icons::EXIT,
-            red,
-            UiAction::OpenKickBanDialog {
-                session,
-                ban: false,
-            },
-        ));
-    }
-    if has_permission(mask, BAN) {
-        menu.push(ContextMenuEntry::action(
-            "context-ban",
-            "Ban",
-            &icons::BAN,
-            red,
-            UiAction::OpenKickBanDialog { session, ban: true },
-        ));
-    }
-    if has_permission(mask, REGISTER) {
-        menu.push(ContextMenuEntry::action(
-            "context-register-user",
-            "Register User",
-            &icons::CERTIFICATE,
-            green,
-            UiAction::AdminRegisterUser { session },
-        ));
-    }
+    admin::populate_admin_entries(s, session, user, menu);
 }

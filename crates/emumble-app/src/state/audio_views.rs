@@ -239,5 +239,8 @@ pub(super) fn render_audio_panel(s: &AppState) -> El {
         }
     }
 
-    card
+    super::view::attach_context_menu(
+        card,
+        super::ContextTarget::SummaryCard(super::SummaryCardKind::Audio),
+    )
 }

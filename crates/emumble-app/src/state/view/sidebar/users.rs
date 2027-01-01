@@ -21,45 +21,40 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         .unwrap_or_default();
     let sharing = is_user_sharing(s, session, &user.name, user.channel_id);
 
-    let mut row_el = row()
-        .key(format!("user-row-{session}"))
-        .w_full()
-        .gap(theme::current_space(tok::space::S1))
-        .items_center()
-        .padding(theme::current_space(tok::space::S1))
-        .radius(tok::radius::SM)
-        .fill(if speaking { t.control_track } else { t.card })
-        .border(
-            1.0,
-            if speaking {
-                theme::current_accent(4)
-            } else {
-                t.card_border
-            },
-        )
-        .on_secondary_press(
-            move |s: &mut AppState, press: rune::PointerPress, _tx: &mut rune::Tx| {
-                s.dispatch(UiAction::OpenContextMenuAt {
-                    target: super::super::super::ContextTarget::User(session),
-                    position: [press.x, press.y],
-                });
-            },
-        )
-        .on_double_press(move |s: &mut AppState| {
-            s.dispatch(UiAction::OpenPrivateChat(session));
-        })
-        .child(
-            text(format!("  {}", user.name))
-                .key(format!("user-name-{session}"))
-                .font(type_::LABEL)
-                .color(if speaking {
+    let mut row_el = super::super::context_menu::attach(
+        row()
+            .key(format!("user-row-{session}"))
+            .w_full()
+            .gap(theme::current_space(tok::space::S1))
+            .items_center()
+            .padding(theme::current_space(tok::space::S1))
+            .radius(tok::radius::SM)
+            .fill(if speaking { t.control_track } else { t.card })
+            .border(
+                1.0,
+                if speaking {
                     theme::current_accent(4)
-                } else if local.muted {
-                    t.text_secondary
                 } else {
-                    t.text
-                }),
-        );
+                    t.card_border
+                },
+            )
+            .on_double_press(move |s: &mut AppState| {
+                s.dispatch(UiAction::OpenPrivateChat(session));
+            }),
+        super::super::super::ContextTarget::User(session),
+    )
+    .child(
+        text(format!("  {}", user.name))
+            .key(format!("user-name-{session}"))
+            .font(type_::LABEL)
+            .color(if speaking {
+                theme::current_accent(4)
+            } else if local.muted {
+                t.text_secondary
+            } else {
+                t.text
+            }),
+    );
 
     if speaking {
         row_el = row_el.child(icon_badge(

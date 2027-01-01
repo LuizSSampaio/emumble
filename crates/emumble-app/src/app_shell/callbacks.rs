@@ -153,6 +153,14 @@ pub(crate) fn on_quit_shell(_ui: &mut AppState, _tx: &mut Tx) {
     shutdown_shell();
 }
 
+pub(crate) fn on_popup_menu_shell(
+    ui: &mut AppState,
+    request: rune::PopupMenuRequest,
+    _tx: &mut Tx,
+) {
+    ui.open_popup_menu(request);
+}
+
 pub(crate) fn view_shell(ui: &AppState, cx: &mut Cx<AppState>) -> El {
     state::theme::set_system_dark(cx.system_dark());
     with_runtime_ref(|runtime| state::render_with_frames(ui, Some(&runtime.frames)))

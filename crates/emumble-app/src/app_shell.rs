@@ -19,7 +19,8 @@ mod tests;
 
 pub(crate) use callbacks::{
     on_close_request_shell, on_focus_shell, on_key_capture_shell, on_key_up_capture_shell,
-    on_modifiers_shell, on_quit_shell, on_visibility_shell, shutdown_shell, view_shell,
+    on_modifiers_shell, on_popup_menu_shell, on_quit_shell, on_visibility_shell, shutdown_shell,
+    view_shell,
 };
 
 struct ShellRuntime {

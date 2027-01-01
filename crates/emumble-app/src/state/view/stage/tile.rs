@@ -37,49 +37,52 @@ pub(super) fn render_tile(
     } else {
         (240.0, 135.0)
     };
-    let mut tile = col()
-        .key(format!("stream-tile-{sid}"))
-        .grow(1.0)
-        .min_w(240.0)
-        .gap(theme::current_space(tok::space::S1))
-        .padding(theme::current_space(tok::space::S2))
-        .radius(tok::radius::SM)
-        .fill(t.control_track)
-        .border(
-            1.0,
-            if focused {
-                theme::current_accent(4)
-            } else {
-                t.card_border
-            },
-        )
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .justify_between()
-                .child(
-                    text(title)
-                        .key(format!("stream-sharer-{sid}"))
-                        .font(type_::LABEL)
-                        .color(t.text),
-                )
-                .child(icon_badge(
-                    &format!("stream-state-{sid}"),
-                    state_label,
-                    if preview_paused {
-                        &icons::PAUSE
-                    } else {
-                        &icons::BROADCAST
-                    },
-                    if preview_paused {
-                        theme::current_accent(3)
-                    } else {
-                        theme::current_accent(4)
-                    },
-                    t.card,
-                )),
-        );
+    let mut tile = super::super::context_menu::attach(
+        col()
+            .key(format!("stream-tile-{sid}"))
+            .grow(1.0)
+            .min_w(240.0)
+            .gap(theme::current_space(tok::space::S1))
+            .padding(theme::current_space(tok::space::S2))
+            .radius(tok::radius::SM)
+            .fill(t.control_track)
+            .border(
+                1.0,
+                if focused {
+                    theme::current_accent(4)
+                } else {
+                    t.card_border
+                },
+            ),
+        super::super::super::ContextTarget::VideoTile(sid.clone()),
+    )
+    .child(
+        row()
+            .w_full()
+            .items_center()
+            .justify_between()
+            .child(
+                text(title)
+                    .key(format!("stream-sharer-{sid}"))
+                    .font(type_::LABEL)
+                    .color(t.text),
+            )
+            .child(icon_badge(
+                &format!("stream-state-{sid}"),
+                state_label,
+                if preview_paused {
+                    &icons::PAUSE
+                } else {
+                    &icons::BROADCAST
+                },
+                if preview_paused {
+                    theme::current_accent(3)
+                } else {
+                    theme::current_accent(4)
+                },
+                t.card,
+            )),
+    );
 
     if preview_paused {
         tile = tile.child(render_paused_preview(

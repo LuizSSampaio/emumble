@@ -41,6 +41,33 @@ pub(super) fn populate_menu(s: &AppState, channel_id: u32, menu: &mut FloatingCo
         blue,
         UiAction::ShowChannelInfo(channel_id),
     ));
+    menu.push(ContextMenuEntry::copy_text(
+        "context-copy-channel-name",
+        "Copy Channel Name",
+        name,
+    ));
+    let has_children = s
+        .channels
+        .values()
+        .any(|ch| ch.parent_id == Some(channel_id));
+    if has_children {
+        let expanded = s.channel_tree.is_expanded(channel_id);
+        menu.push(ContextMenuEntry::action(
+            "context-toggle-channel-expand",
+            if expanded {
+                "Collapse Subchannels"
+            } else {
+                "Expand Subchannels"
+            },
+            if expanded {
+                &icons::COLLAPSE
+            } else {
+                &icons::PLUS
+            },
+            blue,
+            UiAction::ToggleChannelExpanded(channel_id),
+        ));
+    }
     let mask = s.channel_permissions(channel_id);
     let can_make = has_permission(mask, MAKE_CHANNEL);
     let can_write = has_permission(mask, WRITE);

@@ -55,6 +55,7 @@ impl AppState {
             | UiAction::UnlockIdentity { .. }) => bookmarks_dispatch(self, action),
             action @ (UiAction::ToggleChannelExpanded(_)
             | UiAction::SetChannelExpanded { .. }
+            | UiAction::SetAllChannelsExpanded(_)
             | UiAction::SelectChannel(_)
             | UiAction::JoinChannel(_)
             | UiAction::ShowChannelInfo(_)
@@ -91,6 +92,10 @@ impl AppState {
             | UiAction::ReplaceBanList(_)
             | UiAction::RemoveBanEntry(_)) => tree_dispatch(self, action),
             action @ (UiAction::SwitchChatTab(_)
+            | UiAction::MarkChatTabRead(_)
+            | UiAction::ClearChatTab(_)
+            | UiAction::QuoteChatMessage { .. }
+            | UiAction::CopyText(_)
             | UiAction::SendChat
             | UiAction::SendChatImage { .. }
             | UiAction::SetComposer(_)
@@ -131,8 +136,10 @@ impl AppState {
             | UiAction::ClearNotifications
             | UiAction::DismissToast(_)) => notifications_dispatch(self, action),
             action @ (UiAction::OpenSettings
+            | UiAction::OpenSettingsTab(_)
             | UiAction::CloseSettings
             | UiAction::SelectSettingsTab(_)
+            | UiAction::SelectColorScheme(_)
             | UiAction::ClearSettingsSearch
             | UiAction::UpdateSettingsDraft(_)
             | UiAction::SaveSettings
