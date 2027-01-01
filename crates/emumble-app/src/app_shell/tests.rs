@@ -14,6 +14,7 @@ mod chat_gif;
 mod chat_image_viewer;
 mod chat_images;
 mod chat_links;
+mod chat_selection;
 mod chat_support;
 mod color_schemes;
 mod context_menu;
