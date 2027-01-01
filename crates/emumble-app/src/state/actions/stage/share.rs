@@ -1,11 +1,26 @@
 //! Screen share picker and start-flow UI action handlers.
 
+use emumble_core::BackendCommand;
+use emumble_core::config::{VdoPreset, VdoSettings};
 use emumble_core::events::{VdoChannelSwitchPolicy, VdoPublishStartDto};
-use emumble_core::{BackendCommand, NoticeLevel};
 
 use super::super::{AppState, UiAction};
 
 const WAYLAND_PORTAL_SOURCE_ID: &str = "wayland-portal";
+const DEFAULT_CUSTOM_BITRATE_KBPS: u32 = 4_000;
+
+fn effective_share_custom_bitrate(vdo: &VdoSettings) -> u32 {
+    let raw = match vdo.default_preset {
+        VdoPreset::Custom { bitrate_kbps } => bitrate_kbps,
+        _ => vdo
+            .custom_bitrate_kbps
+            .unwrap_or(DEFAULT_CUSTOM_BITRATE_KBPS),
+    };
+    raw.clamp(
+        emumble_media::MIN_BITRATE_KBPS,
+        emumble_media::MAX_BITRATE_KBPS,
+    )
+}
 
 pub(super) fn dispatch_share(state: &mut AppState, action: UiAction) -> bool {
     match action {
@@ -39,6 +54,12 @@ pub(super) fn dispatch_share(state: &mut AppState, action: UiAction) -> bool {
             true
         }
         UiAction::SetSharePreset(preset) => {
+            if let VdoPreset::Custom { bitrate_kbps } = preset {
+                state.share_picker.custom_bitrate_kbps = bitrate_kbps.clamp(
+                    emumble_media::MIN_BITRATE_KBPS,
+                    emumble_media::MAX_BITRATE_KBPS,
+                );
+            }
             if state.share_picker.preset == preset {
                 return false;
             }
@@ -69,45 +90,6 @@ fn begin_screen_share(state: &mut AppState) -> bool {
     if state.has_active_local_share() {
         return false;
     }
-    if state.share_picker.has_native_display_selector
-        && !state.settings.ui.show_advanced_screen_share
-    {
-        let Some(channel_id) = state.current_channel_id() else {
-            state.push_notification(
-                NoticeLevel::Warning,
-                "Join a channel before starting screen share.".to_owned(),
-            );
-            return true;
-        };
-        let source_id = state
-            .capture_sources
-            .first()
-            .map(|src| src.id.clone())
-            .unwrap_or_else(|| WAYLAND_PORTAL_SOURCE_ID.to_owned());
-        let dto = VdoPublishStartDto {
-            source_id,
-            label: "Screen Share".to_owned(),
-            channel_id: Some(channel_id),
-            preset: state.settings.vdo.default_preset.clone(),
-            encoder: state.settings.vdo.preferred_encoder,
-            codec: None,
-            include_system_audio: state.settings.vdo.include_system_audio,
-            password: None,
-            no_password: true,
-            include_password_in_invite: false,
-            channel_switch_policy: VdoChannelSwitchPolicy::default(),
-        };
-        if let Err(err) = dto.validate() {
-            state.push_notification(NoticeLevel::Error, err.to_string());
-            return true;
-        }
-        state.stage.share_audio_muted = false;
-        state.stage.local_preview_paused = false;
-        let paused = state.is_local_preview_effectively_paused();
-        state.queue_command(BackendCommand::SetLocalSharePreviewPaused(paused));
-        state.queue_command(BackendCommand::StartScreenShare(dto));
-        return true;
-    }
     open_share_picker(state)
 }
 
@@ -115,6 +97,7 @@ fn open_share_picker(state: &mut AppState) -> bool {
     state.share_picker.open = true;
     state.share_picker.error = None;
     state.share_picker.preset = state.settings.vdo.default_preset.clone();
+    state.share_picker.custom_bitrate_kbps = effective_share_custom_bitrate(&state.settings.vdo);
     state.share_picker.encoder = state.settings.vdo.preferred_encoder;
     state.share_picker.include_system_audio = state.settings.vdo.include_system_audio;
     state.share_picker.show_advanced = state.settings.ui.show_advanced_screen_share;
