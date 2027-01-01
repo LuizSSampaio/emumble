@@ -25,10 +25,12 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
         row()
             .key(format!("user-row-{session}"))
             .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
             .items_center()
             .padding(theme::current_space(tok::space::S1))
             .radius(tok::radius::SM)
+            .clip_rounded(tok::radius::SM)
             .fill(if speaking { t.control_track } else { t.card })
             .border(
                 1.0,
@@ -46,6 +48,8 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
     .child(
         text(format!("  {}", user.name))
             .key(format!("user-name-{session}"))
+            .grow(1.0)
+            .min_w(0.0)
             .font(type_::LABEL)
             .color(if speaking {
                 theme::current_accent(4)
@@ -53,7 +57,8 @@ pub(super) fn render_user(s: &AppState, session: u32) -> El {
                 t.text_secondary
             } else {
                 t.text
-            }),
+            })
+            .truncate(),
     );
 
     if speaking {

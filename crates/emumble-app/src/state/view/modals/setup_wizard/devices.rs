@@ -226,7 +226,7 @@ fn device_panel(
                         .key(format!("setup-wizard-{}-unavailable-text", copy.key))
                         .font(type_::LABEL)
                         .color(warning)
-                        .wrap(),
+                        .wrap_anywhere(),
                 ),
         );
     }
@@ -247,7 +247,7 @@ fn device_panel(
                 .key(format!("setup-wizard-{}-empty", copy.key))
                 .font(type_::LABEL)
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     for device in devices {

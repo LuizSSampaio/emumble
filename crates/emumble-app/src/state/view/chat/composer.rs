@@ -20,10 +20,13 @@ pub(super) fn render_composer(s: &AppState) -> El {
     let composer = row()
         .key("chat-composer")
         .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S1))
         .items_center()
+        .flex_wrap()
         .padding(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.control_track)
         .border(
             1.0,
@@ -67,6 +70,7 @@ pub(super) fn render_composer(s: &AppState) -> El {
     let mut area = col()
         .key("chat-composer-area")
         .w_full()
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S1));
     if s.chat.emoji_picker_open {
         area = area.child(emoji::render_picker());
@@ -78,7 +82,7 @@ pub(super) fn render_composer(s: &AppState) -> El {
                 .key("chat-length-warning")
                 .font(type_::LABEL)
                 .color(theme::current_accent(2))
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     area

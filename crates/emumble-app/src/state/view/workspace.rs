@@ -35,9 +35,11 @@ fn placeholder_panel(_s: &AppState, panel_id: &str) -> El {
         .key(panel_id.to_owned())
         .w_full()
         .h_full()
+        .min_w(0.0)
         .padding(theme::current_space(tok::space::S3))
         .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(

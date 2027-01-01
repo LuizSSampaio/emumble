@@ -89,7 +89,7 @@ fn summary_row(key: &str, label: &str, value: String) -> El {
                 .key(format!("setup-wizard-summary-{key}"))
                 .font(type_::LABEL)
                 .color(t.text)
-                .wrap(),
+                .wrap_anywhere(),
         )
 }
 

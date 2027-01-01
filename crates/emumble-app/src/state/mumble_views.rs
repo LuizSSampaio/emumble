@@ -57,9 +57,11 @@ pub(super) fn render_mumble_summary(s: &AppState) -> Option<El> {
     let mut card = col()
         .key("mumble-summary-card")
         .w_full()
+        .min_w(0.0)
         .padding(theme::current_space(tok::space::S3))
         .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
@@ -77,7 +79,7 @@ pub(super) fn render_mumble_summary(s: &AppState) -> Option<El> {
             .key("mumble-session-counts")
             .font(type_::LABEL)
             .color(t.text)
-            .wrap(),
+            .wrap_anywhere(),
         );
 
     let transport_line = match &s.voice_metrics {
@@ -100,7 +102,7 @@ pub(super) fn render_mumble_summary(s: &AppState) -> Option<El> {
             .key("mumble-voice-summary")
             .font(type_::LABEL)
             .color(t.text_secondary)
-            .wrap(),
+            .wrap_anywhere(),
     );
 
     if let Some(latest_chat) = s.chat_messages.back() {
@@ -119,7 +121,7 @@ pub(super) fn render_mumble_summary(s: &AppState) -> Option<El> {
                 .key("mumble-latest-chat")
                 .font(type_::LABEL)
                 .color(t.text)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
 

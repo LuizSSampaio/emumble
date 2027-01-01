@@ -88,9 +88,11 @@ pub(super) fn render(viewer: &ChatImageViewerState) -> El {
             row()
                 .key("image-viewer-toolbar")
                 .w_full()
+                .min_w(0.0)
                 .gap(theme::current_space(tok::space::S2))
                 .items_center()
                 .justify_between()
+                .flex_wrap()
                 .child(zoom_group)
                 .child(rotate_group)
                 .child(reset_button),
@@ -99,6 +101,7 @@ pub(super) fn render(viewer: &ChatImageViewerState) -> El {
             text("Scroll or +/- to zoom · Drag to pan · R / Shift+R to rotate · 0 to reset · Esc to close")
                 .key("image-viewer-hint")
                 .font(type_::MONO_CAPTION)
-                .color(t.text_secondary),
+                .color(t.text_secondary)
+                .wrap_anywhere(),
         )
 }

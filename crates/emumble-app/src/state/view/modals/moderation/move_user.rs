@@ -38,7 +38,10 @@ pub(super) fn render(s: &AppState, dialog: &MoveUserDialog) -> El {
         list,
         row()
             .key("move-user-actions")
+            .w_full()
+            .min_w(0.0)
             .gap(theme::current_space(tok::space::S1))
+            .flex_wrap()
             .child(button(
                 "move-user-cancel",
                 "Cancel",

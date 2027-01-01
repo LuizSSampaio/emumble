@@ -24,8 +24,10 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
     let t = theme::current_theme();
     let mut actions = row()
         .key("notification-center-actions")
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S1))
-        .items_center();
+        .items_center()
+        .flex_wrap();
     if !s.notifications.is_empty() {
         actions = actions.child(button(
             "notification-center-clear",
@@ -44,6 +46,7 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
 
     let mut title = row()
         .key("notification-center-title-row")
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S2))
         .items_center()
         .child(
@@ -55,14 +58,16 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
             text("Notifications")
                 .key("notification-center-title")
                 .font(type_::SECTION)
-                .color(t.text),
+                .color(t.text)
+                .truncate(),
         );
     if !s.notifications.is_empty() {
         title = title.child(
             text(s.notifications.len().to_string())
                 .key("notification-center-count")
                 .font(type_::MONO_CAPTION.mono())
-                .color(t.text_secondary),
+                .color(t.text_secondary)
+                .shrink_by(0.0),
         );
     }
 
@@ -89,7 +94,7 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
                     .key(format!("notification-center-message-{idx}"))
                     .font(type_::LABEL)
                     .color(t.text)
-                    .wrap()
+                    .wrap_anywhere()
                     .selectable(true),
                 "Copy Notification",
                 message.clone(),
@@ -98,10 +103,12 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
                 row()
                     .key(format!("notification-center-item-{idx}"))
                     .w_full()
+                    .min_w(0.0)
                     .gap(theme::current_space(tok::space::S2))
                     .items_start()
                     .padding(theme::current_space(tok::space::S2))
                     .radius(tok::radius::SM)
+                    .clip_rounded(tok::radius::SM)
                     .fill(t.control_track)
                     .border(1.0, t.card_border)
                     .child(
@@ -135,11 +142,14 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
             .key("notification-center-panel")
             .pin(None, None, Some(16.0), Some(64.0))
             .w(360.0)
+            .max_w_frac(0.95)
             .h(420.0)
             .max_h_frac(0.7)
+            .min_w(0.0)
             .padding(theme::current_space(tok::space::S3))
             .gap(theme::current_space(tok::space::S2))
             .radius(tok::radius::MD)
+            .clip_rounded(tok::radius::MD)
             .fill(t.card)
             .border(1.0, t.card_border)
             .shadow(14.0, 36.0, t.shadow)
@@ -148,9 +158,11 @@ pub(super) fn render_center(s: &AppState) -> Option<El> {
                 row()
                     .key("notification-center-header")
                     .w_full()
+                    .min_w(0.0)
                     .gap(theme::current_space(tok::space::S2))
                     .items_center()
                     .justify_between()
+                    .flex_wrap()
                     .child(title)
                     .child(actions),
             )
@@ -167,6 +179,8 @@ pub(super) fn render_toasts(s: &AppState) -> Option<El> {
         .key("notification-toast-stack")
         .pin(None, Some(16.0), Some(16.0), None)
         .w(340.0)
+        .max_w_frac(0.95)
+        .min_w(0.0)
         .gap(theme::current_space(tok::space::S2))
         .items_end();
     for toast in s.notification_center.toasts.iter().rev() {
@@ -176,10 +190,12 @@ pub(super) fn render_toasts(s: &AppState) -> Option<El> {
             row()
                 .key(format!("notification-toast-{id}"))
                 .w_full()
+                .min_w(0.0)
                 .gap(theme::current_space(tok::space::S2))
                 .items_start()
                 .padding(theme::current_space(tok::space::S2))
                 .radius(tok::radius::MD)
+                .clip_rounded(tok::radius::MD)
                 .fill(t.card)
                 .border(1.0, color)
                 .shadow(12.0, 28.0, t.shadow)
@@ -200,7 +216,7 @@ pub(super) fn render_toasts(s: &AppState) -> Option<El> {
                                 .key(format!("notification-toast-message-{id}"))
                                 .font(type_::LABEL)
                                 .color(t.text)
-                                .wrap(),
+                                .wrap_anywhere(),
                         ),
                 )
                 .child(icon_hover_button(

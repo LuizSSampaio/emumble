@@ -84,7 +84,7 @@ fn picker_panel(
                         .key(format!("settings-{}-unavailable-text", copy.key))
                         .font(type_::LABEL)
                         .color(warning)
-                        .wrap(),
+                        .wrap_anywhere(),
                 ),
         );
     }
@@ -102,7 +102,7 @@ fn picker_panel(
                 .key(format!("settings-{}-empty", copy.key))
                 .font(type_::LABEL)
                 .color(t.text_secondary)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     for device in devices {

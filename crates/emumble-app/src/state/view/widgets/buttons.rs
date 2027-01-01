@@ -9,9 +9,11 @@ use crate::state::{AppState, UiAction, theme};
 fn button_shell(key: &str, action: UiAction) -> El {
     let t = theme::current_theme();
     el().key(key.to_owned())
+        .min_w(0.0)
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(t.control_track)
         .border(1.0, t.card_border)
         .on_press(move |s: &mut AppState| {
@@ -23,7 +25,8 @@ pub(crate) fn button(key: &str, label: impl Into<String>, action: UiAction) -> E
     button_shell(key, action).child(
         text(label.into())
             .font(type_::LABEL)
-            .color(theme::current_theme().text),
+            .color(theme::current_theme().text)
+            .truncate(),
     )
 }
 
@@ -39,9 +42,11 @@ pub(crate) fn choice_button(
     el().key(key.to_owned())
         .role("button")
         .label(label.clone())
+        .min_w(0.0)
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(if selected { accent } else { t.control_track })
         .border(1.0, if selected { accent } else { t.card_border })
         .hover(if selected { accent } else { t.hover })
@@ -52,7 +57,8 @@ pub(crate) fn choice_button(
         .child(
             text(label)
                 .font(type_::LABEL)
-                .color(if selected { Color::WHITE } else { t.text }),
+                .color(if selected { Color::WHITE } else { t.text })
+                .truncate(),
         )
 }
 
@@ -62,9 +68,11 @@ pub(crate) fn primary_button(key: &str, label: impl Into<String>, action: UiActi
     el().key(key.to_owned())
         .role("button")
         .label(label.clone())
+        .min_w(0.0)
         .px(theme::current_space(tok::space::S3))
         .py(theme::current_space(tok::space::S1))
         .radius(tok::radius::SM)
+        .clip_rounded(tok::radius::SM)
         .fill(accent)
         .border(1.0, accent)
         .hover(accent)
@@ -72,7 +80,12 @@ pub(crate) fn primary_button(key: &str, label: impl Into<String>, action: UiActi
         .on_press(move |s: &mut AppState| {
             s.dispatch(action.clone());
         })
-        .child(text(label).font(type_::LABEL).color(Color::WHITE))
+        .child(
+            text(label)
+                .font(type_::LABEL)
+                .color(Color::WHITE)
+                .truncate(),
+        )
 }
 
 pub(crate) fn icon_button(
@@ -87,11 +100,17 @@ pub(crate) fn icon_button(
     button_shell(key, action)
         .gap(theme::current_space(tok::space::S1))
         .items_center()
-        .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
+        .child(
+            icon(glyph, 14.0)
+                .key(icon_key.to_owned())
+                .color(icon_color)
+                .shrink_by(0.0),
+        )
         .child(
             text(label.clone())
                 .font(type_::LABEL)
-                .color(theme::current_theme().text),
+                .color(theme::current_theme().text)
+                .truncate(),
         )
         .label(label)
 }
@@ -104,6 +123,7 @@ pub(crate) fn icon_action(
     action: UiAction,
 ) -> El {
     button_shell(key, action)
+        .shrink_by(0.0)
         .items_center()
         .justify_center()
         .child(icon(glyph, 14.0).key(icon_key.to_owned()).color(icon_color))
@@ -144,9 +164,15 @@ pub(crate) fn primary_icon_button(
         .child(
             icon(glyph, 14.0)
                 .key(icon_key.to_owned())
-                .color(Color::WHITE),
+                .color(Color::WHITE)
+                .shrink_by(0.0),
         )
-        .child(text(label).font(type_::LABEL).color(Color::WHITE))
+        .child(
+            text(label)
+                .font(type_::LABEL)
+                .color(Color::WHITE)
+                .truncate(),
+        )
 }
 
 pub(crate) fn close_button(key: &str, action: UiAction) -> El {

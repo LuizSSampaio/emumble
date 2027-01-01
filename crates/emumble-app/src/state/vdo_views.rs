@@ -41,9 +41,11 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
     let mut card = col()
         .key("vdo-summary-card")
         .w_full()
+        .min_w(0.0)
         .padding(theme::current_space(tok::space::S3))
         .gap(theme::current_space(tok::space::S1))
         .radius(tok::radius::MD)
+        .clip_rounded(tok::radius::MD)
         .fill(t.card)
         .border(1.0, t.card_border)
         .child(
@@ -62,7 +64,7 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
             .key("vdo-signaling-summary")
             .font(type_::LABEL)
             .color(t.text)
-            .wrap(),
+            .wrap_anywhere(),
         );
 
     for (idx, stream) in active_streams.iter().take(4).enumerate() {
@@ -107,7 +109,7 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
             .key(format!("vdo-active-stream-{idx}"))
             .font(type_::MONO_CAPTION.mono())
             .color(t.text_secondary)
-            .wrap(),
+            .wrap_anywhere(),
         );
     }
 
@@ -117,7 +119,7 @@ pub(super) fn render_vdo_summary(s: &AppState) -> Option<El> {
                 .key("vdo-password-prompt")
                 .font(type_::LABEL)
                 .color(theme::current_accent(3))
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
 
