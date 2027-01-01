@@ -40,7 +40,8 @@ pub(super) fn render_message(s: &AppState, msg: &SanitizedTextMessage, idx: usiz
             text(format!("{sender}  (message {idx})"))
                 .key(format!("chat-message-sender-{idx}"))
                 .font(type_::MONO_CAPTION.mono())
-                .color(t.text_secondary),
+                .color(t.text_secondary)
+                .selectable(true),
         );
     for (block_idx, block) in msg.spans.iter().enumerate() {
         body = body.child(render_block(block, idx, block_idx));
@@ -68,7 +69,8 @@ fn render_block(block: &RichTextBlock, msg_idx: usize, block_idx: usize) -> El {
             text(" ")
                 .key(format!("chat-block-text-{msg_idx}-{block_idx}"))
                 .font(type_::LABEL)
-                .color(t.text_secondary),
+                .color(t.text_secondary)
+                .selectable(true),
         );
     }
     for (span_idx, span) in block.spans.iter().enumerate() {
@@ -110,6 +112,7 @@ fn render_link(key: String, content: String, href: String) -> El {
         .role("link")
         .font(type_::LABEL)
         .color(theme::current_accent(0))
+        .selectable(true)
         .on_press(move |_s: &mut AppState, tx: &mut rune::Tx| {
             let _ = tx.open_url(&href);
         })
@@ -123,7 +126,8 @@ fn render_plain(key: String, content: String, style: RichTextStyle, t: &rune::to
             theme::current_accent(3)
         } else {
             t.text
-        });
+        })
+        .selectable(true);
     if style.underline {
         text_el = text_el.color(theme::current_accent(0));
     }

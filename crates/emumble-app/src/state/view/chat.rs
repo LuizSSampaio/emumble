@@ -7,6 +7,7 @@ mod composer_controls;
 mod emoji;
 mod images;
 mod messages;
+mod selection;
 
 pub(super) fn init_images(waker: rune::Waker) {
     images::init(waker);
@@ -126,6 +127,8 @@ fn render_message_list(s: &AppState) -> El {
         .min_h(0.0)
         .gap(theme::current_space(tok::space::S1))
         .scroll(rune::ScrollSpec::stick_bottom())
+        .selection_group(true)
+        .selection_copy(selection::copy_message_text)
         .child(
             text(format!("Conversation: {}", s.chat.active_tab.label()))
                 .key("chat-active-tab")
