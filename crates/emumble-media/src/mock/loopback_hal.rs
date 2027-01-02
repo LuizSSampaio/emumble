@@ -1,16 +1,69 @@
-//! [`MockLoopbackHal`] builder/control methods and [`LoopbackHal`] implementation.
+//! Deterministic in-memory [`LoopbackHal`] for headless tests.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use emumble_core::error::EmumbleError;
+use emumble_core::lock_unpoisoned;
 use tokio::sync::mpsc;
 
-use super::state::{ActiveLoopbackSlot, LoopbackMockState};
-use super::{MockLoopbackHal, mark_closed};
 use crate::hal::{ActiveLoopbackSession, LoopbackHal, LoopbackSessionEvent, RawLoopbackChunk};
 use crate::platform::LoopbackBackendKind;
-use crate::traits::{LoopbackAudioConfig, LoopbackSourceInfo, MediaError, validate_non_empty_id};
+use crate::traits::{
+    LOOPBACK_CHANNELS, LOOPBACK_SAMPLE_RATE_HZ, LoopbackAudioConfig, LoopbackSourceInfo,
+    MediaError, validate_non_empty_id,
+};
+
+#[derive(Debug)]
+struct ActiveLoopbackSlot {
+    device_id: String,
+    raw_tx: mpsc::Sender<RawLoopbackChunk>,
+    event_tx: mpsc::Sender<LoopbackSessionEvent>,
+    closed: Arc<AtomicBool>,
+}
+
+#[derive(Debug)]
+struct LoopbackMockState {
+    sources: Vec<LoopbackSourceInfo>,
+    pending_chunks: VecDeque<RawLoopbackChunk>,
+    active: Option<ActiveLoopbackSlot>,
+    fail_next_starts: usize,
+    start_count: usize,
+    last_config: Option<LoopbackAudioConfig>,
+}
+
+impl LoopbackMockState {
+    fn with_default_sources() -> Self {
+        Self {
+            sources: vec![LoopbackSourceInfo {
+                id: "mock-loopback-default".to_owned(),
+                name: "Mock System Output Monitor".to_owned(),
+                is_default: true,
+                sample_rate_hz: LOOPBACK_SAMPLE_RATE_HZ,
+                channels: LOOPBACK_CHANNELS,
+                is_monitor: true,
+            }],
+            pending_chunks: VecDeque::new(),
+            active: None,
+            fail_next_starts: 0,
+            start_count: 0,
+            last_config: None,
+        }
+    }
+}
+
+/// Deterministic in-memory [`LoopbackHal`] for headless tests.
+#[derive(Debug, Clone)]
+pub struct MockLoopbackHal {
+    inner: Arc<Mutex<LoopbackMockState>>,
+}
+
+impl Default for MockLoopbackHal {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl MockLoopbackHal {
     /// Creates a mock loopback HAL with a default 48 kHz stereo monitor source.
@@ -31,7 +84,7 @@ impl MockLoopbackHal {
 
     /// Adds or replaces a loopback source in the mock catalog.
     pub fn add_source(&self, mut source: LoopbackSourceInfo) {
-        let mut guard = self.inner.lock().expect("mock loopback lock");
+        let mut guard = lock_unpoisoned(&self.inner);
         if source.is_default {
             for dev in &mut guard.sources {
                 dev.is_default = false;
@@ -45,7 +98,7 @@ impl MockLoopbackHal {
 
     /// Pushes a raw audio chunk to the active session, or queues it for the next session.
     pub fn push_raw_chunk(&self, chunk: RawLoopbackChunk) -> bool {
-        let mut guard = self.inner.lock().expect("mock loopback lock");
+        let mut guard = lock_unpoisoned(&self.inner);
         if let Some(session) = &guard.active
             && !session.closed.load(Ordering::Acquire)
         {
@@ -85,7 +138,7 @@ impl MockLoopbackHal {
 
     /// Simulates a default render/monitor device switch with potentially new sample rate/channels.
     pub fn simulate_default_device_switch(&self, new_default: LoopbackSourceInfo) -> bool {
-        let mut guard = self.inner.lock().expect("mock loopback lock");
+        let mut guard = lock_unpoisoned(&self.inner);
         for dev in &mut guard.sources {
             dev.is_default = false;
         }
@@ -98,16 +151,15 @@ impl MockLoopbackHal {
             channels: updated.channels,
         };
         guard.sources.push(updated);
-        if let Some(session) = &guard.active {
-            session.event_tx.try_send(event).is_ok()
-        } else {
-            false
-        }
+        guard
+            .active
+            .as_ref()
+            .is_some_and(|session| session.event_tx.try_send(event).is_ok())
     }
 
     /// Emits a `DeviceInvalidated` event on the active session.
     pub fn simulate_device_invalidated(&self, reason: impl Into<String>) -> bool {
-        let guard = self.inner.lock().expect("mock loopback lock");
+        let guard = lock_unpoisoned(&self.inner);
         if let Some(session) = &guard.active {
             session.closed.store(true, Ordering::Release);
             session
@@ -140,22 +192,17 @@ impl MockLoopbackHal {
 
     /// Causes the next `count` `start_session` calls to fail with `BackendUnavailable`.
     pub fn set_fail_next_start(&self, count: usize) {
-        self.inner
-            .lock()
-            .expect("mock loopback lock")
-            .fail_next_starts = count;
+        lock_unpoisoned(&self.inner).fail_next_starts = count;
     }
 
     /// Returns the number of successful `start_session` calls.
     pub fn start_count(&self) -> usize {
-        self.inner.lock().expect("mock loopback lock").start_count
+        lock_unpoisoned(&self.inner).start_count
     }
 
     /// Returns the active session's `device_id`, if any.
     pub fn active_device_id(&self) -> Option<String> {
-        self.inner
-            .lock()
-            .expect("mock loopback lock")
+        lock_unpoisoned(&self.inner)
             .active
             .as_ref()
             .filter(|s| !s.closed.load(Ordering::Acquire))
@@ -164,11 +211,7 @@ impl MockLoopbackHal {
 
     /// Returns the configuration passed to the most recent `start_session`.
     pub fn last_config(&self) -> Option<LoopbackAudioConfig> {
-        self.inner
-            .lock()
-            .expect("mock loopback lock")
-            .last_config
-            .clone()
+        lock_unpoisoned(&self.inner).last_config.clone()
     }
 }
 
@@ -196,12 +239,12 @@ impl ActiveLoopbackSession for MockLoopbackSession {
 
 impl Drop for MockLoopbackSession {
     fn drop(&mut self) {
-        mark_closed(&self.closed);
-        if let Ok(mut guard) = self.state.lock()
-            && guard
-                .active
-                .as_ref()
-                .is_some_and(|a| Arc::ptr_eq(&a.closed, &self.closed))
+        self.closed.store(true, Ordering::Release);
+        let mut guard = lock_unpoisoned(&self.state);
+        if guard
+            .active
+            .as_ref()
+            .is_some_and(|a| Arc::ptr_eq(&a.closed, &self.closed))
         {
             guard.active = None;
         }
@@ -214,12 +257,7 @@ impl LoopbackHal for MockLoopbackHal {
     }
 
     fn enumerate_sources(&self) -> Result<Vec<LoopbackSourceInfo>, EmumbleError> {
-        Ok(self
-            .inner
-            .lock()
-            .expect("mock loopback lock")
-            .sources
-            .clone())
+        Ok(lock_unpoisoned(&self.inner).sources.clone())
     }
 
     fn start_session(
@@ -229,7 +267,7 @@ impl LoopbackHal for MockLoopbackHal {
         event_tx: mpsc::Sender<LoopbackSessionEvent>,
     ) -> Result<Box<dyn ActiveLoopbackSession>, EmumbleError> {
         config.validate()?;
-        let mut guard = self.inner.lock().expect("mock loopback lock");
+        let mut guard = lock_unpoisoned(&self.inner);
         if guard.fail_next_starts > 0 {
             guard.fail_next_starts -= 1;
             return Err(

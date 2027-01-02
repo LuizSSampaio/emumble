@@ -1,12 +1,9 @@
-mod validation;
-
 #[cfg(test)]
 mod tests;
 
-pub use validation::clamp_master_output_gain;
-
 use serde::{Deserialize, Serialize};
 
+use crate::config::validation::validate_optional_control_free_text;
 use crate::error::{EmumbleError, Result};
 
 pub const MIN_MASTER_OUTPUT_GAIN: f32 = 0.0;
@@ -33,6 +30,18 @@ pub const DEFAULT_OPUS_BITRATE_BPS: u32 = 40_000;
 pub const DEFAULT_OPUS_FRAME_MS: u16 = 20;
 pub const SUPPORTED_OPUS_FRAME_MS: [u16; 2] = [10, 20];
 
+/// Validates and clamps a finite master output gain into `0.0..=2.0`.
+///
+/// Rejects `NaN`, `+inf`, and `-inf` with [`EmumbleError::Validation`].
+pub fn clamp_master_output_gain(gain: f32) -> Result<f32> {
+    if !gain.is_finite() {
+        return Err(EmumbleError::validation(
+            "master_output_gain must be a finite number",
+        ));
+    }
+    Ok(gain.clamp(MIN_MASTER_OUTPUT_GAIN, MAX_MASTER_OUTPUT_GAIN))
+}
+
 /// Microphone transmission activation mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -56,7 +65,6 @@ pub struct AudioSettings {
     pub ptt_shortcut: Option<String>,
     pub ptt_release_delay_ms: u32,
     pub vad_threshold_db: f32,
-    #[serde(default = "default_vad_attack_ms")]
     pub vad_attack_ms: u32,
     pub vad_hold_ms: u32,
     pub aec_enabled: bool,
@@ -99,7 +107,6 @@ struct RawAudioSettings {
     ptt_shortcut: Option<String>,
     ptt_release_delay_ms: u32,
     vad_threshold_db: f32,
-    #[serde(default = "default_vad_attack_ms")]
     vad_attack_ms: u32,
     vad_hold_ms: u32,
     aec_enabled: bool,
@@ -108,16 +115,7 @@ struct RawAudioSettings {
     master_output_gain: f32,
     opus_bitrate_bps: u32,
     opus_frame_ms: u16,
-    #[serde(default = "default_true")]
     opus_vbr: bool,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-fn default_vad_attack_ms() -> u32 {
-    DEFAULT_VAD_ATTACK_MS
 }
 
 impl Default for RawAudioSettings {
@@ -166,5 +164,121 @@ impl TryFrom<RawAudioSettings> for AudioSettings {
         };
         settings.validate()?;
         Ok(settings)
+    }
+}
+
+fn validate_optional_texts(settings: &AudioSettings) -> Result<()> {
+    validate_optional_control_free_text("input_device_id", settings.input_device_id.as_deref())?;
+    validate_optional_control_free_text("output_device_id", settings.output_device_id.as_deref())?;
+    validate_optional_control_free_text("ptt_shortcut", settings.ptt_shortcut.as_deref())
+}
+
+fn validate_finite_range(field: &str, value: f32, min: f32, max: f32) -> Result<()> {
+    if !value.is_finite() {
+        return Err(EmumbleError::validation(format!(
+            "{field} must be a finite number"
+        )));
+    }
+    if !(min..=max).contains(&value) {
+        return Err(EmumbleError::validation(format!(
+            "{field} must be in {min}..={max}, got {value}"
+        )));
+    }
+    Ok(())
+}
+
+impl AudioSettings {
+    /// Validates all device IDs, shortcuts, finite float bounds, timing limits,
+    /// and supported Opus presets.
+    pub fn validate(&self) -> Result<()> {
+        validate_optional_texts(self)?;
+
+        if self.ptt_release_delay_ms > MAX_PTT_RELEASE_DELAY_MS {
+            return Err(EmumbleError::validation(format!(
+                "ptt_release_delay_ms must be <= {MAX_PTT_RELEASE_DELAY_MS}, got {}",
+                self.ptt_release_delay_ms
+            )));
+        }
+        validate_finite_range(
+            "vad_threshold_db",
+            self.vad_threshold_db,
+            MIN_VAD_THRESHOLD_DB,
+            MAX_VAD_THRESHOLD_DB,
+        )?;
+        if self.vad_attack_ms > MAX_VAD_ATTACK_MS {
+            return Err(EmumbleError::validation(format!(
+                "vad_attack_ms must be <= {MAX_VAD_ATTACK_MS}, got {}",
+                self.vad_attack_ms
+            )));
+        }
+        if self.vad_hold_ms > MAX_VAD_HOLD_MS {
+            return Err(EmumbleError::validation(format!(
+                "vad_hold_ms must be <= {MAX_VAD_HOLD_MS}, got {}",
+                self.vad_hold_ms
+            )));
+        }
+        validate_finite_range(
+            "master_output_gain",
+            self.master_output_gain,
+            MIN_MASTER_OUTPUT_GAIN,
+            MAX_MASTER_OUTPUT_GAIN,
+        )?;
+        if !(MIN_OPUS_BITRATE_BPS..=MAX_OPUS_BITRATE_BPS).contains(&self.opus_bitrate_bps) {
+            return Err(EmumbleError::validation(format!(
+                "opus_bitrate_bps must be in {MIN_OPUS_BITRATE_BPS}..={MAX_OPUS_BITRATE_BPS}, got {}",
+                self.opus_bitrate_bps
+            )));
+        }
+        if !SUPPORTED_OPUS_FRAME_MS.contains(&self.opus_frame_ms) {
+            return Err(EmumbleError::validation(format!(
+                "opus_frame_ms must be one of {SUPPORTED_OPUS_FRAME_MS:?}, got {}",
+                self.opus_frame_ms
+            )));
+        }
+        Ok(())
+    }
+
+    /// Returns a copy with finite numeric fields clamped into valid ranges.
+    ///
+    /// Still rejects non-finite floats (`NaN`, `±inf`), unsupported `opus_frame_ms`,
+    /// and invalid optional text fields.
+    pub fn clamped(&self) -> Result<Self> {
+        validate_optional_texts(self)?;
+
+        if !self.vad_threshold_db.is_finite() {
+            return Err(EmumbleError::validation(
+                "vad_threshold_db must be a finite number",
+            ));
+        }
+        if !SUPPORTED_OPUS_FRAME_MS.contains(&self.opus_frame_ms) {
+            return Err(EmumbleError::validation(format!(
+                "opus_frame_ms must be one of {SUPPORTED_OPUS_FRAME_MS:?}, got {}",
+                self.opus_frame_ms
+            )));
+        }
+
+        let out = Self {
+            input_device_id: self.input_device_id.clone(),
+            output_device_id: self.output_device_id.clone(),
+            transmission_mode: self.transmission_mode,
+            ptt_shortcut: self.ptt_shortcut.clone(),
+            ptt_release_delay_ms: self.ptt_release_delay_ms.min(MAX_PTT_RELEASE_DELAY_MS),
+            vad_threshold_db: self
+                .vad_threshold_db
+                .clamp(MIN_VAD_THRESHOLD_DB, MAX_VAD_THRESHOLD_DB),
+            vad_attack_ms: self.vad_attack_ms.min(MAX_VAD_ATTACK_MS),
+            vad_hold_ms: self.vad_hold_ms.min(MAX_VAD_HOLD_MS),
+            aec_enabled: self.aec_enabled,
+            noise_suppression_enabled: self.noise_suppression_enabled,
+            agc_enabled: self.agc_enabled,
+            master_output_gain: clamp_master_output_gain(self.master_output_gain)?,
+            opus_bitrate_bps: self
+                .opus_bitrate_bps
+                .clamp(MIN_OPUS_BITRATE_BPS, MAX_OPUS_BITRATE_BPS),
+            opus_frame_ms: self.opus_frame_ms,
+            opus_vbr: self.opus_vbr,
+        };
+        out.validate()?;
+        Ok(out)
     }
 }

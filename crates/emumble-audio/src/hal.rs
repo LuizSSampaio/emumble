@@ -10,6 +10,9 @@ use crate::platform::{AudioPlatformInfo, current_platform_audio_info};
 use crate::ring::{AudioSpscConsumer, AudioSpscProducer};
 use crate::traits::{AudioDeviceInfo, AudioDirection, AudioStreamConfig};
 
+/// Shared slot for zero-allocation error reporting from real-time audio callbacks.
+pub type StreamErrorSlot = Arc<Mutex<Option<&'static str>>>;
+
 /// Opaque handle representing a live, started OS or mock audio stream.
 ///
 /// Dropping the handle stops and closes the underlying stream cleanly.
@@ -71,26 +74,26 @@ pub trait AudioHal: Send + Sync {
     /// Opens and starts an input stream pushing samples into `producer`.
     ///
     /// Stream errors and `DeviceChanged` events set `notify` (`true`) and optionally store a
-    /// non-blocking diagnostic message in `errors` using `try_lock()`.
+    /// static diagnostic message in `errors` using `try_lock()` (zero allocation on RT threads).
     fn open_input_stream(
         &self,
         device_id: Option<&str>,
         desired: &AudioStreamConfig,
         producer: AudioSpscProducer,
-        errors: Arc<Mutex<Option<String>>>,
+        errors: StreamErrorSlot,
         notify: Arc<AtomicBool>,
     ) -> Result<OpenedAudioStream, EmumbleError>;
 
     /// Opens and starts an output stream pulling samples from `consumer`.
     ///
     /// Stream errors and `DeviceChanged` events set `notify` (`true`) and optionally store a
-    /// non-blocking diagnostic message in `errors` using `try_lock()`.
+    /// static diagnostic message in `errors` using `try_lock()` (zero allocation on RT threads).
     fn open_output_stream(
         &self,
         device_id: Option<&str>,
         desired: &AudioStreamConfig,
         consumer: AudioSpscConsumer,
-        errors: Arc<Mutex<Option<String>>>,
+        errors: StreamErrorSlot,
         notify: Arc<AtomicBool>,
     ) -> Result<OpenedAudioStream, EmumbleError>;
 

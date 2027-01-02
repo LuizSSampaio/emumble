@@ -1,23 +1,27 @@
-//! Platform-specific screen capture and audio loopback seams behind `target_os` gates.
-//!
-//! Concrete Wayland Portal + PipeWire, X11 MIT-SHM, DXGI Desktop Duplication, WGC,
-//! PipeWire/PulseAudio monitor loopback, and WASAPI loopback implementations land in
-//! Phase 4 inside `platform::linux` and `platform::windows`.
+//! Platform-specific screen capture and audio loopback HALs behind `target_os` gates.
+
+use std::sync::Arc;
 
 use emumble_core::error::EmumbleError;
+use tokio::sync::mpsc;
 
+use crate::hal::{
+    ActiveCaptureSession, ActiveLoopbackSession, CaptureSessionEvent, LoopbackHal,
+    LoopbackSessionEvent, RawLoopbackChunk, ScreenCaptureHal,
+};
 use crate::traits::{
-    CaptureSourceInfo, LoopbackAudioConfig, LoopbackSourceInfo, ScreenCaptureConfig,
-    VideoDecoderBackend, VideoEncoderBackend,
+    CaptureSourceInfo, CapturedVideoFrame, LoopbackAudioConfig, LoopbackSourceInfo, MediaError,
+    ScreenCaptureConfig, ThumbnailPreview, VideoDecoderBackend, VideoEncoderBackend,
+    validate_non_empty_id,
 };
 
-/// Linux media capture and loopback seam (Wayland Portal + PipeWire, X11 MIT-SHM).
+/// Shared safe helpers for threaded capture/loopback sessions and frame packaging.
+pub(crate) mod session;
+
+/// Linux media capture and loopback HALs (Wayland Portal + PipeWire, X11 MIT-SHM, PA/PW).
 #[cfg(target_os = "linux")]
 pub mod linux;
-/// Fallback media backend seam for platforms other than Linux and Windows.
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
-pub mod unsupported;
-/// Windows media capture and loopback seam (DXGI Desktop Duplication, WGC, WASAPI loopback).
+/// Windows media capture and loopback HALs (DXGI Desktop Duplication, WGC, WASAPI loopback).
 #[cfg(target_os = "windows")]
 pub mod windows;
 
@@ -74,48 +78,151 @@ pub struct MediaPlatformInfo {
     pub decoder_priority: &'static [VideoDecoderBackend],
 }
 
-/// Low-level platform boundary for monitor and window capture.
-pub trait ScreenCaptureBackend: Send + Sync {
-    /// Returns the capture backend technology represented by this implementation.
-    fn backend_kind(&self) -> ScreenCaptureBackendKind;
-
-    /// Enumerates capturable monitors and windows.
-    fn enumerate_sources(&self) -> Result<Vec<CaptureSourceInfo>, EmumbleError>;
-
-    /// Begins capturing frames using the supplied configuration.
-    fn begin_capture(&self, config: &ScreenCaptureConfig) -> Result<(), EmumbleError>;
-
-    /// Ends any active capture session.
-    fn end_capture(&self) -> Result<(), EmumbleError>;
+/// Fallback [`ScreenCaptureHal`] returning [`MediaError::BackendUnavailable`] with an explicit message.
+#[derive(Debug, Default)]
+pub struct UnsupportedScreenCaptureHal {
+    reason: &'static str,
 }
 
-/// Low-level platform boundary for system/desktop audio loopback capture.
-pub trait LoopbackCaptureBackend: Send + Sync {
-    /// Returns the loopback backend technology represented by this implementation.
-    fn backend_kind(&self) -> LoopbackBackendKind;
-
-    /// Enumerates available monitor or loopback sources.
-    fn enumerate_loopback_sources(&self) -> Result<Vec<LoopbackSourceInfo>, EmumbleError>;
-
-    /// Begins loopback audio capture using the supplied configuration.
-    fn begin_loopback(&self, config: &LoopbackAudioConfig) -> Result<(), EmumbleError>;
-
-    /// Ends any active loopback audio capture session.
-    fn end_loopback(&self) -> Result<(), EmumbleError>;
+impl UnsupportedScreenCaptureHal {
+    /// Creates an unsupported screen capture HAL reporting `reason`.
+    pub const fn new(reason: &'static str) -> Self {
+        Self { reason }
+    }
 }
 
-/// Returns the static media backend metadata for the current compiled target OS.
-pub fn current_platform_media_info() -> MediaPlatformInfo {
+impl ScreenCaptureHal for UnsupportedScreenCaptureHal {
+    fn backend_kind(&self) -> ScreenCaptureBackendKind {
+        ScreenCaptureBackendKind::Unsupported
+    }
+
+    fn enumerate_sources(&self) -> Result<Vec<CaptureSourceInfo>, EmumbleError> {
+        Err(MediaError::BackendUnavailable(self.reason.to_owned()).into())
+    }
+
+    fn grab_thumbnail(&self, source_id: &str) -> Result<Option<ThumbnailPreview>, EmumbleError> {
+        validate_non_empty_id("source_id", source_id)?;
+        Err(MediaError::BackendUnavailable(self.reason.to_owned()).into())
+    }
+
+    fn start_session(
+        &self,
+        config: &ScreenCaptureConfig,
+        _frame_tx: mpsc::Sender<CapturedVideoFrame>,
+        _event_tx: mpsc::Sender<CaptureSessionEvent>,
+    ) -> Result<Box<dyn ActiveCaptureSession>, EmumbleError> {
+        config.validate()?;
+        Err(MediaError::BackendUnavailable(self.reason.to_owned()).into())
+    }
+}
+
+/// Fallback [`LoopbackHal`] returning [`MediaError::BackendUnavailable`] with an explicit message.
+#[derive(Debug, Default)]
+pub struct UnsupportedLoopbackHal {
+    reason: &'static str,
+}
+
+impl UnsupportedLoopbackHal {
+    /// Creates an unsupported loopback HAL reporting `reason`.
+    pub const fn new(reason: &'static str) -> Self {
+        Self { reason }
+    }
+}
+
+impl LoopbackHal for UnsupportedLoopbackHal {
+    fn backend_kind(&self) -> LoopbackBackendKind {
+        LoopbackBackendKind::Unsupported
+    }
+
+    fn enumerate_sources(&self) -> Result<Vec<LoopbackSourceInfo>, EmumbleError> {
+        Err(MediaError::BackendUnavailable(self.reason.to_owned()).into())
+    }
+
+    fn start_session(
+        &self,
+        config: &LoopbackAudioConfig,
+        _raw_tx: mpsc::Sender<RawLoopbackChunk>,
+        _event_tx: mpsc::Sender<LoopbackSessionEvent>,
+    ) -> Result<Box<dyn ActiveLoopbackSession>, EmumbleError> {
+        config.validate()?;
+        Err(MediaError::BackendUnavailable(self.reason.to_owned()).into())
+    }
+}
+
+/// Returns the default platform [`ScreenCaptureHal`] for the current target OS.
+pub fn default_screen_capture_hal() -> Arc<dyn ScreenCaptureHal> {
     #[cfg(target_os = "linux")]
     {
-        linux::platform_media_info()
+        linux::default_screen_capture_hal()
     }
     #[cfg(target_os = "windows")]
     {
-        windows::platform_media_info()
+        windows::default_screen_capture_hal()
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     {
-        unsupported::platform_media_info()
+        Arc::new(UnsupportedScreenCaptureHal::new("unsupported platform"))
+    }
+}
+
+/// Returns the default platform [`LoopbackHal`] for the current target OS.
+pub fn default_loopback_hal() -> Arc<dyn LoopbackHal> {
+    #[cfg(target_os = "linux")]
+    {
+        linux::default_loopback_hal()
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows::default_loopback_hal()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Arc::new(UnsupportedLoopbackHal::new("unsupported platform"))
+    }
+}
+
+/// Returns static platform media backend metadata for the current target OS.
+pub fn current_platform_media_info() -> MediaPlatformInfo {
+    #[cfg(target_os = "linux")]
+    {
+        MediaPlatformInfo {
+            os: "linux",
+            display_server: linux::detect_display_server().as_display_server_kind(),
+            screen_capture_backends: &[
+                ScreenCaptureBackendKind::WaylandPortalPipeWire,
+                ScreenCaptureBackendKind::X11MitShm,
+            ],
+            loopback_backends: &[
+                LoopbackBackendKind::PipeWireMonitor,
+                LoopbackBackendKind::PulseAudioMonitor,
+            ],
+            encoder_priority: VideoEncoderBackend::fallback_order_for_linux(),
+            decoder_priority: VideoDecoderBackend::fallback_order_for_linux(),
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        MediaPlatformInfo {
+            os: "windows",
+            display_server: DisplayServerKind::WindowsDesktop,
+            screen_capture_backends: &[
+                ScreenCaptureBackendKind::DxgiDesktopDuplication,
+                ScreenCaptureBackendKind::WindowsGraphicsCapture,
+            ],
+            loopback_backends: &[LoopbackBackendKind::WasapiLoopback],
+            encoder_priority: VideoEncoderBackend::fallback_order_for_windows(),
+            decoder_priority: VideoDecoderBackend::fallback_order_for_windows(),
+        }
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        MediaPlatformInfo {
+            os: std::env::consts::OS,
+            display_server: DisplayServerKind::Unknown,
+            screen_capture_backends: &[ScreenCaptureBackendKind::Unsupported],
+            loopback_backends: &[LoopbackBackendKind::Unsupported],
+            encoder_priority: &[],
+            decoder_priority: &[],
+        }
     }
 }

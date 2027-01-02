@@ -249,3 +249,28 @@ fn non_power_of_two_3ch_and_6ch_devices_preserve_frame_alignment() {
     assert_eq!(spk.len() % 6, 0);
     assert!(compute_rms_peak(&spk).0 > 0.05);
 }
+
+#[test]
+fn participant_overrides_present_before_worker_start_survive_initial_snapshot() {
+    let hal = Arc::new(MockAudioHal::new());
+    let user = UserKey::name("bob").unwrap();
+    let engine = LiveAudioEngine::with_hal(hal);
+
+    engine.set_participant_gain(&user, 1.25).unwrap();
+    engine.set_participant_muted(&user, true).unwrap();
+
+    engine
+        .start_playback(AudioStreamConfig::default_playback())
+        .unwrap();
+
+    let snap = engine.mixer_snapshot();
+    assert!(
+        snap.channels.iter().any(|channel| {
+            channel.user == user && (channel.gain - 1.25).abs() < 0.001 && channel.muted
+        }),
+        "worker startup must apply existing overrides: {:?}",
+        snap.channels
+    );
+
+    engine.stop_playback().unwrap();
+}

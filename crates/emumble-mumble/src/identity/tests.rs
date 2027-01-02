@@ -7,7 +7,7 @@ use p12_keystore::{
 };
 use rustls::pki_types::{PrivateKeyDer, PrivateSec1KeyDer};
 
-use super::pkcs8_wrap::read_der_tlv;
+use super::pkcs12::read_der_tlv;
 use super::{
     ClientKeyAlgorithm, IdentityError, IdentityFormat, export_pem_bundle, export_pkcs12_bundle,
     generate_self_signed_identity, load_identity_for_tls,

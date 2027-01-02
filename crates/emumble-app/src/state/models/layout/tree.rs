@@ -137,7 +137,7 @@ pub fn default_layout_root() -> LayoutSplit {
     )
 }
 
-/// Mutable customizable layout tree stored on [`AppState`](super::super::AppState).
+/// Mutable customizable layout tree stored on [`AppState`](crate::state::AppState).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LayoutState {
     pub(super) root: LayoutSplit,

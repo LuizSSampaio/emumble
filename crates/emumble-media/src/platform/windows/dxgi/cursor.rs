@@ -1,11 +1,12 @@
 //! DXGI Desktop Duplication cursor shape capture and 3-format compositing.
 
-#[cfg(target_os = "windows")]
 use windows::Win32::Graphics::Dxgi::{
     DXGI_OUTDUPL_FRAME_INFO, DXGI_OUTDUPL_POINTER_SHAPE_INFO,
     DXGI_OUTDUPL_POINTER_SHAPE_TYPE_COLOR, DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MASKED_COLOR,
     DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MONOCHROME, IDXGIOutputDuplication,
 };
+
+use crate::platform::session::blend_premultiplied_pixel;
 
 /// Cached DXGI hardware/software pointer shape and screen-relative position.
 #[derive(Debug, Default)]
@@ -169,22 +170,13 @@ impl DxgiPointerState {
                 if src_off + 4 > self.shape_buf.len() || dst_off + 4 > bgra.len() {
                     continue;
                 }
-                let a = u16::from(self.shape_buf[src_off + 3]);
-                if a == 0 {
-                    continue;
-                }
-                if a == 255 {
-                    bgra[dst_off..dst_off + 4]
-                        .copy_from_slice(&self.shape_buf[src_off..src_off + 4]);
-                } else {
-                    let inv_a = 255 - a;
-                    for c in 0..3 {
-                        let s = u16::from(self.shape_buf[src_off + c]);
-                        let d = u16::from(bgra[dst_off + c]);
-                        bgra[dst_off + c] = (s + ((d * inv_a + 127) / 255)).min(255) as u8;
-                    }
-                    bgra[dst_off + 3] = 0xFF;
-                }
+                blend_premultiplied_pixel(
+                    &mut bgra[dst_off..dst_off + 4],
+                    u32::from(self.shape_buf[src_off]),
+                    u32::from(self.shape_buf[src_off + 1]),
+                    u32::from(self.shape_buf[src_off + 2]),
+                    u32::from(self.shape_buf[src_off + 3]),
+                );
             }
         }
     }

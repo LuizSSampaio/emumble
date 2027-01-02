@@ -19,7 +19,8 @@ use crate::webrtc::PublisherSession;
 
 const EVENT_CHANNEL_CAPACITY: usize = 256;
 
-/// Live [`VdoCoordinator`](crate::traits::VdoCoordinator) backed by [`SignalingClient`] and WebRTC.
+/// Live [`VdoCoordinator`](crate::traits::VdoCoordinator) backed by
+/// [`SignalingClient`](crate::signaling::SignalingClient) and WebRTC.
 #[derive(Clone)]
 pub struct LiveVdoCoordinator {
     pub(crate) inner: Arc<CoordinatorInner>,

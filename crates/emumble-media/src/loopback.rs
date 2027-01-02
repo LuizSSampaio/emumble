@@ -1,37 +1,130 @@
 //! Live desktop/system audio loopback engine with `rubato 5.1` resampling and `rtrb` SPSC ring.
 
 pub mod resampler;
-
-mod channel_mix;
-mod engine;
-mod ring;
-mod state;
 mod worker;
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use emumble_core::error::EmumbleError;
+use emumble_core::lock_unpoisoned;
+use rtrb::{Consumer, Producer, RingBuffer};
 use tokio::sync::mpsc;
 
-use self::engine::LoopbackWorkerArgs;
 use self::resampler::LoopbackResampler;
-use self::ring::{LOOPBACK_RING_CAPACITY_SAMPLES, LoopbackRingConsumer};
-use self::state::{SharedLoopbackState, WorkerHandle};
-use self::worker::spawn_worker;
+use self::worker::{LoopbackWorkerArgs, spawn_worker};
 use crate::hal::LoopbackHal;
+use crate::platform::session::TokioWorkerThread;
 use crate::traits::{
     LOOPBACK_CHANNELS, LOOPBACK_SAMPLE_RATE_HZ, LoopbackAudioConfig, LoopbackCaptureProvider,
     LoopbackCaptureStatus, LoopbackPcmSink, LoopbackSourceInfo, MediaError, SystemAudioCapture,
     validate_loopback_gain, validate_non_empty_id,
 };
 
+/// Default SPSC ring buffer capacity: 1 second of 48 kHz stereo `f32` samples.
+const LOOPBACK_RING_CAPACITY_SAMPLES: usize =
+    (LOOPBACK_SAMPLE_RATE_HZ as usize) * (LOOPBACK_CHANNELS as usize);
+
+struct SharedLoopbackState {
+    config: Mutex<LoopbackAudioConfig>,
+    status: Mutex<LoopbackCaptureStatus>,
+    sink: Mutex<Option<Arc<dyn LoopbackPcmSink>>>,
+    gain_bits: AtomicU32,
+    muted: AtomicBool,
+    native_rate_hz: AtomicU32,
+    native_channels: AtomicU32,
+    resampler_rebuilds: AtomicU64,
+}
+
+impl SharedLoopbackState {
+    fn new(config: LoopbackAudioConfig) -> Self {
+        let gain_bits = AtomicU32::new(config.gain.to_bits());
+        let muted = AtomicBool::new(config.muted);
+        let status = LoopbackCaptureStatus {
+            muted: config.muted,
+            gain: config.gain,
+            ..LoopbackCaptureStatus::default()
+        };
+        Self {
+            native_rate_hz: AtomicU32::new(config.sample_rate_hz),
+            native_channels: AtomicU32::new(u32::from(config.channels)),
+            resampler_rebuilds: AtomicU64::new(0),
+            config: Mutex::new(config),
+            status: Mutex::new(status),
+            sink: Mutex::new(None),
+            gain_bits,
+            muted,
+        }
+    }
+}
+
+/// Producer end owned exclusively by the loopback worker thread.
+struct LoopbackRingProducer {
+    producer: Producer<f32>,
+}
+
+impl LoopbackRingProducer {
+    fn push_interleaved(&mut self, samples: &[f32]) -> usize {
+        let aligned_len = samples.len() & !1;
+        if aligned_len == 0 {
+            return 0;
+        }
+        let avail_even = self.producer.slots() & !1;
+        let to_write = aligned_len.min(avail_even);
+        if to_write == 0 {
+            return 0;
+        }
+        let (written, _) = self.producer.push_partial_slice(&samples[..to_write]);
+        written.len()
+    }
+}
+
+/// Shared consumer handle allowing non-blocking SPSC reads from RT audio threads via `try_lock`.
+#[derive(Clone)]
+struct LoopbackRingConsumer {
+    inner: Arc<Mutex<Consumer<f32>>>,
+}
+
+impl LoopbackRingConsumer {
+    fn new_pair(capacity_samples: usize) -> (LoopbackRingProducer, Self) {
+        let (producer, consumer) = RingBuffer::new(capacity_samples.max(2));
+        (
+            LoopbackRingProducer { producer },
+            Self {
+                inner: Arc::new(Mutex::new(consumer)),
+            },
+        )
+    }
+
+    fn reset(&self, capacity_samples: usize) -> LoopbackRingProducer {
+        let (producer, consumer) = RingBuffer::new(capacity_samples.max(2));
+        *lock_unpoisoned(&self.inner) = consumer;
+        LoopbackRingProducer { producer }
+    }
+
+    fn pull_48khz_stereo(&self, out: &mut [f32]) -> usize {
+        let max_even = out.len() & !1;
+        if max_even == 0 {
+            return 0;
+        }
+        let Ok(mut consumer) = self.inner.try_lock() else {
+            return 0;
+        };
+        let avail_even = (consumer.slots().min(max_even)) & !1;
+        if avail_even == 0 {
+            return 0;
+        }
+        let (popped, _) = consumer.pop_partial_slice(&mut out[..avail_even]);
+        popped.len()
+    }
+}
+
 /// Live system/desktop audio loopback coordinator backed by a [`LoopbackHal`].
 pub struct LiveLoopbackEngine {
     hal: Arc<dyn LoopbackHal>,
     shared: Arc<SharedLoopbackState>,
     ring_consumer: LoopbackRingConsumer,
-    worker: Mutex<Option<WorkerHandle>>,
+    worker: Mutex<Option<TokioWorkerThread>>,
     lifecycle: Mutex<()>,
 }
 
@@ -79,13 +172,10 @@ impl LiveLoopbackEngine {
     }
 
     fn stop_loopback_locked(&self) {
-        let mut handle = self.worker.lock().expect("loopback worker lock").take();
-        if let Some(ref mut worker) = handle {
+        if let Some(mut worker) = lock_unpoisoned(&self.worker).take() {
             worker.stop_and_join();
         }
-        if let Ok(mut status) = self.shared.status.lock() {
-            status.active = false;
-        }
+        lock_unpoisoned(&self.shared.status).active = false;
     }
 
     fn start_with_config_locked(&self, config: LoopbackAudioConfig) -> Result<(), EmumbleError> {
@@ -113,10 +203,9 @@ impl LiveLoopbackEngine {
             .store(config.gain.to_bits(), Ordering::Release);
         self.shared.muted.store(config.muted, Ordering::Release);
 
-        if let Ok(mut cfg_guard) = self.shared.config.lock() {
-            *cfg_guard = config.clone();
-        }
-        if let Ok(mut status) = self.shared.status.lock() {
+        *lock_unpoisoned(&self.shared.config) = config.clone();
+        {
+            let mut status = lock_unpoisoned(&self.shared.status);
             status.active = true;
             status.device_id = Some(resolved_id);
             status.sample_rate_hz = LOOPBACK_SAMPLE_RATE_HZ;
@@ -139,14 +228,11 @@ impl LiveLoopbackEngine {
             resampler,
         })
         .map_err(|err| {
-            if let Ok(mut status) = self.shared.status.lock() {
-                status.active = false;
-            }
+            lock_unpoisoned(&self.shared.status).active = false;
             MediaError::BackendUnavailable(format!("failed to spawn loopback worker: {err}"))
         })?;
 
-        let mut worker_guard = self.worker.lock().expect("loopback worker lock");
-        *worker_guard = Some(handle);
+        *lock_unpoisoned(&self.worker) = Some(handle);
         Ok(())
     }
 }
@@ -156,19 +242,14 @@ impl LoopbackCaptureProvider for LiveLoopbackEngine {
         if let Some(id) = device_id {
             validate_non_empty_id("device_id", id)?;
         }
-        let _lifecycle = self.lifecycle.lock().expect("loopback lifecycle lock");
-        let mut cfg = self
-            .shared
-            .config
-            .lock()
-            .expect("loopback config lock")
-            .clone();
+        let _lifecycle = lock_unpoisoned(&self.lifecycle);
+        let mut cfg = lock_unpoisoned(&self.shared.config).clone();
         cfg.device_id = device_id.map(str::to_owned);
         self.start_with_config_locked(cfg)
     }
 
     fn stop_loopback(&self) -> Result<(), EmumbleError> {
-        let _lifecycle = self.lifecycle.lock().expect("loopback lifecycle lock");
+        let _lifecycle = lock_unpoisoned(&self.lifecycle);
         self.stop_loopback_locked();
         Ok(())
     }
@@ -177,12 +258,12 @@ impl LoopbackCaptureProvider for LiveLoopbackEngine {
 impl SystemAudioCapture for LiveLoopbackEngine {
     fn configure_loopback(&self, config: LoopbackAudioConfig) -> Result<(), EmumbleError> {
         config.validate()?;
-        let _lifecycle = self.lifecycle.lock().expect("loopback lifecycle lock");
+        let _lifecycle = lock_unpoisoned(&self.lifecycle);
         let (device_changed, was_active) = {
-            let mut cfg_guard = self.shared.config.lock().expect("loopback config lock");
+            let mut cfg_guard = lock_unpoisoned(&self.shared.config);
             let changed = cfg_guard.device_id != config.device_id;
             *cfg_guard = config.clone();
-            let active = self.shared.status.lock().map(|s| s.active).unwrap_or(false);
+            let active = lock_unpoisoned(&self.shared.status).active;
             (changed, active)
         };
 
@@ -190,7 +271,8 @@ impl SystemAudioCapture for LiveLoopbackEngine {
             .gain_bits
             .store(config.gain.to_bits(), Ordering::Release);
         self.shared.muted.store(config.muted, Ordering::Release);
-        if let Ok(mut status) = self.shared.status.lock() {
+        {
+            let mut status = lock_unpoisoned(&self.shared.status);
             status.gain = config.gain;
             status.muted = config.muted;
         }
@@ -198,9 +280,7 @@ impl SystemAudioCapture for LiveLoopbackEngine {
         if was_active && device_changed {
             return self.start_with_config_locked(config);
         }
-        if let Ok(guard) = self.worker.lock()
-            && let Some(worker) = guard.as_ref()
-        {
+        if let Some(worker) = lock_unpoisoned(&self.worker).as_ref() {
             worker.notify_config_updated();
         }
         Ok(())
@@ -211,11 +291,7 @@ impl SystemAudioCapture for LiveLoopbackEngine {
     }
 
     fn loopback_status(&self) -> LoopbackCaptureStatus {
-        self.shared
-            .status
-            .lock()
-            .expect("loopback status lock")
-            .clone()
+        lock_unpoisoned(&self.shared.status).clone()
     }
 
     fn set_gain(&self, gain: f32) -> Result<(), EmumbleError> {
@@ -223,23 +299,15 @@ impl SystemAudioCapture for LiveLoopbackEngine {
         self.shared
             .gain_bits
             .store(normalized.to_bits(), Ordering::Release);
-        if let Ok(mut cfg) = self.shared.config.lock() {
-            cfg.gain = normalized;
-        }
-        if let Ok(mut status) = self.shared.status.lock() {
-            status.gain = normalized;
-        }
+        lock_unpoisoned(&self.shared.config).gain = normalized;
+        lock_unpoisoned(&self.shared.status).gain = normalized;
         Ok(())
     }
 
     fn set_muted(&self, muted: bool) {
         self.shared.muted.store(muted, Ordering::Release);
-        if let Ok(mut cfg) = self.shared.config.lock() {
-            cfg.muted = muted;
-        }
-        if let Ok(mut status) = self.shared.status.lock() {
-            status.muted = muted;
-        }
+        lock_unpoisoned(&self.shared.config).muted = muted;
+        lock_unpoisoned(&self.shared.status).muted = muted;
     }
 
     fn pull_48khz_stereo(&self, out: &mut [f32]) -> usize {
@@ -247,8 +315,6 @@ impl SystemAudioCapture for LiveLoopbackEngine {
     }
 
     fn set_pcm_sink(&self, sink: Option<Arc<dyn LoopbackPcmSink>>) {
-        if let Ok(mut guard) = self.shared.sink.lock() {
-            *guard = sink;
-        }
+        *lock_unpoisoned(&self.shared.sink) = sink;
     }
 }

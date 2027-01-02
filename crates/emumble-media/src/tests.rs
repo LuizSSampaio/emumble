@@ -11,11 +11,11 @@ use emumble_core::error::EmumbleError;
 
 use super::{
     CaptureSource, CaptureSourceInfo, CaptureSourceKind, CapturedVideoFrame, DecodedVideoFrame,
-    LoopbackAudioConfig, LoopbackCaptureBackend, LoopbackCaptureProvider, LoopbackHal,
-    LoopbackPcmSink, LoopbackSampleFormat, MAX_FPS, MAX_VIDEO_DIMENSION, MediaPipeline,
-    PixelFormat, ScreenCaptureBackend, ScreenCaptureConfig, ScreenCaptureHal,
-    ScreenCaptureProvider, StubMediaPipeline, SystemAudioCapture, ThumbnailPreview, VideoDecoder,
-    VideoEncoder, VideoFrameDescriptor, VideoFrameMeta, VideoFrameSink, validate_loopback_gain,
+    LoopbackAudioConfig, LoopbackCaptureProvider, LoopbackHal, LoopbackPcmSink,
+    LoopbackSampleFormat, MAX_FPS, MAX_VIDEO_DIMENSION, MediaPipeline, PixelFormat,
+    ScreenCaptureConfig, ScreenCaptureHal, ScreenCaptureProvider, StubMediaPipeline,
+    SystemAudioCapture, ThumbnailPreview, VideoDecoder, VideoEncoder, VideoFrameDescriptor,
+    VideoFrameMeta, VideoFrameSink, validate_loopback_gain,
 };
 
 fn assert_send_sync_static<T: Send + Sync + 'static>() {}
@@ -72,8 +72,6 @@ fn traits_are_dyn_compatible_send_sync_and_upcastable() {
     assert_send_sync_static::<Box<dyn ScreenCaptureProvider>>();
     assert_send_sync_static::<Box<dyn LoopbackCaptureProvider>>();
     assert_send_sync_static::<Arc<dyn MediaPipeline>>();
-    assert_send_sync_static::<Box<dyn ScreenCaptureBackend>>();
-    assert_send_sync_static::<Box<dyn LoopbackCaptureBackend>>();
     assert_send_sync_static::<Arc<dyn SystemAudioCapture>>();
     assert_send_sync_static::<Arc<dyn VideoFrameSink>>();
     assert_send_sync_static::<Arc<dyn LoopbackPcmSink>>();

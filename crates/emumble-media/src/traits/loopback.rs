@@ -4,12 +4,36 @@ use std::sync::Arc;
 
 use emumble_core::error::EmumbleError;
 
-use super::error::{
-    LOOPBACK_CHANNELS, LOOPBACK_FRAME_MS, LOOPBACK_SAMPLE_RATE_HZ, MAX_LOOPBACK_CHANNELS,
-    MAX_LOOPBACK_FRAME_MS, MAX_LOOPBACK_SAMPLE_RATE_HZ, MIN_LOOPBACK_FRAME_MS,
-    MIN_LOOPBACK_SAMPLE_RATE_HZ, MediaError, validate_loopback_gain, validate_non_empty_id,
+use super::{
+    LOOPBACK_CHANNELS, LOOPBACK_FRAME_MS, LOOPBACK_SAMPLE_RATE_HZ, LoopbackCaptureProvider,
+    MAX_LOOPBACK_CHANNELS, MAX_LOOPBACK_FRAME_MS, MAX_LOOPBACK_SAMPLE_RATE_HZ,
+    MIN_LOOPBACK_FRAME_MS, MIN_LOOPBACK_SAMPLE_RATE_HZ, MediaError, validate_loopback_gain,
+    validate_non_empty_id,
 };
-use super::pipeline::LoopbackCaptureProvider;
+
+/// Validates loopback sample rate, channel count, and frame duration bounds.
+pub(crate) fn validate_loopback_params(
+    sample_rate_hz: u32,
+    channels: u16,
+    frame_duration_ms: u32,
+) -> Result<(), MediaError> {
+    if !(MIN_LOOPBACK_SAMPLE_RATE_HZ..=MAX_LOOPBACK_SAMPLE_RATE_HZ).contains(&sample_rate_hz) {
+        return Err(MediaError::InvalidParameter(format!(
+            "loopback sample_rate_hz {sample_rate_hz} must be within {MIN_LOOPBACK_SAMPLE_RATE_HZ}..={MAX_LOOPBACK_SAMPLE_RATE_HZ}"
+        )));
+    }
+    if channels == 0 || channels > MAX_LOOPBACK_CHANNELS {
+        return Err(MediaError::InvalidParameter(format!(
+            "loopback channels {channels} must be within 1..={MAX_LOOPBACK_CHANNELS}"
+        )));
+    }
+    if !(MIN_LOOPBACK_FRAME_MS..=MAX_LOOPBACK_FRAME_MS).contains(&frame_duration_ms) {
+        return Err(MediaError::InvalidParameter(format!(
+            "loopback frame_duration_ms {frame_duration_ms} must be within {MIN_LOOPBACK_FRAME_MS}..={MAX_LOOPBACK_FRAME_MS}"
+        )));
+    }
+    Ok(())
+}
 
 /// Sample format for captured desktop/system loopback audio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -66,26 +90,7 @@ impl LoopbackAudioConfig {
         if let Some(device_id) = &self.device_id {
             validate_non_empty_id("device_id", device_id)?;
         }
-        if !(MIN_LOOPBACK_SAMPLE_RATE_HZ..=MAX_LOOPBACK_SAMPLE_RATE_HZ)
-            .contains(&self.sample_rate_hz)
-        {
-            return Err(MediaError::InvalidParameter(format!(
-                "loopback sample_rate_hz {} must be within {MIN_LOOPBACK_SAMPLE_RATE_HZ}..={MAX_LOOPBACK_SAMPLE_RATE_HZ}",
-                self.sample_rate_hz
-            )));
-        }
-        if self.channels == 0 || self.channels > MAX_LOOPBACK_CHANNELS {
-            return Err(MediaError::InvalidParameter(format!(
-                "loopback channels {} must be within 1..={MAX_LOOPBACK_CHANNELS}",
-                self.channels
-            )));
-        }
-        if !(MIN_LOOPBACK_FRAME_MS..=MAX_LOOPBACK_FRAME_MS).contains(&self.frame_duration_ms) {
-            return Err(MediaError::InvalidParameter(format!(
-                "loopback frame_duration_ms {} must be within {MIN_LOOPBACK_FRAME_MS}..={MAX_LOOPBACK_FRAME_MS}",
-                self.frame_duration_ms
-            )));
-        }
+        validate_loopback_params(self.sample_rate_hz, self.channels, self.frame_duration_ms)?;
         let _ = validate_loopback_gain(self.gain)?;
         Ok(())
     }

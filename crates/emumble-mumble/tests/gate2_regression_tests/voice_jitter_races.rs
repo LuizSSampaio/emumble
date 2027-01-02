@@ -7,10 +7,10 @@ use emumble_core::events::{BackendCommand, ConnectionPhase, NoopUiWaker};
 use emumble_core::ids::ServerEndpointKey;
 use emumble_mumble::identity::{ClientKeyAlgorithm, generate_self_signed_identity};
 use emumble_mumble::tls::tofu::InMemoryTofuStore;
-use emumble_mumble::voice::failover::effective_opus_bitrate_bps;
-use emumble_mumble::voice::jitter::{JitterBufferPool, JitterConfig, SpeakerPcmFrame};
-use emumble_mumble::voice::opus_codec::{OpusVoiceChannels, OpusVoiceEncoder};
-use emumble_mumble::voice::transport::{LiveVoicePipeline, VoicePipelineConfig};
+use emumble_mumble::voice::{
+    JitterBufferPool, JitterConfig, LiveVoicePipeline, OpusVoiceChannels, OpusVoiceEncoder,
+    SpeakerPcmFrame, VoicePipelineConfig, effective_opus_bitrate_bps,
+};
 use emumble_mumble::{
     LiveMumbleClient, LiveMumbleConfig, MumbleClient, MumbleConnectRequest,
     NoopClientIdentityProvider,

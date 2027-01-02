@@ -18,21 +18,20 @@ pub enum X11CaptureError {
     Fatal(String),
 }
 
-/// RAII System V shared-memory segment attached to an X11 connection via MIT-SHM.
-pub struct ShmSegment {
+/// RAII SysV shared-memory mapping marked `IPC_RMID` immediately after `shmat` so early errors
+/// and crashes can never leak the kernel segment or process mapping.
+struct RawShmMapping {
     shmid: libc::c_int,
     addr: NonNull<u8>,
     len: usize,
-    shmseg: shm::Seg,
 }
 
-// SAFETY: `addr` points to a SysV shared-memory mapping exclusively owned by this struct.
-unsafe impl Send for ShmSegment {}
+// SAFETY: `addr` points to a private SysV shared-memory mapping exclusively owned by this struct.
+unsafe impl Send for RawShmMapping {}
 
-impl ShmSegment {
-    /// Allocates a SysV shared memory segment of `byte_len` bytes and attaches it to `conn`.
-    #[cfg(target_os = "linux")]
-    pub fn allocate<C: Connection>(conn: &C, byte_len: usize) -> Result<Self, String> {
+#[cfg(target_os = "linux")]
+impl RawShmMapping {
+    fn create(byte_len: usize) -> Result<Self, String> {
         let size = byte_len.max(4096);
         // SAFETY: `shmget` with `IPC_PRIVATE` creates a new private SysV shm segment.
         let shmid = unsafe { libc::shmget(libc::IPC_PRIVATE, size, libc::IPC_CREAT | 0o600) };
@@ -45,66 +44,26 @@ impl ShmSegment {
 
         // SAFETY: `shmat` attaches `shmid` into this process's address space.
         let raw_addr = unsafe { libc::shmat(shmid, std::ptr::null(), 0) };
-        if raw_addr == (-1isize) as *mut libc::c_void {
-            // SAFETY: clean up orphaned shmid if shmat fails.
-            unsafe {
-                let _ = libc::shmctl(shmid, libc::IPC_RMID, std::ptr::null_mut());
-            }
-            return Err(format!("shmat failed: {}", std::io::Error::last_os_error()));
-        }
-        let Some(addr) = NonNull::new(raw_addr.cast::<u8>()) else {
-            // SAFETY: clean up orphaned shmid on null pointer.
-            unsafe {
-                let _ = libc::shmctl(shmid, libc::IPC_RMID, std::ptr::null_mut());
-            }
-            return Err("shmat returned null".to_owned());
-        };
-
-        let shmseg = conn
-            .generate_id()
-            .map_err(|e| format!("x11 generate_id failed: {e}"))?;
-        let attach_res = shm::attach(conn, shmseg, shmid as u32, false)
-            .map_err(|e| format!("x11 shm::attach send failed: {e}"))?
-            .check();
-
-        // Mark IPC_RMID immediately so the kernel reclaims the segment once both X11 and
-        // this process detach (`shmdt`), even across abnormal termination.
+        // Mark IPC_RMID immediately so the kernel reclaims the segment once all attachments drop,
+        // even if `shmat` returned null or a subsequent X11 request returns early.
         // SAFETY: `shmid` is valid; `IPC_RMID` defers destruction until nattch == 0.
         unsafe {
             let _ = libc::shmctl(shmid, libc::IPC_RMID, std::ptr::null_mut());
         }
-
-        if let Err(err) = attach_res {
-            // SAFETY: `addr` was attached via `shmat`.
-            unsafe {
-                let _ = libc::shmdt(addr.as_ptr().cast::<libc::c_void>());
-            }
-            return Err(format!("x11 shm::attach rejected: {err:?}"));
+        if raw_addr == (-1isize) as *mut libc::c_void {
+            return Err(format!("shmat failed: {}", std::io::Error::last_os_error()));
         }
-
+        let Some(addr) = NonNull::new(raw_addr.cast::<u8>()) else {
+            return Err("shmat returned null".to_owned());
+        };
         Ok(Self {
             shmid,
             addr,
             len: size,
-            shmseg,
         })
     }
 
-    /// Detaches the segment from the X11 server before dropping the local mapping.
-    pub fn detach<C: Connection>(self, conn: &C) {
-        let _ = shm::detach(conn, self.shmseg);
-        let _ = conn.flush();
-        drop(self);
-    }
-
-    /// Returns the allocated byte capacity of this segment.
-    pub const fn capacity(&self) -> usize {
-        self.len
-    }
-
-    /// Returns a read slice of the first `count` bytes.
-    #[cfg(target_os = "linux")]
-    pub fn slice(&self, count: usize) -> &[u8] {
+    fn slice(&self, count: usize) -> &[u8] {
         let clamped = count.min(self.len);
         // SAFETY: `self.addr` is valid for `self.len` bytes until `Drop`.
         unsafe { std::slice::from_raw_parts(self.addr.as_ptr(), clamped) }
@@ -112,13 +71,51 @@ impl ShmSegment {
 }
 
 #[cfg(target_os = "linux")]
-impl Drop for ShmSegment {
+impl Drop for RawShmMapping {
     fn drop(&mut self) {
-        // SAFETY: `self.addr` was returned by `shmat` and `IPC_RMID` ensures reclamation.
+        // SAFETY: `self.addr` was attached via `shmat` and `IPC_RMID` was already requested.
         unsafe {
             let _ = libc::shmdt(self.addr.as_ptr().cast::<libc::c_void>());
-            let _ = libc::shmctl(self.shmid, libc::IPC_RMID, std::ptr::null_mut());
         }
+    }
+}
+
+/// RAII System V shared-memory segment attached to an X11 connection via MIT-SHM.
+pub struct ShmSegment {
+    mapping: RawShmMapping,
+    shmseg: shm::Seg,
+}
+
+impl ShmSegment {
+    /// Allocates a SysV shared memory segment of `byte_len` bytes and attaches it to `conn`.
+    #[cfg(target_os = "linux")]
+    pub fn allocate<C: Connection>(conn: &C, byte_len: usize) -> Result<Self, String> {
+        let mapping = RawShmMapping::create(byte_len)?;
+        let shmseg = conn
+            .generate_id()
+            .map_err(|e| format!("x11 generate_id failed: {e}"))?;
+        shm::attach(conn, shmseg, mapping.shmid as u32, false)
+            .map_err(|e| format!("x11 shm::attach send failed: {e}"))?
+            .check()
+            .map_err(|err| format!("x11 shm::attach rejected: {err:?}"))?;
+        Ok(Self { mapping, shmseg })
+    }
+
+    /// Detaches the segment from the X11 server before dropping the local mapping.
+    pub fn detach<C: Connection>(self, conn: &C) {
+        let _ = shm::detach(conn, self.shmseg);
+        let _ = conn.flush();
+    }
+
+    /// Returns the allocated byte capacity of this segment.
+    pub const fn capacity(&self) -> usize {
+        self.mapping.len
+    }
+
+    /// Returns a read slice of the first `count` bytes.
+    #[cfg(target_os = "linux")]
+    pub fn slice(&self, count: usize) -> &[u8] {
+        self.mapping.slice(count)
     }
 }
 
@@ -145,9 +142,7 @@ pub fn capture_region_bgra<C: Connection>(
             }
             match ShmSegment::allocate(conn, expected_bytes) {
                 Ok(seg) => *shm_slot = Some(seg),
-                Err(_) => {
-                    *shm_enabled = false;
-                }
+                Err(_) => *shm_enabled = false,
             }
         }
         if let Some(seg) = shm_slot.as_ref() {

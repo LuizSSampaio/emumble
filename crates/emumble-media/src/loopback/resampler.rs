@@ -1,19 +1,21 @@
-//! Dynamic `rubato 5.1` resampler and multi-channel adapter targeting 48 kHz stereo `f32`.
+//! Dynamic `rubato 5.1` resampler and multi-channel (`1..=8` ch) stereo adapter targeting 48 kHz.
 
+use std::f64::consts::FRAC_1_SQRT_2;
+
+use emumble_core::sanitize_clamped;
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{
     Async, FixedAsync, Resampler, SincInterpolationParameters, SincInterpolationType,
     WindowFunction,
 };
 
-use super::channel_mix::mix_to_stereo;
 use crate::traits::{
-    LOOPBACK_CHANNELS, LOOPBACK_SAMPLE_RATE_HZ, MAX_LOOPBACK_CHANNELS, MAX_LOOPBACK_FRAME_MS,
-    MAX_LOOPBACK_SAMPLE_RATE_HZ, MIN_LOOPBACK_FRAME_MS, MIN_LOOPBACK_SAMPLE_RATE_HZ, MediaError,
+    LOOPBACK_CHANNELS, LOOPBACK_SAMPLE_RATE_HZ, MediaError, validate_loopback_params,
 };
 
 const MAX_RELATIVE_RATIO: f64 = 1.05;
 const STAGING_MIN_FRAMES: usize = 8_192;
+const LFE_WEIGHT: f64 = 0.25;
 
 fn sinc_params() -> SincInterpolationParameters {
     SincInterpolationParameters::new(128, WindowFunction::BlackmanHarris2)
@@ -41,7 +43,7 @@ impl LoopbackResampler {
         input_channels: u16,
         frame_duration_ms: u32,
     ) -> Result<Self, MediaError> {
-        validate_resampler_params(input_rate_hz, input_channels, frame_duration_ms)?;
+        validate_loopback_params(input_rate_hz, input_channels, frame_duration_ms)?;
         let out_frames_per_packet = output_frames_for_duration(frame_duration_ms);
         let resampler = build_async_resampler(input_rate_hz, out_frames_per_packet)?;
         let staging_frames = staging_capacity(resampler.as_ref(), out_frames_per_packet);
@@ -66,7 +68,7 @@ impl LoopbackResampler {
         input_channels: u16,
         frame_duration_ms: u32,
     ) -> Result<bool, MediaError> {
-        validate_resampler_params(input_rate_hz, input_channels, frame_duration_ms)?;
+        validate_loopback_params(input_rate_hz, input_channels, frame_duration_ms)?;
         if self.input_rate_hz == input_rate_hz
             && self.input_channels == input_channels
             && self.frame_duration_ms == frame_duration_ms
@@ -205,29 +207,6 @@ impl LoopbackResampler {
     }
 }
 
-fn validate_resampler_params(
-    input_rate_hz: u32,
-    input_channels: u16,
-    frame_duration_ms: u32,
-) -> Result<(), MediaError> {
-    if !(MIN_LOOPBACK_SAMPLE_RATE_HZ..=MAX_LOOPBACK_SAMPLE_RATE_HZ).contains(&input_rate_hz) {
-        return Err(MediaError::InvalidParameter(format!(
-            "loopback sample_rate_hz {input_rate_hz} must be within {MIN_LOOPBACK_SAMPLE_RATE_HZ}..={MAX_LOOPBACK_SAMPLE_RATE_HZ}"
-        )));
-    }
-    if input_channels == 0 || input_channels > MAX_LOOPBACK_CHANNELS {
-        return Err(MediaError::InvalidParameter(format!(
-            "loopback channels {input_channels} must be within 1..={MAX_LOOPBACK_CHANNELS}"
-        )));
-    }
-    if !(MIN_LOOPBACK_FRAME_MS..=MAX_LOOPBACK_FRAME_MS).contains(&frame_duration_ms) {
-        return Err(MediaError::InvalidParameter(format!(
-            "loopback frame_duration_ms {frame_duration_ms} must be within {MIN_LOOPBACK_FRAME_MS}..={MAX_LOOPBACK_FRAME_MS}"
-        )));
-    }
-    Ok(())
-}
-
 const fn output_frames_for_duration(frame_duration_ms: u32) -> usize {
     ((LOOPBACK_SAMPLE_RATE_HZ as usize) * (frame_duration_ms as usize)) / 1000
 }
@@ -257,4 +236,93 @@ fn build_async_resampler(
 fn staging_capacity(resampler: Option<&Async<f32>>, out_frames: usize) -> usize {
     let min_req = resampler.map_or(out_frames * 4, |r| r.input_frames_max().saturating_mul(2));
     STAGING_MIN_FRAMES.max(min_req)
+}
+
+/// Mixes one interleaved frame of `1..=8` channels into a stereo `(left, right)` pair.
+#[inline]
+fn mix_to_stereo(frame: &[f32]) -> (f32, f32) {
+    match frame.len() {
+        0 => (0.0, 0.0),
+        1 => {
+            let m = sanitize_clamped(frame[0]);
+            (m, m)
+        }
+        2 => (sanitize_clamped(frame[0]), sanitize_clamped(frame[1])),
+        3 => {
+            let l = f64::from(sanitize_clamped(frame[0]));
+            let r = f64::from(sanitize_clamped(frame[1]));
+            let c = f64::from(sanitize_clamped(frame[2])) * FRAC_1_SQRT_2;
+            let norm = 1.0 / (1.0 + FRAC_1_SQRT_2);
+            (((l + c) * norm) as f32, ((r + c) * norm) as f32)
+        }
+        4 => {
+            let fl = f64::from(sanitize_clamped(frame[0]));
+            let fr = f64::from(sanitize_clamped(frame[1]));
+            let bl = f64::from(sanitize_clamped(frame[2])) * FRAC_1_SQRT_2;
+            let br = f64::from(sanitize_clamped(frame[3])) * FRAC_1_SQRT_2;
+            let norm = 1.0 / (1.0 + FRAC_1_SQRT_2);
+            (((fl + bl) * norm) as f32, ((fr + br) * norm) as f32)
+        }
+        5 => {
+            let fl = f64::from(sanitize_clamped(frame[0]));
+            let fr = f64::from(sanitize_clamped(frame[1]));
+            let fc = f64::from(sanitize_clamped(frame[2])) * FRAC_1_SQRT_2;
+            let bl = f64::from(sanitize_clamped(frame[3])) * FRAC_1_SQRT_2;
+            let br = f64::from(sanitize_clamped(frame[4])) * FRAC_1_SQRT_2;
+            let norm = 1.0 / (1.0 + 2.0 * FRAC_1_SQRT_2);
+            (
+                ((fl + fc + bl) * norm) as f32,
+                ((fr + fc + br) * norm) as f32,
+            )
+        }
+        6 => {
+            let fl = f64::from(sanitize_clamped(frame[0]));
+            let fr = f64::from(sanitize_clamped(frame[1]));
+            let fc = f64::from(sanitize_clamped(frame[2])) * FRAC_1_SQRT_2;
+            let lfe = f64::from(sanitize_clamped(frame[3])) * LFE_WEIGHT;
+            let sl = f64::from(sanitize_clamped(frame[4])) * FRAC_1_SQRT_2;
+            let sr = f64::from(sanitize_clamped(frame[5])) * FRAC_1_SQRT_2;
+            let norm = 1.0 / (1.0 + 2.0 * FRAC_1_SQRT_2 + LFE_WEIGHT);
+            (
+                ((fl + fc + lfe + sl) * norm) as f32,
+                ((fr + fc + lfe + sr) * norm) as f32,
+            )
+        }
+        8 => {
+            let fl = f64::from(sanitize_clamped(frame[0]));
+            let fr = f64::from(sanitize_clamped(frame[1]));
+            let fc = f64::from(sanitize_clamped(frame[2])) * FRAC_1_SQRT_2;
+            let lfe = f64::from(sanitize_clamped(frame[3])) * LFE_WEIGHT;
+            let bl = f64::from(sanitize_clamped(frame[4])) * FRAC_1_SQRT_2;
+            let br = f64::from(sanitize_clamped(frame[5])) * FRAC_1_SQRT_2;
+            let sl = f64::from(sanitize_clamped(frame[6])) * FRAC_1_SQRT_2;
+            let sr = f64::from(sanitize_clamped(frame[7])) * FRAC_1_SQRT_2;
+            let norm = 1.0 / (1.0 + 3.0 * FRAC_1_SQRT_2 + LFE_WEIGHT);
+            (
+                ((fl + fc + lfe + bl + sl) * norm) as f32,
+                ((fr + fc + lfe + br + sr) * norm) as f32,
+            )
+        }
+        _ => {
+            let fl = f64::from(sanitize_clamped(frame[0]));
+            let fr = f64::from(sanitize_clamped(frame[1]));
+            let fc = f64::from(sanitize_clamped(frame[2])) * FRAC_1_SQRT_2;
+            let lfe = f64::from(sanitize_clamped(frame[3])) * LFE_WEIGHT;
+            let mut l_sum = fl + fc + lfe;
+            let mut r_sum = fr + fc + lfe;
+            let mut l_w = 1.0 + FRAC_1_SQRT_2 + LFE_WEIGHT;
+            let mut r_w = l_w;
+            for (idx, &sample) in frame.iter().enumerate().skip(4) {
+                let s = f64::from(sanitize_clamped(sample)) * FRAC_1_SQRT_2;
+                if idx % 2 == 0 {
+                    l_sum += s;
+                    l_w += FRAC_1_SQRT_2;
+                } else {
+                    r_sum += s;
+                    r_w += FRAC_1_SQRT_2;
+                }
+            }
+            ((l_sum / l_w) as f32, (r_sum / r_w) as f32)
+        }
+    }
 }

@@ -1,6 +1,5 @@
 use std::path::Path;
 
-use super::library::color_scheme_file_path;
 use super::*;
 
 fn sample_variant(bg: &str) -> ThemeVariant {

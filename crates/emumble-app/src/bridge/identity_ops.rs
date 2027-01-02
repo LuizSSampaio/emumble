@@ -17,15 +17,7 @@ pub(in crate::bridge) fn identity_summaries(store: &ConfigStore) -> Vec<ClientId
     store
         .identities()
         .iter()
-        .map(|meta| ClientIdentitySummary {
-            id: meta.id.clone(),
-            label: meta.label.clone(),
-            common_name: meta.common_name.clone(),
-            sha1_hex: meta.sha1_hex.clone(),
-            sha256_hex: meta.sha256_hex.clone(),
-            format: meta.format.into(),
-            has_passphrase: meta.has_passphrase,
-        })
+        .map(ClientIdentitySummary::from)
         .collect()
 }
 
@@ -87,9 +79,8 @@ fn generate_and_persist(
     algorithm: ClientCertAlgorithmDto,
     passphrase: Option<String>,
 ) -> Result<Vec<ClientIdentitySummary>, EmumbleError> {
-    let generated =
-        generate_self_signed_identity(&common_name, algorithm.into(), passphrase.as_deref())
-            .map_err(|err| EmumbleError::Protocol(err.to_string()))?;
+    let generated = generate_self_signed_identity(&common_name, algorithm, passphrase.as_deref())
+        .map_err(|err| EmumbleError::Protocol(err.to_string()))?;
 
     let (format, bytes) = match generated.pkcs12_bundle {
         Some(p12) => (IdentityFormat::Pkcs12, p12),
@@ -170,7 +161,7 @@ fn import_and_persist(
     bytes: Vec<u8>,
     passphrase: Option<String>,
 ) -> Result<Vec<ClientIdentitySummary>, EmumbleError> {
-    let loaded = load_identity_for_tls(&bytes, format.into(), passphrase.as_deref())
+    let loaded = load_identity_for_tls(&bytes, format, passphrase.as_deref())
         .map_err(|err| EmumbleError::Protocol(err.to_string()))?;
 
     let id = IdentityId::new_v4();
@@ -179,7 +170,7 @@ fn import_and_persist(
         id: id.clone(),
         label,
         common_name: loaded.common_name,
-        format: format.into(),
+        format,
         material: IdentityMaterial::new(bytes, passphrase)?,
         created_at_unix: current_unix_timestamp(),
     };

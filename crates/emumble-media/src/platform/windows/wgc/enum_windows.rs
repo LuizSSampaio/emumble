@@ -17,10 +17,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 #[cfg(target_os = "windows")]
 use windows::core::BOOL;
 
+use super::super::{WGC_MONITOR_PREFIX, WGC_WINDOW_PREFIX};
 use crate::traits::{CaptureSourceInfo, CaptureSourceKind, MediaError};
-
-const WGC_MONITOR_PREFIX: &str = "wgc-monitor:";
-const WGC_WINDOW_PREFIX: &str = "wgc-window:";
 
 /// Resolved Win32 target handle for Windows Graphics Capture stored as a `Send` integer handle.
 #[cfg(target_os = "windows")]

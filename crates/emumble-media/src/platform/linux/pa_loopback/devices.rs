@@ -1,46 +1,16 @@
 //! PulseAudio `.monitor` source enumeration via `libpulse-binding` standard mainloop.
 
 use std::cell::{Cell, RefCell};
-use std::ffi::c_void;
 use std::rc::Rc;
 
 use emumble_core::error::EmumbleError;
 use libpulse_binding as pulse;
 use pulse::callbacks::ListResult;
 use pulse::context::{Context, FlagSet as ContextFlagSet, State as ContextState};
-use pulse::mainloop::api::{Mainloop as MainloopTrait, MainloopInnerType};
 use pulse::mainloop::standard::{IterateResult, Mainloop as StandardMainloop};
-use pulse::mainloop::threaded::Mainloop as ThreadedMainloop;
 use pulse::operation::State as OpState;
 
 use crate::traits::{LoopbackSourceInfo, MediaError};
-
-#[cfg(target_os = "linux")]
-unsafe extern "C" {
-    fn pa_threaded_mainloop_signal(m: *mut c_void, wait_for_accept: i32);
-}
-
-/// Thread-safe handle to signal a PulseAudio threaded mainloop without aliasing `&mut Mainloop`.
-#[cfg(target_os = "linux")]
-#[derive(Clone, Copy)]
-pub(super) struct MainloopSignalPtr(*mut c_void);
-
-#[cfg(target_os = "linux")]
-unsafe impl Send for MainloopSignalPtr {}
-#[cfg(target_os = "linux")]
-unsafe impl Sync for MainloopSignalPtr {}
-
-#[cfg(target_os = "linux")]
-impl MainloopSignalPtr {
-    pub(super) fn from_mainloop(ml: &ThreadedMainloop) -> Self {
-        Self(ml.inner().get_ptr().cast())
-    }
-
-    #[inline]
-    pub(super) fn signal(self) {
-        unsafe { pa_threaded_mainloop_signal(self.0, 0) };
-    }
-}
 
 struct RawPaSource {
     id: String,

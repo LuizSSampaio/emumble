@@ -113,7 +113,7 @@ fn load_stored_for_export(
 ) -> Result<LoadedClientIdentity, EmumbleError> {
     let mut last_err = None;
     for candidate in [cached, requested, None] {
-        match load_identity_for_tls(raw_bytes, stored_format.into(), candidate) {
+        match load_identity_for_tls(raw_bytes, stored_format, candidate) {
             Ok(loaded) => return Ok(loaded),
             Err(err) => last_err = Some(err),
         }
@@ -174,7 +174,7 @@ fn unlock_and_cache(
         (meta.label, meta.format, bytes)
     };
 
-    let _loaded = load_identity_for_tls(&raw_bytes, stored_format.into(), Some(&passphrase))
+    let _loaded = load_identity_for_tls(&raw_bytes, stored_format, Some(&passphrase))
         .map_err(|err| EmumbleError::Protocol(err.to_string()))?;
     passphrases.insert(id.clone(), passphrase);
     Ok(label)

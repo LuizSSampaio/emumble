@@ -2,9 +2,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::ConfigStore;
-use crate::config::{
-    ClientIdentityMeta, IdentitiesStore, IdentityImportRequest, validate_identity_relative_path,
-};
+use crate::config::{ClientIdentityMeta, IdentityImportRequest, validate_identity_relative_path};
 use crate::error::{EmumbleError, Result};
 use crate::ids::IdentityId;
 use crate::storage::{self, FileSensitivity};
@@ -16,10 +14,6 @@ use crate::storage::{self, FileSensitivity};
 impl ConfigStore {
     pub fn identities(&self) -> &[ClientIdentityMeta] {
         self.identities.list()
-    }
-
-    pub fn identities_store(&self) -> &IdentitiesStore {
-        &self.identities
     }
 
     pub fn identity(&self, id: &IdentityId) -> Option<&ClientIdentityMeta> {
@@ -34,6 +28,7 @@ impl ConfigStore {
     /// with mode `0o600` inside `certs_dir` (`0o700` on Unix) and persisting
     /// `identities.toml`. Rolls back the written file if metadata persistence fails.
     pub fn import_identity(&mut self, req: IdentityImportRequest) -> Result<ClientIdentityMeta> {
+        self.require_persistent_identity_store()?;
         let meta = req.to_metadata()?;
         self.import_identity_inner(meta, req.material.as_bytes())
     }
@@ -47,8 +42,18 @@ impl ConfigStore {
         sha1_hex: &str,
         sha256_hex: &str,
     ) -> Result<ClientIdentityMeta> {
+        self.require_persistent_identity_store()?;
         let meta = req.to_metadata_with_cert_hashes(sha1_hex, sha256_hex)?;
         self.import_identity_inner(meta, req.material.as_bytes())
+    }
+
+    fn require_persistent_identity_store(&self) -> Result<()> {
+        if !self.persist_to_disk {
+            return Err(EmumbleError::validation(
+                "cannot manage client identity files without a persistent configuration store",
+            ));
+        }
+        Ok(())
     }
 
     fn import_identity_inner(
@@ -85,6 +90,7 @@ impl ConfigStore {
 
     /// Reads managed identity certificate bytes after verifying path and symlink containment.
     pub fn read_identity_bytes(&self, id: &IdentityId) -> Result<Vec<u8>> {
+        self.require_persistent_identity_store()?;
         let meta = self
             .identities
             .get(id)
@@ -101,6 +107,7 @@ impl ConfigStore {
     /// Removes an identity's metadata, saves `identities.toml`, and deletes its managed
     /// certificate file inside `certs_dir` (ignoring `NotFound`).
     pub fn remove_identity(&mut self, id: &IdentityId) -> Result<ClientIdentityMeta> {
+        self.require_persistent_identity_store()?;
         let meta = self
             .identities
             .get(id)
@@ -109,16 +116,13 @@ impl ConfigStore {
         let dest = self.identities.resolve_path(&self.paths.certs_dir, id)?;
         ensure_no_symlinks_under(&self.paths.certs_dir, &meta.relative_path, &dest)?;
 
-        let idx = self
+        let (idx, removed) = self
             .identities
-            .identities
-            .iter()
-            .position(|m| &m.id == id)
+            .remove_with_index(id)
             .ok_or_else(|| EmumbleError::not_found(format!("identity '{id}'")))?;
-        let removed = self.identities.identities.remove(idx);
 
         if let Err(err) = self.save_identities() {
-            self.identities.identities.insert(idx, removed);
+            self.identities.restore_at(idx, removed);
             return Err(err);
         }
 

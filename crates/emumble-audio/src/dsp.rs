@@ -1,24 +1,19 @@
 //! Real-time 48 kHz / 10 ms voice DSP pipeline (AEC3, NS, AGC2) and transmission gating.
 
-pub mod ptt;
-pub mod vad;
+mod gate;
 
+use emumble_core::{sanitize_clamped, sanitize_sample};
 use sonora::config::{
     AdaptiveDigital, EchoCanceller, GainController2, HighPassFilter, MaxProcessingRate,
     NoiseSuppression, Pipeline,
 };
 use sonora::{AudioProcessing, Config, StreamConfig};
 
-use self::ptt::PttGate;
-use self::vad::VadGate;
-use crate::mixer::meters::MIN_DBFS;
-use crate::sanitize::sanitize_sample;
+pub use self::gate::{PttGate, TransmissionGate, TransmissionGateStatus, VadGate};
 use crate::traits::{
-    AudioDspParams, AudioError, AudioTransmissionMode, INTERNAL_FRAME_SAMPLES_MONO,
-    INTERNAL_SAMPLE_RATE_HZ,
+    AudioDspParams, AudioError, INTERNAL_FRAME_SAMPLES_MONO, INTERNAL_SAMPLE_RATE_HZ,
+    STEREO_10MS_SAMPLES,
 };
-
-const STEREO_10MS_SAMPLES: usize = INTERNAL_FRAME_SAMPLES_MONO * 2;
 
 fn build_sonora_config(aec: bool, ns: bool, agc: bool) -> Config {
     Config {
@@ -182,7 +177,7 @@ impl VoiceDspPipeline {
 
         if self.is_bypassed() {
             for i in 0..INTERNAL_FRAME_SAMPLES_MONO {
-                out_mono[i] = sanitize_sample(near_end_48khz_mono[i]).clamp(-1.0, 1.0);
+                out_mono[i] = sanitize_clamped(near_end_48khz_mono[i]);
             }
             return Ok(());
         }
@@ -200,70 +195,8 @@ impl VoiceDspPipeline {
             .map_err(|err| AudioError::InvalidParameter(format!("sonora capture error: {err}")))?;
 
         for i in 0..INTERNAL_FRAME_SAMPLES_MONO {
-            out_mono[i] = sanitize_sample(self.capture_out[i]).clamp(-1.0, 1.0);
+            out_mono[i] = sanitize_clamped(self.capture_out[i]);
         }
         Ok(())
-    }
-}
-
-/// Snapshot produced by [`TransmissionGate`] for each 10 ms capture quantum.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TransmissionGateStatus {
-    pub transmitting: bool,
-    pub vad_open: bool,
-    pub ptt_active: bool,
-    pub input_dbfs: f32,
-}
-
-impl Default for TransmissionGateStatus {
-    fn default() -> Self {
-        Self {
-            transmitting: false,
-            vad_open: false,
-            ptt_active: false,
-            input_dbfs: MIN_DBFS,
-        }
-    }
-}
-
-/// Combined Continuous / VAD / PTT transmission gate respecting local mute and deafen flags.
-#[derive(Debug, Clone, Default)]
-pub struct TransmissionGate {
-    pub mode: AudioTransmissionMode,
-    pub ptt: PttGate,
-    pub vad: VadGate,
-    pub self_muted: bool,
-    pub self_deafened: bool,
-}
-
-impl TransmissionGate {
-    /// Applies updated DSP parameters to the gate without dropping active hold/tail state.
-    pub fn apply_params(&mut self, params: &AudioDspParams) -> Result<(), AudioError> {
-        params.validate()?;
-        self.mode = params.transmission_mode;
-        self.ptt.set_release_delay_ms(params.ptt_release_delay_ms)?;
-        self.vad.configure(
-            params.vad_threshold_db,
-            params.vad_attack_ms,
-            params.vad_hold_ms,
-        )
-    }
-
-    /// Steps the transmission gate by one 10 ms frame and returns gating + level telemetry.
-    pub fn evaluate_10ms(&mut self, post_dsp_mono: &[f32]) -> TransmissionGateStatus {
-        let ptt_active = self.ptt.tick_10ms();
-        let vad_open = self.vad.process_frame(post_dsp_mono);
-        let raw_open = match self.mode {
-            AudioTransmissionMode::Continuous => true,
-            AudioTransmissionMode::PushToTalk => ptt_active,
-            AudioTransmissionMode::VoiceActivity => vad_open,
-        };
-        let transmitting = raw_open && !self.self_muted && !self.self_deafened;
-        TransmissionGateStatus {
-            transmitting,
-            vad_open,
-            ptt_active,
-            input_dbfs: self.vad.last_dbfs(),
-        }
     }
 }

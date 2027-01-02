@@ -1,20 +1,23 @@
-//! Linux display server detection and media backend wiring tests.
+//! Linux display server detection and media HAL wiring tests.
 
 use emumble_core::error::EmumbleError;
+use tokio::sync::mpsc;
 
+use crate::hal::ScreenCaptureHal;
+use crate::platform::UnsupportedScreenCaptureHal;
 use crate::platform::linux::{
-    LinuxDisplayServer, LinuxLoopbackBackend, LinuxLoopbackBackendConfig,
-    LinuxScreenCaptureBackend, WaylandPortalPipeWireConfig, X11MitShmConfig, default_loopback_hal,
-    default_screen_capture_hal, detect_display_server_from,
+    LinuxDisplayServer, LinuxLoopbackBackendConfig, WaylandPortalPipeWireConfig, X11MitShmConfig,
+    default_loopback_hal, default_screen_capture_hal, detect_display_server_from,
+    pa_loopback::PulseAudioLoopbackHal, pw_loopback::PipeWireLoopbackHal,
+    wayland::WaylandScreenCaptureHal, x11::X11ScreenCaptureHal,
 };
 use crate::{
-    LiveMediaPipeline, LoopbackAudioConfig, LoopbackBackendKind, LoopbackCaptureBackend,
-    MediaPipeline, MediaPipelineState, ScreenCaptureBackend, ScreenCaptureBackendKind,
-    ScreenCaptureConfig,
+    LiveMediaPipeline, LoopbackBackendKind, LoopbackHal, MediaPipeline, MediaPipelineState,
+    ScreenCaptureBackendKind, ScreenCaptureConfig,
 };
 
 #[test]
-fn linux_display_server_detection_and_backend_seams() {
+fn linux_display_server_detection_and_hal_seams() {
     assert_eq!(
         detect_display_server_from(None, Some("wayland"), None),
         LinuxDisplayServer::Wayland
@@ -48,96 +51,60 @@ fn linux_display_server_detection_and_backend_seams() {
         LinuxDisplayServer::Unknown
     );
 
-    let wayland = LinuxScreenCaptureBackend::new(
-        LinuxDisplayServer::Wayland,
-        WaylandPortalPipeWireConfig::default(),
-        X11MitShmConfig::default(),
-    );
+    let wayland = WaylandScreenCaptureHal::new(WaylandPortalPipeWireConfig::default());
     assert_eq!(
         wayland.backend_kind(),
         ScreenCaptureBackendKind::WaylandPortalPipeWire
     );
-    assert_eq!(wayland.display_server(), LinuxDisplayServer::Wayland);
-    assert!(wayland.wayland_config().persist_restore_token);
-    assert!(wayland.x11_config().use_xrandr);
-    assert_eq!(
-        wayland.build_hal().backend_kind(),
-        ScreenCaptureBackendKind::WaylandPortalPipeWire
-    );
+    assert!(wayland.config().persist_restore_token);
     let sources = wayland
         .enumerate_sources()
         .expect("wayland portal enumeration returns logical portal source");
     assert_eq!(sources.len(), 1);
     assert_eq!(sources[0].id, "wayland-portal");
+    let (frame_tx, _frame_rx) = mpsc::channel(1);
+    let (event_tx, _event_rx) = mpsc::channel(1);
     let err = wayland
-        .begin_capture(&ScreenCaptureConfig::new("mon-0"))
-        .unwrap_err();
+        .start_session(&ScreenCaptureConfig::new("mon-0"), frame_tx, event_tx)
+        .err()
+        .expect("non-portal source id must fail");
     assert!(matches!(err, EmumbleError::Media(_)));
-    wayland.end_capture().expect("end_capture on idle succeeds");
 
-    let x11 = LinuxScreenCaptureBackend::new(
-        LinuxDisplayServer::X11,
-        WaylandPortalPipeWireConfig::default(),
-        X11MitShmConfig::default(),
-    );
+    let x11 = X11ScreenCaptureHal::new(X11MitShmConfig::default());
     assert_eq!(x11.backend_kind(), ScreenCaptureBackendKind::X11MitShm);
-    assert_eq!(
-        x11.build_hal().backend_kind(),
-        ScreenCaptureBackendKind::X11MitShm
-    );
+    assert!(x11.config().use_xrandr);
+    let (frame_tx, _frame_rx) = mpsc::channel(1);
+    let (event_tx, _event_rx) = mpsc::channel(1);
     let err = x11
-        .begin_capture(&ScreenCaptureConfig::new("   "))
-        .unwrap_err();
+        .start_session(&ScreenCaptureConfig::new("   "), frame_tx, event_tx)
+        .err()
+        .expect("blank source id must fail validation");
     assert!(matches!(err, EmumbleError::Media(ref msg) if msg.contains("invalid")));
-    x11.end_capture().expect("end_capture on idle succeeds");
 
-    let unknown = LinuxScreenCaptureBackend::new(
-        LinuxDisplayServer::Unknown,
-        WaylandPortalPipeWireConfig::default(),
-        X11MitShmConfig::default(),
-    );
+    let unknown = UnsupportedScreenCaptureHal::new("no display server");
     assert_eq!(
         unknown.backend_kind(),
         ScreenCaptureBackendKind::Unsupported
     );
-    assert_eq!(
-        unknown.build_hal().backend_kind(),
-        ScreenCaptureBackendKind::Unsupported
-    );
     let err = unknown.enumerate_sources().unwrap_err();
-    assert!(matches!(err, EmumbleError::Media(ref msg) if msg.contains("unavailable")));
+    assert!(matches!(err, EmumbleError::Media(ref msg) if msg.contains("no display server")));
+    let (frame_tx, _frame_rx) = mpsc::channel(1);
+    let (event_tx, _event_rx) = mpsc::channel(1);
     let err = unknown
-        .begin_capture(&ScreenCaptureConfig::new("mon-0"))
-        .unwrap_err();
-    assert!(matches!(err, EmumbleError::Media(ref msg) if msg.contains("unavailable")));
-    let err = unknown.end_capture().unwrap_err();
-    assert!(matches!(err, EmumbleError::Media(ref msg) if msg.contains("unavailable")));
+        .start_session(&ScreenCaptureConfig::new("mon-0"), frame_tx, event_tx)
+        .err()
+        .expect("unsupported HAL start_session must fail");
+    assert!(matches!(err, EmumbleError::Media(ref msg) if msg.contains("no display server")));
 
-    let pw = LinuxLoopbackBackend::new(LinuxLoopbackBackendConfig::default());
+    let pw = PipeWireLoopbackHal::new(LinuxLoopbackBackendConfig::default());
     assert_eq!(pw.backend_kind(), LoopbackBackendKind::PipeWireMonitor);
-    assert_eq!(
-        pw.build_hal().backend_kind(),
-        LoopbackBackendKind::PipeWireMonitor
-    );
     assert!(pw.config().exclude_emumble_node);
-    let bad_lb = LoopbackAudioConfig {
-        channels: 0,
-        ..Default::default()
-    };
-    let err = pw.begin_loopback(&bad_lb).unwrap_err();
-    assert!(matches!(err, EmumbleError::Media(ref msg) if msg.contains("invalid")));
-    pw.end_loopback()
-        .expect("end_loopback on idle succeeds cleanly");
 
-    let pa = LinuxLoopbackBackend::new(LinuxLoopbackBackendConfig {
+    let pa = PulseAudioLoopbackHal::new(LinuxLoopbackBackendConfig {
         prefer_pipewire: false,
         ..LinuxLoopbackBackendConfig::default()
     });
     assert_eq!(pa.backend_kind(), LoopbackBackendKind::PulseAudioMonitor);
-    assert_eq!(
-        pa.build_hal().backend_kind(),
-        LoopbackBackendKind::PulseAudioMonitor
-    );
 
     let _ = default_screen_capture_hal();
     let _ = default_loopback_hal();

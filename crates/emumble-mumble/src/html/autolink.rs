@@ -1,5 +1,7 @@
 //! Bare URL detection for plain-text rich-text spans.
 
+use super::ALLOWED_URL_SCHEMES;
+
 /// One text piece from [`autolink_text`], with a link target when it is a URL.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AutolinkPart {
@@ -9,25 +11,24 @@ pub struct AutolinkPart {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UrlKind {
-    Http,
-    Https,
-    Mumble,
+    Scheme,
     Www,
 }
 
 impl UrlKind {
     fn match_prefix(s: &str) -> Option<(Self, &'static str)> {
-        for (kind, prefix) in [
-            (Self::Https, "https://"),
-            (Self::Http, "http://"),
-            (Self::Mumble, "mumble://"),
-            (Self::Www, "www."),
-        ] {
+        for prefix in ALLOWED_URL_SCHEMES {
             if s.get(..prefix.len())
                 .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
             {
-                return Some((kind, prefix));
+                return Some((Self::Scheme, prefix));
             }
+        }
+        let www = "www.";
+        if s.get(..www.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(www))
+        {
+            return Some((Self::Www, www));
         }
         None
     }
@@ -111,7 +112,7 @@ fn match_url_at(slice: &str) -> Option<(usize, String)> {
 
     let href = match kind {
         UrlKind::Www => format!("https://{candidate}"),
-        UrlKind::Http | UrlKind::Https | UrlKind::Mumble => candidate.to_owned(),
+        UrlKind::Scheme => candidate.to_owned(),
     };
     Some((candidate.len(), href))
 }

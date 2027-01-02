@@ -70,6 +70,13 @@ impl UserKey {
         Ok(Self::Name(trimmed.to_owned()))
     }
 
+    pub fn canonicalized(&self) -> Result<Self> {
+        match self {
+            Self::CertHash(hash) => Self::cert_hash(hash),
+            Self::Name(name) => Self::name(name),
+        }
+    }
+
     pub fn as_str(&self) -> &str {
         match self {
             Self::CertHash(hash) => hash,
@@ -123,6 +130,12 @@ pub struct UserOverrideKey {
 impl UserOverrideKey {
     pub fn new(server_id: ServerId, user: UserKey) -> Self {
         Self { server_id, user }
+    }
+
+    pub fn canonicalized(&self) -> Result<Self> {
+        let server_id = ServerId::parse(self.server_id.as_str())?;
+        let user = self.user.canonicalized()?;
+        Ok(Self::new(server_id, user))
     }
 }
 

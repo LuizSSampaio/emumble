@@ -3,7 +3,6 @@
 mod annexb;
 mod decoder;
 mod encoder;
-mod encoder_open;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) mod hw_ffi;
 mod probe;
@@ -42,7 +41,6 @@ mod hw_ffi {
         _max_b_frames: u32,
         _gop: u32,
         _low_delay: bool,
-        _global_header: bool,
     ) {
     }
     pub(crate) struct VaapiUploadCtx;

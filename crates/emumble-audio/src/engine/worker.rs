@@ -1,8 +1,4 @@
-//! Real-time 10 ms DSP/mixing worker thread (`"emumble-audio-dsp"`).
-
-mod dsp_loop;
-mod speaker_buffers;
-mod telemetry;
+//! Real-time 10 ms DSP/mixing worker thread (`"emumble-audio-dsp"`) and snapshot publishing.
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -10,18 +6,21 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use emumble_core::error::EmumbleError;
+use emumble_core::lock_unpoisoned;
 
-use self::dsp_loop::{DspContext, StreamSlots};
-use self::telemetry::{
-    attempt_capture_recovery, attempt_playback_recovery, check_stream_errors, park_timeout,
-    publish_snapshots,
+use super::dsp_loop::{DspContext, StreamSlots};
+use super::recovery::{
+    attempt_recovery, check_stream_errors, open_capture_slot, open_playback_slot,
 };
-use super::recovery::{open_capture_slot, open_playback_slot};
-use super::state::{SharedEngineState, WorkerCommand};
-use crate::traits::{AudioEngineState, AudioStreamConfig};
+use super::{SharedEngineState, WorkerCommand};
+use crate::ports::AudioEngineHealth;
+use crate::traits::{
+    AudioCaptureStatus, AudioEngineState, AudioMeterSnapshot, AudioPlaybackStatus,
+    AudioStreamConfig,
+};
 
 const TELEMETRY_INTERVAL: Duration = Duration::from_millis(33);
-const QUANTUM_10MS: Duration = Duration::from_millis(10);
+pub(super) const QUANTUM_10MS: Duration = Duration::from_millis(10);
 
 pub(super) fn spawn_worker(
     shared: Arc<SharedEngineState>,
@@ -58,20 +57,21 @@ impl WorkerRuntime {
     }
 
     fn run(mut self) {
-        while self.drain_commands() {
-            let now = Instant::now();
+        loop {
             self.dsp_ctx.sync_config(&self.shared);
+            if !self.drain_commands() {
+                break;
+            }
+            let now = Instant::now();
             if check_stream_errors(&mut self.slots, now) {
                 self.refresh_engine_state_and_health();
             }
-            let cap_rec = attempt_capture_recovery(&self.shared, &mut self.slots, now);
-            let pb_rec = attempt_playback_recovery(
+            if attempt_recovery(
                 &self.shared,
                 &mut self.slots,
                 &mut self.next_playback_tick,
                 now,
-            );
-            if cap_rec || pb_rec {
+            ) {
                 self.refresh_engine_state_and_health();
             }
             self.process_audio(now);
@@ -80,8 +80,16 @@ impl WorkerRuntime {
                 publish_snapshots(&self.shared, &self.slots, &self.dsp_ctx, false);
             }
             let timeout = park_timeout(&self.slots, self.next_playback_tick);
-            let guard = self.shared.wake_lock.lock().expect("wake lock");
-            let _ = self.shared.wake_cv.wait_timeout(guard, timeout);
+            let mut pending = lock_unpoisoned(&self.shared.wake_lock);
+            if !*pending {
+                pending = self
+                    .shared
+                    .wake_cv
+                    .wait_timeout(pending, timeout)
+                    .unwrap_or_else(|e| e.into_inner())
+                    .0;
+            }
+            *pending = false;
         }
         self.teardown_all();
     }
@@ -205,5 +213,106 @@ impl WorkerRuntime {
         self.slots.playback_recovery = None;
         self.shared.set_engine_state(AudioEngineState::Stopped);
         publish_snapshots(&self.shared, &self.slots, &self.dsp_ctx, true);
+    }
+}
+
+fn publish_snapshots(
+    shared: &SharedEngineState,
+    slots: &StreamSlots,
+    dsp_ctx: &DspContext,
+    notify_health: bool,
+) {
+    let (out_rms, out_peak, limiter_engaged) = dsp_ctx.mixer.output_levels();
+    let meter = AudioMeterSnapshot {
+        input_rms: dsp_ctx.last_input_rms,
+        input_peak: dsp_ctx.last_input_peak,
+        output_rms: out_rms,
+        output_peak: out_peak,
+        transmitting: dsp_ctx.last_gate.transmitting,
+    };
+    let mixer_snap = dsp_ctx.mixer.snapshot();
+    let (cap_overruns, cap_underruns) = slots.capture_counters();
+    let pb_underruns = slots.playback_underruns();
+
+    let cap_status = AudioCaptureStatus {
+        active: slots.capture.is_some(),
+        device_id: slots.capture.as_ref().map(|s| s.stream.device_id.clone()),
+        config: slots
+            .capture
+            .as_ref()
+            .map(|s| s.stream.negotiated_config.clone())
+            .unwrap_or_else(AudioStreamConfig::default_capture),
+        ptt_active: dsp_ctx.last_gate.ptt_active,
+        vad_open: dsp_ctx.last_gate.vad_open,
+        transmitting: dsp_ctx.last_gate.transmitting,
+        underrun_count: cap_underruns,
+        overrun_count: cap_overruns,
+    };
+    let pb_status = AudioPlaybackStatus {
+        active: slots.playback.is_some(),
+        device_id: slots.playback.as_ref().map(|s| s.stream.device_id.clone()),
+        config: slots
+            .playback
+            .as_ref()
+            .map(|s| s.stream.negotiated_config.clone())
+            .unwrap_or_else(AudioStreamConfig::default_playback),
+        underrun_count: pb_underruns,
+        limiter_engaged,
+    };
+
+    let state = shared.engine_state();
+    let last_error = slots
+        .capture_recovery
+        .as_ref()
+        .map(|r| r.last_error.clone())
+        .or_else(|| {
+            slots
+                .playback_recovery
+                .as_ref()
+                .map(|r| r.last_error.clone())
+        })
+        .or_else(|| slots.last_fallback_note.clone());
+
+    let health = AudioEngineHealth {
+        running: matches!(
+            state,
+            AudioEngineState::Running | AudioEngineState::Degraded
+        ),
+        degraded: state == AudioEngineState::Degraded,
+        active_input_device: cap_status.device_id.clone(),
+        active_output_device: pb_status.device_id.clone(),
+        capture_active: cap_status.active,
+        playback_active: pb_status.active,
+        underrun_count: pb_underruns + cap_underruns,
+        overrun_count: cap_overruns,
+        last_error,
+    };
+
+    *lock_unpoisoned(&shared.meter_snapshot) = meter;
+    *lock_unpoisoned(&shared.mixer_snapshot) = mixer_snap.clone();
+    *lock_unpoisoned(&shared.capture_status) = cap_status;
+    *lock_unpoisoned(&shared.playback_status) = pb_status;
+    *lock_unpoisoned(&shared.health_snapshot) = health.clone();
+
+    if let Some(listener) = &dsp_ctx.cached_telemetry {
+        listener.on_meter(meter);
+        listener.on_mixer(mixer_snap);
+        if notify_health {
+            listener.on_health(health);
+        }
+    }
+}
+
+fn park_timeout(slots: &StreamSlots, next_playback_tick: Instant) -> Duration {
+    if slots.capture.is_some() {
+        Duration::from_millis(2)
+    } else if slots.playback.is_some() {
+        next_playback_tick
+            .saturating_duration_since(Instant::now())
+            .clamp(Duration::from_millis(1), Duration::from_millis(10))
+    } else if slots.capture_recovery.is_some() || slots.playback_recovery.is_some() {
+        Duration::from_millis(15)
+    } else {
+        Duration::from_millis(25)
     }
 }

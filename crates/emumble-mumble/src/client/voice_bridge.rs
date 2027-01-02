@@ -5,12 +5,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use emumble_core::events::AppEvent;
+use emumble_core::lock_unpoisoned;
 use mumble_client_protocol::voice::VoiceEvent;
 use mumble_client_protocol::{DisconnectReason, Event, Handle};
 use tokio::sync::mpsc;
 use tracing::warn;
 
-use super::config::LiveClientCore;
+use super::LiveClientCore;
 use crate::session::EventTranslator;
 
 pub(super) async fn start_voice_for_session(
@@ -59,7 +60,7 @@ pub(super) fn process_control_event(
         Event::Disconnected(reason) => Some(reason),
         other => {
             let (app_events, removed_sessions) = {
-                let mut tr = translator.lock().unwrap_or_else(|p| p.into_inner());
+                let mut tr = lock_unpoisoned(translator);
                 let app_events = tr.translate_event(other, Some(handle));
                 let removed = tr.drain_removed_sessions();
                 (app_events, removed)

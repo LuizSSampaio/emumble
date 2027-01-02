@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::error::{MAX_FPS, MAX_VIDEO_DIMENSION, MediaError, validate_non_empty_id};
+use super::{MAX_FPS, MAX_VIDEO_DIMENSION, MediaError, validate_non_empty_id};
 
 /// Kind of capturable visual source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -208,6 +208,18 @@ pub struct CapturedVideoFrame {
 }
 
 impl CapturedVideoFrame {
+    /// Validates frame metadata and verifies `data.len()` covers the required plane bytes.
+    pub fn validate(&self) -> Result<(), MediaError> {
+        let required = self.meta.required_buffer_bytes()?;
+        if self.data.len() < required {
+            return Err(MediaError::InvalidFrame(format!(
+                "frame buffer length {} is smaller than required {required} bytes",
+                self.data.len()
+            )));
+        }
+        Ok(())
+    }
+
     /// Constructs and validates a captured video frame.
     pub fn new(
         meta: VideoFrameMeta,
@@ -217,19 +229,14 @@ impl CapturedVideoFrame {
     ) -> Result<Self, MediaError> {
         let source_id = source_id.into();
         validate_non_empty_id("source_id", &source_id)?;
-        let required = meta.required_buffer_bytes()?;
-        if data.len() < required {
-            return Err(MediaError::InvalidFrame(format!(
-                "frame buffer length {} is smaller than required {required} bytes",
-                data.len()
-            )));
-        }
-        Ok(Self {
+        let frame = Self {
             meta,
             data,
             cursor_included,
             source_id,
-        })
+        };
+        frame.validate()?;
+        Ok(frame)
     }
 }
 

@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use emumble_core::lock_unpoisoned;
+
 use super::MockInner;
 use crate::ring::{AudioSpscConsumer, AudioSpscProducer};
 
@@ -42,7 +44,7 @@ pub(super) fn spawn_input_pump(
             while !stop.load(Ordering::Acquire) {
                 buf.fill(0.0);
                 {
-                    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut guard = lock_unpoisoned(&inner);
                     fill_input_frame(&mut guard, rate_hz, ch, frames_per_tick, &mut buf);
                 }
                 let _ = producer.push_samples_zero_alloc(&buf);
@@ -88,7 +90,6 @@ fn fill_input_frame(
 pub(super) fn spawn_output_pump(
     inner: Arc<Mutex<MockInner>>,
     stop: Arc<AtomicBool>,
-    _rate_hz: u32,
     channels: u16,
     frames_per_tick: usize,
     mut consumer: AudioSpscConsumer,
@@ -106,7 +107,7 @@ pub(super) fn spawn_output_pump(
                     buf[popped..].fill(0.0);
                 }
                 {
-                    let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut guard = lock_unpoisoned(&inner);
                     if popped > 0 {
                         guard.speaker_captured.extend_from_slice(&buf[..popped]);
                     }

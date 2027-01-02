@@ -112,17 +112,7 @@ impl SoundSettings {
 
     /// Returns whether `effect` should play under the master and per-sound toggles.
     pub fn effect_enabled(&self, effect: SoundEffect) -> bool {
-        if !self.enabled {
-            return false;
-        }
-        match effect {
-            SoundEffect::Connect => self.connect,
-            SoundEffect::Disconnect => self.disconnect,
-            SoundEffect::Mute => self.mute,
-            SoundEffect::Deafen => self.deafen,
-            SoundEffect::UserJoin => self.user_join,
-            SoundEffect::UserLeave => self.user_leave,
-        }
+        self.enabled && self.effect_toggle(effect)
     }
 
     /// Returns the individual toggle bound to `effect`, ignoring the master switch.

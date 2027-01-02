@@ -100,7 +100,7 @@ fn live_bridge_client_identity_crud_resolves_hashes_and_redacts_secrets() {
         let (exp_id, exp_fmt, exp_bytes) =
             ui.last_exported_identity.as_ref().expect("exported bytes");
         assert_eq!(exp_id, &generated.id);
-        let parsed = load_identity_for_tls(exp_bytes, (*exp_fmt).into(), Some(secret_pass))
+        let parsed = load_identity_for_tls(exp_bytes, *exp_fmt, Some(secret_pass))
             .expect("exported PKCS#12 loads with passphrase");
         assert_eq!(parsed.leaf_sha256_hex, generated.sha256_hex);
 
@@ -195,9 +195,8 @@ fn passphrase_protected_pkcs12_resolve_reexport_and_unlock() {
         ui.last_exported_identity.is_some()
     }));
     let (_, _, reexported) = ui.last_exported_identity.as_ref().expect("exported");
-    let loaded_b =
-        load_identity_for_tls(reexported, IdentityFormatDto::Pkcs12.into(), Some(pass_b))
-            .expect("re-exported p12 decrypts with pass_b");
+    let loaded_b = load_identity_for_tls(reexported, IdentityFormatDto::Pkcs12, Some(pass_b))
+        .expect("re-exported p12 decrypts with pass_b");
     assert_eq!(loaded_b.leaf_sha256_hex, meta.sha256_hex);
     bridge.shutdown();
 
