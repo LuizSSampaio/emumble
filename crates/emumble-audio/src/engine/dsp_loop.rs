@@ -216,7 +216,7 @@ impl DspContext {
             last_input_rms: 0.0,
             last_input_peak: 0.0,
             seen_dsp_gen: shared.dsp_generation.load(Ordering::Acquire),
-            seen_overrides_gen: shared.overrides_generation.load(Ordering::Acquire),
+            seen_overrides_gen: 0,
             seen_clear_seq: shared.clear_overrides_seq.load(Ordering::Acquire),
             seen_ports_gen: shared.ports_generation.load(Ordering::Acquire),
             seen_aux_gen: shared.aux_generation.load(Ordering::Acquire),

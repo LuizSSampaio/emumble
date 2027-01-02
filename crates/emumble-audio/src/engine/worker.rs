@@ -57,9 +57,12 @@ impl WorkerRuntime {
     }
 
     fn run(mut self) {
-        while self.drain_commands() {
-            let now = Instant::now();
+        loop {
             self.dsp_ctx.sync_config(&self.shared);
+            if !self.drain_commands() {
+                break;
+            }
+            let now = Instant::now();
             if check_stream_errors(&mut self.slots, now) {
                 self.refresh_engine_state_and_health();
             }

@@ -232,6 +232,7 @@ impl LiveAudioEngine {
         self.shared
             .overrides_generation
             .fetch_add(1, Ordering::Release);
+        self.shared.wake_worker();
     }
 
     /// Configures whether pinned-device disconnect recovery falls back to default after 1 s.
@@ -311,6 +312,7 @@ impl LiveAudioEngine {
         self.shared
             .overrides_generation
             .fetch_add(1, Ordering::Release);
+        self.shared.wake_worker();
         Ok(())
     }
 
