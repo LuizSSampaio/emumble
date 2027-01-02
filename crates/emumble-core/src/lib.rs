@@ -6,7 +6,7 @@ pub mod paths;
 pub mod permissions;
 pub mod storage;
 pub mod store;
-mod time;
+pub mod util;
 
 pub use config::{
     AppConfig, CURRENT_SCHEMA_VERSION, ServerBookmark, ServerCredential, SoundEffect, SoundSettings,
@@ -30,4 +30,7 @@ pub use ids::{IdentityId, ServerEndpointKey, ServerId, UserKey, UserOverrideKey}
 pub use paths::{AppPaths, TargetPlatform};
 pub use storage::{FileSensitivity, read_optional_bytes, read_optional_string, write_atomic};
 pub use store::ConfigStore;
-pub use time::current_unix_timestamp;
+pub use util::{
+    Redacted, current_unix_timestamp, lock_unpoisoned, sanitize_clamped, sanitize_sample,
+    validate_gain, validate_non_empty_id,
+};

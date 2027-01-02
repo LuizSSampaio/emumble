@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::config::IdentityFormat;
+use crate::config::{ClientIdentityMeta, IdentityFormat};
 use crate::ids::IdentityId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -10,30 +10,8 @@ pub enum ClientCertAlgorithmDto {
     Rsa2048,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum IdentityFormatDto {
-    Pem,
-    Pkcs12,
-}
-
-impl From<IdentityFormat> for IdentityFormatDto {
-    fn from(fmt: IdentityFormat) -> Self {
-        match fmt {
-            IdentityFormat::Pem => Self::Pem,
-            IdentityFormat::Pkcs12 => Self::Pkcs12,
-        }
-    }
-}
-
-impl From<IdentityFormatDto> for IdentityFormat {
-    fn from(fmt: IdentityFormatDto) -> Self {
-        match fmt {
-            IdentityFormatDto::Pem => Self::Pem,
-            IdentityFormatDto::Pkcs12 => Self::Pkcs12,
-        }
-    }
-}
+/// Alias for [`IdentityFormat`] eliminating the redundant mirror enum.
+pub type IdentityFormatDto = IdentityFormat;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientIdentitySummary {
@@ -44,4 +22,18 @@ pub struct ClientIdentitySummary {
     pub sha256_hex: String,
     pub format: IdentityFormatDto,
     pub has_passphrase: bool,
+}
+
+impl From<&ClientIdentityMeta> for ClientIdentitySummary {
+    fn from(meta: &ClientIdentityMeta) -> Self {
+        Self {
+            id: meta.id.clone(),
+            label: meta.label.clone(),
+            common_name: meta.common_name.clone(),
+            sha1_hex: meta.sha1_hex.clone(),
+            sha256_hex: meta.sha256_hex.clone(),
+            format: meta.format,
+            has_passphrase: meta.has_passphrase,
+        }
+    }
 }

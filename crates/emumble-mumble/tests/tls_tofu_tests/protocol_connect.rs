@@ -1,7 +1,6 @@
 //! Mutual TLS client cert auth and `mumble-client-protocol` TOFU connect tests.
 
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use emumble_core::ids::ServerEndpointKey;
@@ -61,7 +60,7 @@ async fn live_tls_client_cert_auth_and_protocol_connect_tofu() {
     store
         .trust_or_replace(&endpoint, &srv_details.to_summary())
         .unwrap();
-    let pins: SessionPinSet = Arc::new(Mutex::new(HashSet::new()));
+    let pins = SessionPinSet::new();
     let verifier = Arc::new(TofuServerCertVerifier::new(
         endpoint.clone(),
         store.clone(),
@@ -152,7 +151,7 @@ async fn live_tls_client_cert_auth_and_protocol_connect_tofu() {
     .err()
     .expect("unknown cert must be rejected");
     assert!(matches!(err, ConnectError::CertificateRejected(_)));
-    let (challenge, _) = pending.lock().unwrap().take().expect("challenge");
+    let (challenge, _) = pending.take().expect("challenge");
 
     empty_store
         .trust_or_replace(&endpoint, &challenge.cert)

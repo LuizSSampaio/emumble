@@ -1,20 +1,170 @@
-//! Multi-speaker 48 kHz live audio mixer with per-user gain/mute, auxiliary tracks, and soft limiting.
+//! Multi-speaker 48 kHz live audio mixer with per-user gain/mute, meters, and soft limiting.
 
-pub mod limiter;
-pub mod meters;
+use std::sync::Arc;
 
 use emumble_core::ids::UserKey;
+use emumble_core::sanitize_sample;
 
 use crate::ports::{AuxiliaryAudioTrack, SpeakerAudioFrame};
-use crate::sanitize::sanitize_sample;
+pub use crate::traits::STEREO_10MS_SAMPLES;
 use crate::traits::{
-    AudioError, AudioMixerSnapshot, DEFAULT_GAIN, INTERNAL_FRAME_SAMPLES_MONO, validate_gain,
+    AudioError, AudioMixerSnapshot, DEFAULT_GAIN, INTERNAL_FRAME_SAMPLES_MONO,
+    MIN_VAD_THRESHOLD_DB, MixerChannelState, validate_gain,
 };
-use limiter::SoftPeakLimiter;
-use meters::{SpeakerEntry, compute_rms_peak};
 
-/// Number of interleaved samples in a 10 ms 48 kHz stereo frame (`480 * 2`).
-pub const STEREO_10MS_SAMPLES: usize = INTERNAL_FRAME_SAMPLES_MONO * 2;
+const DEFAULT_LIMITER_THRESHOLD: f32 = 0.85;
+const DEFAULT_LIMITER_CEILING: f32 = 1.0;
+
+/// Minimum RMS/peak level required to mark a speaker channel as actively speaking.
+pub const SPEAKING_ACTIVITY_THRESHOLD: f32 = 1e-5;
+/// Floor dBFS returned for silence (shared with `MIN_VAD_THRESHOLD_DB`).
+pub const MIN_DBFS: f32 = MIN_VAD_THRESHOLD_DB;
+
+/// Soft-knee `tanh` peak limiter keeping mixed output strictly within `[-1.0, 1.0]`.
+#[derive(Debug, Clone, Copy)]
+pub struct SoftPeakLimiter {
+    threshold: f32,
+    ceiling: f32,
+}
+
+impl Default for SoftPeakLimiter {
+    fn default() -> Self {
+        Self::new(DEFAULT_LIMITER_THRESHOLD, DEFAULT_LIMITER_CEILING)
+    }
+}
+
+impl SoftPeakLimiter {
+    /// Creates a soft peak limiter with the supplied knee threshold and hard ceiling.
+    pub fn new(threshold: f32, ceiling: f32) -> Self {
+        let ceiling = if ceiling.is_finite() && ceiling > 0.0 {
+            ceiling
+        } else {
+            DEFAULT_LIMITER_CEILING
+        };
+        let threshold = if threshold.is_finite() && threshold > 0.0 && threshold < ceiling {
+            threshold
+        } else {
+            ceiling * DEFAULT_LIMITER_THRESHOLD
+        };
+        Self { threshold, ceiling }
+    }
+
+    /// Processes `samples` in place, sanitizing non-finite values and soft-limiting peaks.
+    ///
+    /// Returns `true` if any sample exceeded the limiter threshold and underwent compression.
+    pub fn process_in_place(&self, samples: &mut [f32]) -> bool {
+        let headroom = self.ceiling - self.threshold;
+        let mut engaged = false;
+
+        for sample in samples {
+            if !sample.is_finite() {
+                *sample = 0.0;
+                continue;
+            }
+            let abs = sample.abs();
+            if abs > self.threshold {
+                engaged = true;
+                let excess = (abs - self.threshold) / headroom;
+                let limited = (self.threshold + headroom * excess.tanh()).min(self.ceiling);
+                *sample = limited.copysign(*sample);
+            }
+        }
+
+        engaged
+    }
+}
+
+/// Computes finite `(rms, peak)` across `samples`, treating non-finite samples as `0.0`.
+pub fn compute_rms_peak(samples: &[f32]) -> (f32, f32) {
+    if samples.is_empty() {
+        return (0.0, 0.0);
+    }
+    let mut sum_sq = 0.0_f64;
+    let mut peak = 0.0_f32;
+    for &s in samples {
+        let v = sanitize_sample(s);
+        let abs = v.abs();
+        if abs > peak {
+            peak = abs;
+        }
+        sum_sq += f64::from(v) * f64::from(v);
+    }
+    let rms = (sum_sq / samples.len() as f64).sqrt() as f32;
+    (rms, peak)
+}
+
+/// Converts a linear RMS amplitude into decibels full scale clamped to `[-96.0, 0.0]`.
+pub fn rms_to_dbfs(rms: f32) -> f32 {
+    let safe_rms = if rms.is_finite() { rms.max(1e-6) } else { 1e-6 };
+    (20.0 * safe_rms.log10()).clamp(MIN_DBFS, 0.0)
+}
+
+#[derive(Debug, Clone)]
+struct SpeakerEntry {
+    user: UserKey,
+    gain: f32,
+    muted: bool,
+    speaking: bool,
+    rms: f32,
+    peak: f32,
+    frame_sum_sq: f64,
+    frame_samples: usize,
+}
+
+impl SpeakerEntry {
+    fn new(user: UserKey) -> Self {
+        Self {
+            user,
+            gain: DEFAULT_GAIN,
+            muted: false,
+            speaking: false,
+            rms: 0.0,
+            peak: 0.0,
+            frame_sum_sq: 0.0,
+            frame_samples: 0,
+        }
+    }
+
+    fn begin_frame(&mut self) {
+        self.speaking = false;
+        self.rms = 0.0;
+        self.peak = 0.0;
+        self.frame_sum_sq = 0.0;
+        self.frame_samples = 0;
+    }
+
+    fn record_sample(&mut self, sample: f32) {
+        let abs = sample.abs();
+        if abs > self.peak {
+            self.peak = abs;
+        }
+        self.frame_sum_sq += f64::from(sample) * f64::from(sample);
+        self.frame_samples += 1;
+    }
+
+    fn finish_frame(&mut self) {
+        if self.frame_samples > 0 {
+            self.rms = (self.frame_sum_sq / self.frame_samples as f64).sqrt() as f32;
+            self.speaking =
+                !self.muted && self.gain > 0.0 && self.rms > SPEAKING_ACTIVITY_THRESHOLD;
+        } else {
+            self.rms = 0.0;
+            self.peak = 0.0;
+            self.speaking = false;
+        }
+    }
+
+    fn to_channel_state(&self) -> MixerChannelState {
+        MixerChannelState {
+            user: self.user.clone(),
+            gain: self.gain,
+            muted: self.muted,
+            speaking: self.speaking,
+            rms: self.rms,
+            peak: self.peak,
+        }
+    }
+}
 
 /// Real-time 48 kHz stereo multi-speaker mixer with per-user overrides and soft peak limiting.
 pub struct MultiSpeakerMixer {
@@ -109,6 +259,29 @@ impl MultiSpeakerMixer {
         &mut self,
         speakers: &[SpeakerAudioFrame],
         aux_tracks: &[&dyn AuxiliaryAudioTrack],
+        out_48khz_stereo: &mut [f32],
+    ) -> Result<(f32, f32, bool), AudioError> {
+        self.mix_10ms_iter(speakers, aux_tracks.iter().copied(), out_48khz_stereo)
+    }
+
+    /// Zero-allocation variant accepting `Arc<dyn AuxiliaryAudioTrack>` slices directly.
+    pub(crate) fn mix_10ms_arcs(
+        &mut self,
+        speakers: &[SpeakerAudioFrame],
+        aux_tracks: &[Arc<dyn AuxiliaryAudioTrack>],
+        out_48khz_stereo: &mut [f32],
+    ) -> Result<(f32, f32, bool), AudioError> {
+        self.mix_10ms_iter(
+            speakers,
+            aux_tracks.iter().map(Arc::as_ref),
+            out_48khz_stereo,
+        )
+    }
+
+    fn mix_10ms_iter<'a>(
+        &mut self,
+        speakers: &[SpeakerAudioFrame],
+        aux_tracks: impl Iterator<Item = &'a dyn AuxiliaryAudioTrack>,
         out_48khz_stereo: &mut [f32],
     ) -> Result<(f32, f32, bool), AudioError> {
         if out_48khz_stereo.len() < STEREO_10MS_SAMPLES {

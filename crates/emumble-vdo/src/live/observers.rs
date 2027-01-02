@@ -1,4 +1,5 @@
-//! Observer factories bridging WebRTC publisher/viewer sessions to [`LiveVdoCoordinator`].
+//! Observer factories bridging WebRTC publisher/viewer sessions to
+//! [`LiveVdoCoordinator`](super::coordinator::LiveVdoCoordinator).
 
 use std::sync::Arc;
 

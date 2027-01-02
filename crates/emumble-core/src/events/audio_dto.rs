@@ -10,7 +10,7 @@ const CENTI_DB_MAX: f32 = 0.0;
 const DEFAULT_DBFS_CENTI: i16 = -9_600;
 
 /// Quantizes a normalized linear level `0.0..=1.0` to basis points `0..=10_000`.
-pub(crate) fn linear_to_bp(level: f32) -> u16 {
+fn linear_to_bp(level: f32) -> u16 {
     if !level.is_finite() || level <= 0.0 {
         return 0;
     }
@@ -213,24 +213,7 @@ pub struct AudioSettingsUpdateDto {
 
 impl Default for AudioSettingsUpdateDto {
     fn default() -> Self {
-        let def = AudioSettings::default();
-        Self {
-            input_device_id: def.input_device_id,
-            output_device_id: def.output_device_id,
-            transmission_mode: def.transmission_mode,
-            ptt_shortcut: def.ptt_shortcut,
-            ptt_release_delay_ms: def.ptt_release_delay_ms,
-            vad_threshold_centi_db: (def.vad_threshold_db * 100.0).round() as i16,
-            vad_attack_ms: def.vad_attack_ms,
-            vad_hold_ms: def.vad_hold_ms,
-            aec_enabled: def.aec_enabled,
-            noise_suppression_enabled: def.noise_suppression_enabled,
-            agc_enabled: def.agc_enabled,
-            master_output_gain_millis: (def.master_output_gain * 1000.0).round() as u16,
-            opus_bitrate_bps: def.opus_bitrate_bps,
-            opus_frame_ms: def.opus_frame_ms,
-            opus_vbr: def.opus_vbr,
-        }
+        Self::from_valid_settings(&AudioSettings::default())
     }
 }
 
@@ -239,7 +222,13 @@ impl TryFrom<&AudioSettings> for AudioSettingsUpdateDto {
 
     fn try_from(settings: &AudioSettings) -> Result<Self> {
         settings.validate()?;
-        Ok(Self {
+        Ok(Self::from_valid_settings(settings))
+    }
+}
+
+impl AudioSettingsUpdateDto {
+    fn from_valid_settings(settings: &AudioSettings) -> Self {
+        Self {
             input_device_id: settings.input_device_id.clone(),
             output_device_id: settings.output_device_id.clone(),
             transmission_mode: settings.transmission_mode,
@@ -255,11 +244,9 @@ impl TryFrom<&AudioSettings> for AudioSettingsUpdateDto {
             opus_bitrate_bps: settings.opus_bitrate_bps,
             opus_frame_ms: settings.opus_frame_ms,
             opus_vbr: settings.opus_vbr,
-        })
+        }
     }
-}
 
-impl AudioSettingsUpdateDto {
     pub fn to_audio_settings(&self) -> Result<AudioSettings> {
         let settings = AudioSettings {
             input_device_id: self.input_device_id.clone(),

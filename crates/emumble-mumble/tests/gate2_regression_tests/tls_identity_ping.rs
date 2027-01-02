@@ -1,5 +1,4 @@
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use emumble_core::events::{ConnectionPhase, NoopUiWaker};
@@ -39,7 +38,7 @@ fn malformed_certs_and_empty_chains_fail_cleanly_without_panicking() {
     ];
     let endpoint = ServerEndpointKey::new("127.0.0.1", 64738).unwrap();
     let store = Arc::new(InMemoryTofuStore::new());
-    let pins: SessionPinSet = Arc::new(Mutex::new(HashSet::new()));
+    let pins = SessionPinSet::new();
     let verifier = TofuServerCertVerifier::new(endpoint.clone(), store.clone(), pins.clone());
     let sname = ServerName::try_from("127.0.0.1".to_owned()).unwrap();
 
@@ -69,7 +68,7 @@ fn malformed_certs_and_empty_chains_fail_cleanly_without_panicking() {
         pem: String::new(),
     };
     assert!(!proto_verifier(&empty_chain_cert));
-    assert!(pending.lock().unwrap().is_none());
+    assert!(pending.take().is_none());
 }
 
 #[test]

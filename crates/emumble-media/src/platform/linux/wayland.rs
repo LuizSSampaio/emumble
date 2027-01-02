@@ -1,17 +1,13 @@
 //! Wayland `xdg-desktop-portal` + PipeWire [`ScreenCaptureHal`] implementation.
 
 mod mmap;
-mod pipewire_stream;
-mod pods;
+mod pipewire;
 mod portal;
-mod portal_dbus;
-mod portal_parse;
-mod process;
 
 use emumble_core::error::EmumbleError;
 use tokio::sync::mpsc;
 
-use self::pipewire_stream::{PipeWireVideoStream, start_pipewire_stream};
+use self::pipewire::{PipeWireStreamParams, PipeWireVideoStream, start_pipewire_stream};
 use self::portal::{PortalSessionHandle, open_portal_screencast};
 use crate::hal::{ActiveCaptureSession, CaptureSessionEvent, ScreenCaptureHal};
 use crate::platform::ScreenCaptureBackendKind;
@@ -106,17 +102,17 @@ impl ScreenCaptureHal for WaylandScreenCaptureHal {
         let fd = portal.pipewire_fd.try_clone().map_err(|err| {
             MediaError::BackendUnavailable(format!("failed to duplicate PipeWire fd: {err}"))
         })?;
-        let pipewire = start_pipewire_stream(
-            fd,
-            portal.node_id,
-            portal.pipewire_serial,
-            config.source_id.clone(),
-            config.target_fps,
-            config.include_cursor,
-            config.preferred_format,
+        let pipewire = start_pipewire_stream(PipeWireStreamParams {
+            pw_fd: fd,
+            node_id: portal.node_id,
+            pipewire_serial: portal.pipewire_serial,
+            source_id: config.source_id.clone(),
+            target_fps: config.target_fps,
+            include_cursor: config.include_cursor,
+            preferred_format: config.preferred_format,
             frame_tx,
             event_tx,
-        )?;
+        })?;
 
         Ok(Box::new(WaylandCaptureSession {
             source_id: config.source_id.clone(),

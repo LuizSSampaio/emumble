@@ -1,7 +1,9 @@
+//! Outbound Mumble voice packet sequence, target, and terminator tracking.
+
 use bytes::Bytes;
 use mumble_client_protocol::voice::{OutgoingAudio, VOICE_TARGET_MAX};
 
-use super::error::VoiceError;
+use super::{VoiceError, validate_frame_ms};
 
 /// Tracks outbound voice sequence stride (`frame_ms / 10`), target (`0` normal,
 /// `1..=30` whisper), and end-of-transmission `is_last` terminator emission.
@@ -17,10 +19,10 @@ pub struct OutboundPacketizer {
 impl OutboundPacketizer {
     /// Creates a packetizer for `10` ms (`frames = 1`) or `20` ms (`frames = 2`) frames.
     pub fn new(frame_ms: u16) -> Result<Self, VoiceError> {
-        let frames_per_packet = validate_frame_ms(frame_ms)?;
+        validate_frame_ms(frame_ms)?;
         Ok(Self {
             seq: 0,
-            frames_per_packet,
+            frames_per_packet: (frame_ms / 10) as u8,
             target: 0,
             positional: None,
             in_transmission: false,
@@ -29,7 +31,8 @@ impl OutboundPacketizer {
 
     /// Updates frame duration (`10` or `20` ms) and adjusts the sequence stride.
     pub fn set_frame_ms(&mut self, frame_ms: u16) -> Result<(), VoiceError> {
-        self.frames_per_packet = validate_frame_ms(frame_ms)?;
+        validate_frame_ms(frame_ms)?;
+        self.frames_per_packet = (frame_ms / 10) as u8;
         Ok(())
     }
 
@@ -85,15 +88,5 @@ impl OutboundPacketizer {
             return None;
         }
         Some(self.packetize(Bytes::new(), true))
-    }
-}
-
-fn validate_frame_ms(frame_ms: u16) -> Result<u8, VoiceError> {
-    match frame_ms {
-        10 => Ok(1),
-        20 => Ok(2),
-        other => Err(VoiceError::InvalidConfig(format!(
-            "unsupported Opus frame duration {other} ms (expected 10 or 20)"
-        ))),
     }
 }

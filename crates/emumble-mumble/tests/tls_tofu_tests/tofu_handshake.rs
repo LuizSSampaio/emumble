@@ -1,8 +1,7 @@
 //! Live TLS handshake & TOFU integration tests against `rcgen` mock TLS servers.
 
-use std::collections::HashSet;
 use std::net::IpAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use emumble_core::ids::ServerEndpointKey;
 use emumble_mumble::tls::cert_parse::extract_cert_details;
@@ -80,7 +79,7 @@ async fn live_tls_tofu_unknown_session_pin_remember_mismatch_and_expired_san_mis
     });
 
     let store = Arc::new(InMemoryTofuStore::new());
-    let pins: SessionPinSet = Arc::new(Mutex::new(HashSet::new()));
+    let pins = SessionPinSet::new();
     let sni = server_name_from_endpoint(&endpoint).unwrap();
 
     // 1. Unknown server cert -> ApplicationVerificationFailure + PendingTofuChallenge
@@ -110,9 +109,7 @@ async fn live_tls_tofu_unknown_session_pin_remember_mismatch_and_expired_san_mis
     assert!(san.contains(&"DNS:mismatched.invalid".to_owned()));
 
     // 2. Session-only pin accepts expired/SAN-mismatched self-signed cert over live TCP+TLS
-    pins.lock()
-        .unwrap()
-        .insert((endpoint.clone(), details1.sha256_hex.clone()));
+    pins.insert(&endpoint, details1.sha256_hex.clone()).unwrap();
     let verifier2 = Arc::new(TofuServerCertVerifier::new(
         endpoint.clone(),
         store.clone(),
@@ -124,7 +121,7 @@ async fn live_tls_tofu_unknown_session_pin_remember_mismatch_and_expired_san_mis
         .connect(sni.clone(), tcp2)
         .await
         .expect("session pin accepts handshake");
-    pins.lock().unwrap().clear();
+    pins.clear();
 
     // 3. Remembered pin accepts handshake too
     store

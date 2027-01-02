@@ -1,8 +1,7 @@
 //! Unit tests for X.509 certificate parsing and TOFU verification.
 
-use std::collections::HashSet;
 use std::net::IpAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use emumble_core::ids::ServerEndpointKey;
 use mumble_client_protocol::ServerCert;
@@ -121,7 +120,7 @@ fn tofu_verifier_handles_unknown_session_pin_match_and_mismatch() {
 
     let endpoint = ServerEndpointKey::new("voice.example.org", 64738).unwrap();
     let store = Arc::new(InMemoryTofuStore::new());
-    let pins: SessionPinSet = Arc::new(Mutex::new(HashSet::new()));
+    let pins = SessionPinSet::new();
     let verifier = TofuServerCertVerifier::new(endpoint.clone(), store.clone(), pins.clone());
     let server_name = ServerName::try_from("voice.example.org".to_owned()).unwrap();
 
@@ -142,13 +141,11 @@ fn tofu_verifier_handles_unknown_session_pin_match_and_mismatch() {
     assert_eq!(san, vec!["DNS:wrong-host.invalid"]);
 
     // Session pin accepts even expired & SAN-mismatched cert
-    pins.lock()
-        .unwrap()
-        .insert((endpoint.clone(), details1.sha256_hex.clone()));
+    pins.insert(&endpoint, details1.sha256_hex.clone()).unwrap();
     verifier
         .verify_server_cert(&cert1, &[], &server_name, &[], UnixTime::now())
         .expect("session pin must accept cert");
-    pins.lock().unwrap().clear();
+    pins.clear();
 
     // Persist pin -> Matched
     store
@@ -203,7 +200,7 @@ fn tofu_verifier_completes_tls_handshake_and_records_protocol_verifier_challenge
     store
         .trust_or_replace(&endpoint, &details.to_summary())
         .unwrap();
-    let pins: SessionPinSet = Arc::new(Mutex::new(HashSet::new()));
+    let pins = SessionPinSet::new();
     let verifier = Arc::new(TofuServerCertVerifier::new(
         endpoint.clone(),
         store,
@@ -249,7 +246,7 @@ fn tofu_verifier_completes_tls_handshake_and_records_protocol_verifier_challenge
         pem: String::new(),
     };
     assert!(!proto_verifier(&server_cert));
-    let (recorded, san) = pending.lock().unwrap().take().unwrap();
+    let (recorded, san) = pending.take().unwrap();
     assert_eq!(recorded.cert.sha256_hex, details.sha256_hex);
     assert_eq!(san, vec!["DNS:other.name"]);
 }

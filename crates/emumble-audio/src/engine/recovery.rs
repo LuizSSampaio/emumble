@@ -1,4 +1,4 @@
-//! Hot-plug stream slots and interruptible exponential-backoff disconnect recovery.
+//! Hot-plug stream slots, error draining, and exponential-backoff disconnect recovery.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -6,8 +6,10 @@ use std::time::{Duration, Instant};
 
 use emumble_core::error::EmumbleError;
 
-use super::state::SharedEngineState;
-use crate::hal::OpenedAudioStream;
+use super::SharedEngineState;
+use super::dsp_loop::StreamSlots;
+use super::worker::QUANTUM_10MS;
+use crate::hal::{OpenedAudioStream, StreamErrorSlot};
 use crate::resample::{CaptureResampler, PlaybackResampler};
 use crate::ring::{AudioSpscConsumer, AudioSpscProducer, spsc_ring};
 use crate::traits::{AudioDirection, AudioStreamConfig};
@@ -26,6 +28,15 @@ fn aligned_ring_capacity(rate_hz: u32, channels: u16, target_ms: usize) -> usize
         ch * 240
     };
     base.div_ceil(step) * step
+}
+
+fn new_error_channel() -> (StreamErrorSlot, Arc<AtomicBool>) {
+    (Arc::new(Mutex::new(None)), Arc::new(AtomicBool::new(false)))
+}
+
+fn aligned_scratch_len(raw_samples: usize, channels: u16) -> usize {
+    let ch = usize::from(channels.max(1));
+    raw_samples.max(1_024).div_ceil(ch) * ch
 }
 
 #[derive(Debug, Clone)]
@@ -58,20 +69,11 @@ impl RecoveryState {
     }
 }
 
-fn new_error_channel() -> (Arc<Mutex<Option<String>>>, Arc<AtomicBool>) {
-    (Arc::new(Mutex::new(None)), Arc::new(AtomicBool::new(false)))
-}
-
-fn aligned_scratch_len(raw_samples: usize, channels: u16) -> usize {
-    let ch = usize::from(channels.max(1));
-    raw_samples.max(1_024).div_ceil(ch) * ch
-}
-
 pub(super) struct CaptureStreamSlot {
     pub stream: OpenedAudioStream,
     pub consumer: AudioSpscConsumer,
     pub resampler: CaptureResampler,
-    pub error_msg: Arc<Mutex<Option<String>>>,
+    pub error_msg: StreamErrorSlot,
     pub error_notify: Arc<AtomicBool>,
     pub scratch_hw: Vec<f32>,
 }
@@ -80,7 +82,7 @@ pub(super) struct PlaybackStreamSlot {
     pub stream: OpenedAudioStream,
     pub producer: AudioSpscProducer,
     pub resampler: PlaybackResampler,
-    pub error_msg: Arc<Mutex<Option<String>>>,
+    pub error_msg: StreamErrorSlot,
     pub error_notify: Arc<AtomicBool>,
     pub scratch_hw: Vec<f32>,
 }
@@ -143,14 +145,14 @@ pub(super) fn open_playback_slot(
     })
 }
 
-pub(super) enum RecoveryTarget {
+enum RecoveryTarget {
     DefaultDevice,
     PinnedDevice(String),
     FallbackDefault { missing_id: String },
     Wait,
 }
 
-pub(super) fn resolve_recovery_target(
+fn resolve_recovery_target(
     shared: &SharedEngineState,
     direction: AudioDirection,
     desired: &AudioStreamConfig,
@@ -177,4 +179,141 @@ pub(super) fn resolve_recovery_target(
         };
     }
     RecoveryTarget::Wait
+}
+
+struct RecoverySlot<'a, S> {
+    desired: &'a mut Option<AudioStreamConfig>,
+    slot: &'a mut Option<S>,
+    recovery: &'a mut Option<RecoveryState>,
+    fallback_note: &'a mut Option<String>,
+}
+
+fn attempt_stream_recovery<S>(
+    shared: &SharedEngineState,
+    direction: AudioDirection,
+    label: &str,
+    target: RecoverySlot<'_, S>,
+    now: Instant,
+    open_fn: impl FnOnce(
+        &SharedEngineState,
+        &AudioStreamConfig,
+        Option<&str>,
+    ) -> Result<S, EmumbleError>,
+) -> bool {
+    let (Some(desired), Some(rec)) = (target.desired.as_mut(), target.recovery.as_mut()) else {
+        return false;
+    };
+    if now < rec.next_retry_at {
+        return false;
+    }
+
+    let (target_id, fallback_msg) =
+        match resolve_recovery_target(shared, direction, desired, rec, now) {
+            RecoveryTarget::DefaultDevice => (None, None),
+            RecoveryTarget::PinnedDevice(id) => (Some(id), None),
+            RecoveryTarget::FallbackDefault { missing_id } => (
+                None,
+                Some(format!(
+                    "{label} device '{missing_id}' disconnected; fell back to system default"
+                )),
+            ),
+            RecoveryTarget::Wait => {
+                rec.advance(now, format!("waiting for {label} device"));
+                return false;
+            }
+        };
+
+    match open_fn(shared, desired, target_id.as_deref()) {
+        Ok(slot) => {
+            if let Some(note) = fallback_msg {
+                desired.device_id = None;
+                *target.fallback_note = Some(note);
+            }
+            *target.slot = Some(slot);
+            *target.recovery = None;
+            true
+        }
+        Err(err) => {
+            rec.advance(now, err.to_string());
+            false
+        }
+    }
+}
+
+pub(super) fn attempt_recovery(
+    shared: &SharedEngineState,
+    slots: &mut StreamSlots,
+    next_playback_tick: &mut Instant,
+    now: Instant,
+) -> bool {
+    let cap_recovered = attempt_stream_recovery(
+        shared,
+        AudioDirection::Input,
+        "input",
+        RecoverySlot {
+            desired: &mut slots.desired_capture,
+            slot: &mut slots.capture,
+            recovery: &mut slots.capture_recovery,
+            fallback_note: &mut slots.last_fallback_note,
+        },
+        now,
+        open_capture_slot,
+    );
+    let pb_recovered = attempt_stream_recovery(
+        shared,
+        AudioDirection::Output,
+        "output",
+        RecoverySlot {
+            desired: &mut slots.desired_playback,
+            slot: &mut slots.playback,
+            recovery: &mut slots.playback_recovery,
+            fallback_note: &mut slots.last_fallback_note,
+        },
+        now,
+        open_playback_slot,
+    );
+    if pb_recovered {
+        *next_playback_tick = now + QUANTUM_10MS;
+    }
+    cap_recovered || pb_recovered
+}
+
+fn take_stream_error(
+    error_notify: &AtomicBool,
+    error_msg: &StreamErrorSlot,
+    fallback: &str,
+) -> Option<String> {
+    if !error_notify.swap(false, Ordering::AcqRel) {
+        return None;
+    }
+    Some(
+        error_msg
+            .try_lock()
+            .ok()
+            .and_then(|mut g| g.take())
+            .map_or_else(|| fallback.to_owned(), str::to_owned),
+    )
+}
+
+pub(super) fn check_stream_errors(slots: &mut StreamSlots, now: Instant) -> bool {
+    let mut changed = false;
+    if let Some(reason) = slots.capture.as_ref().and_then(|s| {
+        take_stream_error(&s.error_notify, &s.error_msg, "capture stream disconnected")
+    }) {
+        slots.retire_capture();
+        slots.capture_recovery = Some(RecoveryState::new(now, reason));
+        changed = true;
+    }
+    if let Some(reason) = slots.playback.as_ref().and_then(|s| {
+        take_stream_error(
+            &s.error_notify,
+            &s.error_msg,
+            "playback stream disconnected",
+        )
+    }) {
+        slots.retire_playback();
+        slots.playback_recovery = Some(RecoveryState::new(now, reason));
+        changed = true;
+    }
+    changed
 }

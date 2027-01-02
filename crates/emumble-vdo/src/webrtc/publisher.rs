@@ -20,7 +20,8 @@ pub type PublisherMetricsCb = Arc<dyn Fn(&str, WebRtcMetrics, String) + Send + S
 /// Callback invoked when a publisher peer closes (`stream_id`, `peer_uuid`, `reason`).
 pub type PublisherPeerClosedCb = Arc<dyn Fn(&str, &str, String) + Send + Sync>;
 
-/// Callbacks from a [`PublisherSession`] peer back into [`LiveVdoCoordinator`].
+/// Callbacks from a [`PublisherSession`] peer back into
+/// [`LiveVdoCoordinator`](crate::LiveVdoCoordinator).
 pub struct PublisherObserver {
     pub on_metrics: PublisherMetricsCb,
     pub on_peer_closed: PublisherPeerClosedCb,

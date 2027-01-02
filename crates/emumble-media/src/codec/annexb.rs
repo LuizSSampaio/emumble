@@ -107,65 +107,49 @@ pub(crate) fn contains_h264_idr(data: &[u8]) -> bool {
     contains_nal_type(data, 5)
 }
 
-/// Extracts Annex-B SPS (type 7) and PPS (type 8) NAL units from an in-band H.264 bitstream.
-pub(crate) fn extract_inband_h264_sps_pps(data: &[u8]) -> Vec<u8> {
-    let mut offsets = Vec::new();
-    let mut i = 0usize;
+fn find_start_code(data: &[u8], from: usize) -> Option<(usize, usize)> {
+    let mut i = from;
     while i + 3 < data.len() {
         if data[i] == 0 && data[i + 1] == 0 {
             if data[i + 2] == 1 {
-                offsets.push((i, i + 3));
-                i += 3;
-                continue;
+                return Some((i, i + 3));
             }
             if i + 4 < data.len() && data[i + 2] == 0 && data[i + 3] == 1 {
-                offsets.push((i, i + 4));
-                i += 4;
-                continue;
+                return Some((i, i + 4));
             }
         }
         i += 1;
     }
+    None
+}
+
+/// Iterates over Annex-B NAL unit payloads (excluding their start codes).
+fn iter_annexb_nals(data: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let mut next_start = find_start_code(data, 0);
+    std::iter::from_fn(move || {
+        let (_, nal_start) = next_start?;
+        let next = find_start_code(data, nal_start);
+        let nal_end = next.map_or(data.len(), |(pos, _)| pos);
+        next_start = next;
+        (nal_start < nal_end).then(|| &data[nal_start..nal_end])
+    })
+}
+
+/// Extracts Annex-B SPS (type 7) and PPS (type 8) NAL units from an in-band H.264 bitstream.
+pub(crate) fn extract_inband_h264_sps_pps(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
-    for (idx, &(_, nal_start)) in offsets.iter().enumerate() {
-        if nal_start >= data.len() {
-            continue;
-        }
-        let nal_type = data[nal_start] & 0x1f;
-        if nal_type != 7 && nal_type != 8 {
-            continue;
-        }
-        let nal_end = offsets.get(idx + 1).map_or(data.len(), |&(start, _)| start);
-        if nal_end > nal_start {
+    for nal in iter_annexb_nals(data) {
+        let nal_type = nal[0] & 0x1f;
+        if nal_type == 7 || nal_type == 8 {
             out.extend_from_slice(&START_CODE_4);
-            out.extend_from_slice(&data[nal_start..nal_end]);
+            out.extend_from_slice(nal);
         }
     }
     out
 }
 
 fn contains_nal_type(data: &[u8], target_nal_type: u8) -> bool {
-    let mut i = 0usize;
-    while i + 3 < data.len() {
-        if data[i] == 0 && data[i + 1] == 0 {
-            let nal_offset = if data[i + 2] == 1 {
-                Some(i + 3)
-            } else if i + 4 < data.len() && data[i + 2] == 0 && data[i + 3] == 1 {
-                Some(i + 4)
-            } else {
-                None
-            };
-            if let Some(off) = nal_offset {
-                if off < data.len() && (data[off] & 0x1f) == target_nal_type {
-                    return true;
-                }
-                i = off + 1;
-                continue;
-            }
-        }
-        i += 1;
-    }
-    false
+    iter_annexb_nals(data).any(|nal| (nal[0] & 0x1f) == target_nal_type)
 }
 
 #[cfg(test)]

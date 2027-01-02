@@ -27,42 +27,31 @@ pub enum UiDensity {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawUiSettings")]
 pub struct UiSettings {
-    #[serde(default)]
     pub theme: UiTheme,
     /// Selected custom color scheme id; `None` uses the built-in palette.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub color_scheme: Option<String>,
-    #[serde(default)]
     pub density: UiDensity,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub mute_shortcut: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub deafen_shortcut: Option<String>,
-    #[serde(default)]
     pub minimize_to_tray_on_close: bool,
     /// Opt-in automatic update checks against GitHub Releases (disabled by default).
-    #[serde(default)]
     pub auto_update: bool,
     /// Collect incoming notifications in the notification center (enabled by default).
-    #[serde(default)]
     pub notifications_enabled: bool,
     /// Show newly arriving notifications as toast popups (enabled by default).
-    #[serde(default)]
     pub toast_notifications: bool,
     /// Debug/advanced: show the read-only Mumble session summary card (hidden by default).
-    #[serde(default)]
     pub show_mumble_session_summary: bool,
     /// Debug/advanced: show the live Audio & Voice diagnostics panel (hidden by default).
-    #[serde(default)]
     pub show_audio_voice_panel: bool,
     /// Debug/advanced: show the Screen Share & Stream VDO.ninja debug panel (hidden by default).
-    #[serde(default)]
     pub show_vdo_debug_panel: bool,
     /// Show advanced screen sharing controls and technical diagnostics (hidden by default).
-    #[serde(default)]
     pub show_advanced_screen_share: bool,
     /// Whether the first-use setup wizard has been completed or skipped.
-    #[serde(default)]
     pub setup_wizard_completed: bool,
 }
 
@@ -109,20 +98,21 @@ struct RawUiSettings {
 
 impl Default for RawUiSettings {
     fn default() -> Self {
+        let d = UiSettings::default();
         Self {
-            theme: UiTheme::default(),
-            color_scheme: None,
-            density: UiDensity::default(),
-            mute_shortcut: None,
-            deafen_shortcut: None,
-            minimize_to_tray_on_close: false,
-            auto_update: false,
-            notifications_enabled: true,
-            toast_notifications: true,
-            show_mumble_session_summary: false,
-            show_audio_voice_panel: false,
-            show_vdo_debug_panel: false,
-            show_advanced_screen_share: false,
+            theme: d.theme,
+            color_scheme: d.color_scheme,
+            density: d.density,
+            mute_shortcut: d.mute_shortcut,
+            deafen_shortcut: d.deafen_shortcut,
+            minimize_to_tray_on_close: d.minimize_to_tray_on_close,
+            auto_update: d.auto_update,
+            notifications_enabled: d.notifications_enabled,
+            toast_notifications: d.toast_notifications,
+            show_mumble_session_summary: d.show_mumble_session_summary,
+            show_audio_voice_panel: d.show_audio_voice_panel,
+            show_vdo_debug_panel: d.show_vdo_debug_panel,
+            show_advanced_screen_share: d.show_advanced_screen_share,
             setup_wizard_completed: None,
         }
     }

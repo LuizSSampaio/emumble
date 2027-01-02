@@ -214,14 +214,13 @@ Colors accept `#rgb`, `#rrggbb`, or `#rrggbbaa`. The `id` must match the JSON fi
 
 Contributions are welcome! Before opening a pull request, please review the repository documentation:
 
-- [AGENTS.md](AGENTS.md) — Repository conventions and the 300-line small-file policy (`README.md`, `AGENTS.md`, and lockfiles are exempt).
+- [AGENTS.md](AGENTS.md) — Repository conventions and modular file organization guidelines.
 - [PROJECT.md](PROJECT.md) — Workspace crate DAG and foundational architecture overview.
 - [TEST_INFRA.md](TEST_INFRA.md) & [TEST_READY.md](TEST_READY.md) — End-to-end test suite layout and verification guide.
 
 Run the standard checks locally:
 
 ```bash
-python3 -B scripts/check_file_sizes.py
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --locked

@@ -30,15 +30,7 @@ pub(crate) fn initial_ui_from_startup(startup: &emumble_app::services::StartupCo
         ui.client_identities = store
             .identities()
             .iter()
-            .map(|meta| ClientIdentitySummary {
-                id: meta.id.clone(),
-                label: meta.label.clone(),
-                common_name: meta.common_name.clone(),
-                sha1_hex: meta.sha1_hex.clone(),
-                sha256_hex: meta.sha256_hex.clone(),
-                format: meta.format.into(),
-                has_passphrase: meta.has_passphrase,
-            })
+            .map(ClientIdentitySummary::from)
             .collect();
     }
     for (level, message) in &startup.notices {

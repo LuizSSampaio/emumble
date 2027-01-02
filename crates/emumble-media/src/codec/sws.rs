@@ -7,6 +7,7 @@ use ffmpeg_next::format::Pixel;
 use ffmpeg_next::frame::Video;
 
 use super::hw_ffi::SendSwsContext;
+use crate::capture::convert::copy_strided_rows;
 use crate::traits::{CapturedVideoFrame, DecodedVideoFrame, MediaError, PixelFormat};
 
 /// Cached `swscale` converter reused across frames while dimensions and formats stay constant.
@@ -106,15 +107,7 @@ impl SwsScaler {
 }
 
 fn copy_captured_to_av_frame(frame: &CapturedVideoFrame) -> Result<Video, EmumbleError> {
-    frame.meta.validate()?;
-    let required = frame.meta.required_buffer_bytes()?;
-    if frame.data.len() < required {
-        return Err(MediaError::InvalidFrame(format!(
-            "captured frame len {} < required {required}",
-            frame.data.len()
-        ))
-        .into());
-    }
+    frame.validate()?;
 
     let w = frame.meta.width;
     let h = frame.meta.height;
@@ -129,41 +122,39 @@ fn copy_captured_to_av_frame(frame: &CapturedVideoFrame) -> Result<Video, Emumbl
             };
             let mut av = Video::new(av_fmt, w, h);
             let dst_stride = av.stride(0);
-            let row_bytes = (w as usize) * 4;
-            let dst = av.data_mut(0);
-            for row in 0..h as usize {
-                let s_off = row * src_stride;
-                let d_off = row * dst_stride;
-                dst[d_off..d_off + row_bytes]
-                    .copy_from_slice(&frame.data[s_off..s_off + row_bytes]);
-            }
+            copy_strided_rows(
+                &frame.data,
+                src_stride,
+                av.data_mut(0),
+                dst_stride,
+                (w as usize) * 4,
+                h as usize,
+            );
             Ok(av)
         }
         PixelFormat::Nv12 => {
             let mut av = Video::new(Pixel::NV12, w, h);
             let w_usize = w as usize;
             let h_usize = h as usize;
-            {
-                let dst_y_stride = av.stride(0);
-                let dst_y = av.data_mut(0);
-                for row in 0..h_usize {
-                    let s_off = row * src_stride;
-                    let d_off = row * dst_y_stride;
-                    dst_y[d_off..d_off + w_usize]
-                        .copy_from_slice(&frame.data[s_off..s_off + w_usize]);
-                }
-            }
-            {
-                let uv_base = h_usize * src_stride;
-                let dst_uv_stride = av.stride(1);
-                let dst_uv = av.data_mut(1);
-                for row in 0..(h_usize / 2) {
-                    let s_off = uv_base + row * src_stride;
-                    let d_off = row * dst_uv_stride;
-                    dst_uv[d_off..d_off + w_usize]
-                        .copy_from_slice(&frame.data[s_off..s_off + w_usize]);
-                }
-            }
+            let dst_y_stride = av.stride(0);
+            copy_strided_rows(
+                &frame.data,
+                src_stride,
+                av.data_mut(0),
+                dst_y_stride,
+                w_usize,
+                h_usize,
+            );
+            let uv_base = h_usize * src_stride;
+            let dst_uv_stride = av.stride(1);
+            copy_strided_rows(
+                &frame.data[uv_base..],
+                src_stride,
+                av.data_mut(1),
+                dst_uv_stride,
+                w_usize,
+                h_usize / 2,
+            );
             Ok(av)
         }
     }
@@ -190,10 +181,13 @@ fn pack_rgba_tight(frame: &Video, width: u32, height: u32) -> Result<Vec<u8>, Em
     }
 
     let mut out = vec![0u8; total_bytes];
-    for row in 0..height as usize {
-        let s_off = row * src_stride;
-        let d_off = row * row_bytes;
-        out[d_off..d_off + row_bytes].copy_from_slice(&src[s_off..s_off + row_bytes]);
-    }
+    copy_strided_rows(
+        src,
+        src_stride,
+        &mut out,
+        row_bytes,
+        row_bytes,
+        height as usize,
+    );
     Ok(out)
 }

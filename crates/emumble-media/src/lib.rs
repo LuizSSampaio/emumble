@@ -17,7 +17,7 @@ mod tests;
 pub mod traits;
 
 pub use capture::LiveScreenCapture;
-pub use capture::preview::frame_to_preview_decoded;
+pub use capture::convert::frame_to_preview_decoded;
 pub use codec::{
     FfmpegVideoDecoder, FfmpegVideoEncoder, init_ffmpeg, probe_decoder_capabilities,
     probe_encoder_capabilities,
@@ -30,8 +30,8 @@ pub use loopback::LiveLoopbackEngine;
 pub use mock::{MockLoopbackHal, MockScreenCaptureHal};
 pub use pipeline::LiveMediaPipeline;
 pub use platform::{
-    DisplayServerKind, LoopbackBackendKind, LoopbackCaptureBackend, MediaPlatformInfo,
-    ScreenCaptureBackend, ScreenCaptureBackendKind, current_platform_media_info,
+    DisplayServerKind, LoopbackBackendKind, MediaPlatformInfo, ScreenCaptureBackendKind,
+    current_platform_media_info,
 };
 pub use stub::StubMediaPipeline;
 pub use traits::{

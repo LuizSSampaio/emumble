@@ -7,17 +7,17 @@ use std::time::Duration;
 use emumble_core::config::audio::AudioSettings;
 use emumble_core::error::EmumbleError;
 use emumble_core::events::{
-    AppEvent, BackendCommand, ConnectionPhase, NoopUiWaker, NoticeLevel, UiWaker,
+    AppEvent, BackendCommand, ConnectionPhase, NoopUiWaker, NoticeLevel, TrustedServerCertSummary,
+    UiWaker,
 };
 use emumble_core::ids::{IdentityId, ServerEndpointKey};
 use tokio::sync::mpsc;
 
-use super::config::CancelSignal;
-use super::{LiveMumbleClient, LiveMumbleConfig};
-use crate::tls::tofu::InMemoryTofuStore;
+use super::{CancelSignal, LiveMumbleClient, LiveMumbleConfig};
+use crate::tls::tofu::{InMemoryTofuStore, PendingTofuSlot};
 use crate::traits::{
     MumbleClient, MumbleConnectRequest, MumbleSessionControl, NoopClientIdentityProvider,
-    TofuResolution,
+    PendingTofuChallenge, TofuResolution,
 };
 
 struct CountingWaker(AtomicUsize);
@@ -150,12 +150,6 @@ async fn cancel_signal_wakes_immediately_even_if_cancelled_before_wait() {
 
 #[tokio::test]
 async fn resolve_tofu_accept_once_inserts_canonical_session_pin_key() {
-    use std::sync::Mutex;
-
-    use crate::tls::tofu::PendingTofuSlot;
-    use crate::traits::PendingTofuChallenge;
-    use emumble_core::events::TrustedServerCertSummary;
-
     let (tx, _rx) = mpsc::unbounded_channel();
     let client = LiveMumbleClient::new(
         Arc::new(InMemoryTofuStore::new()),
@@ -176,7 +170,7 @@ async fn resolve_tofu_accept_once_inserts_canonical_session_pin_key() {
     let canonical = ServerEndpointKey::new("localhost", 1).unwrap();
     let sha = "aa".repeat(32);
 
-    let pending_slot: PendingTofuSlot = Arc::new(Mutex::new(Some((
+    let pending_slot = PendingTofuSlot::with_initial(
         PendingTofuChallenge {
             endpoint: canonical.clone(),
             cert: TrustedServerCertSummary {
@@ -190,7 +184,7 @@ async fn resolve_tofu_accept_once_inserts_canonical_session_pin_key() {
             previous_sha256: None,
         },
         Vec::new(),
-    ))));
+    );
     let gen_id = client.core.current_generation();
     let _ = client.core.handle_certificate_rejected(
         gen_id,
@@ -204,6 +198,5 @@ async fn resolve_tofu_accept_once_inserts_canonical_session_pin_key() {
         .resolve_tofu(TofuResolution::accept_once(non_canonical, sha.clone()))
         .await;
 
-    let pins = client.core.session_pins.lock().unwrap();
-    assert!(pins.contains(&(canonical, sha)));
+    assert!(client.core.session_pins.contains(&canonical, &sha));
 }

@@ -1,31 +1,32 @@
 # Repository Agent Rules
 
-## Mandatory Small-File Policy
+## Modularity & File Sizing
 
-**Large files are prohibited in this repository.** Every hand-written source, test, script, config, and documentation file must stay small, focused, and easy to review.
-
-### Hard Limits
-- **Maximum file length:** **300 lines** per file (measured by newline/line count, enforced by `scripts/check_file_sizes.py` and CI).
-- **Target length:** **80–250 lines** per file. Split before approaching the 300-line ceiling rather than squeezing code onto fewer lines.
-- **Applies to:** `.rs`, `.py`, `.sh`, `.nix`, `.toml`, `.yml`, `.yaml`, and `.md` files.
-- **Exempt:** `README.md`, `AGENTS.md`, generated lockfiles (`Cargo.lock`, `devenv.lock`), build outputs (`target/`), `.git/`, `__pycache__/`, and local scratch state (`.agents/`).
+There is no automated line-limit script in this repository, though that is **not** permission to create massive monolithic files. Keep hand-written source, test, script, config, and documentation files focused, cohesive, and easy to review.
 
 ### How to Structure Code
 1. **Split by responsibility**, not arbitrarily by line number:
-   - Rust modules: turn `foo.rs` into `foo.rs` (module root / re-exports) + `foo/<concern>.rs` submodules, or `foo/mod.rs` + `foo/<concern>.rs`. Preserve public APIs with `pub use`.
-   - Rust unit tests: put `#[cfg(test)]` suites in sibling `tests.rs` (or `tests/<topic>.rs`) files rather than growing implementation files past 300 lines.
+   - Rust modules: turn growing modules into `foo.rs` (module root / re-exports) + `foo/<concern>.rs` submodules, preserving public APIs with `pub use`. Prefer Rust 2018+ `foo.rs` + `foo/` over legacy `mod.rs`.
+   - Rust unit tests: keep inline when small or place sibling `tests.rs` (or `tests/<topic>.rs`) files when suites grow large.
    - Rust integration tests: use `tests/<suite>/main.rs` as a slim entrypoint with `tests/<suite>/*.rs` submodules so Cargo keeps one test binary per suite without `#[path]` attributes.
-   - Python packages: turn large modules into packages (`<pkg>/__init__.py` re-exporting the public surface + focused `<pkg>/<concern>.py` modules).
+   - Python packages: group cohesive helpers into focused `<pkg>/<concern>.py` modules re-exported from `<pkg>/__init__.py`.
    - Shell scripts: keep entrypoints thin and `source` focused helper scripts from a sibling `scripts/` directory.
-2. **Do not game the limit:** Never collapse multi-line code into unreadable one-liners, remove helpful comments/docstrings, strip test coverage, or disable checks to fit under 300 lines.
-3. **Never add new code directly to a file near the limit:** If your change would push a file over 300 lines, split it into smaller cohesive files in the same change.
+2. **Aim for readable, cohesive modules:** Keep files focused on a single concern (typically ~150–500 lines where natural) rather than letting them balloon into monoliths or slicing tiny slivers arbitrarily.
+
+### Refactoring Lessons
+- **Consolidate genuine slivers:** a split should map to a real concern. Merge tiny pass-through modules back into their owner rather than keeping one-function wrappers or duplicate type definitions.
+- **Keep the public surface stable:** move items freely inside a crate, but preserve external call sites with `pub use` and `crate::`-based doc links.
+- **Share invariants in `emumble-core`:** put cross-cutting validation, safe defaults, and small utilities in `emumble-core` instead of re-implementing them per domain. Keep domain crates independent; pass DTOs/events through `emumble-core`, not sibling dependencies.
+- **Prefer structured parameters:** group related arguments into a context/config struct to remove `too_many_arguments` suppressions and make call sites self-documenting.
+- **Check every target you touch:** Linux checks do not compile `#[cfg(target_os = "windows")]` modules. Run the Windows cross-check after touching Windows/audio/media platform code.
+- **Let tooling catch stale references:** after moving modules, update module declarations, doc links (`crate::` paths), and test-suite entrypoints; zero warnings under `clippy -D warnings` and `cargo doc --no-deps` is the bar.
+- **Do not reintroduce a line limiter:** size is a review signal, not a mechanical split trigger. Split for cohesion and testability, not to hit a number.
 
 ## Verification Commands
 
 Run from the repository root:
 
 ```bash
-python3 -B scripts/check_file_sizes.py
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --locked

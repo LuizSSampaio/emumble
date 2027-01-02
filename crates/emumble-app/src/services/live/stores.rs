@@ -97,7 +97,7 @@ impl ClientIdentityProvider for ConfigClientIdentityProvider {
         };
 
         let cached_passphrase = self.passphrases.get(identity_id);
-        let loaded = load_identity_for_tls(&bytes, format.into(), cached_passphrase.as_deref())
+        let loaded = load_identity_for_tls(&bytes, format, cached_passphrase.as_deref())
             .map_err(|err| EmumbleError::Protocol(err.to_string()))?;
         Ok(Some(loaded))
     }

@@ -1,10 +1,12 @@
 //! Real-time CPAL stream data & error callbacks (zero allocation, zero blocking locks, zero logging).
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 
 use cpal::traits::DeviceTrait;
+use emumble_core::sanitize_clamped;
 
+use crate::hal::StreamErrorSlot;
 use crate::ring::{AudioSpscConsumer, AudioSpscProducer};
 use crate::traits::SampleFormat;
 
@@ -31,7 +33,7 @@ fn classify_cpal_error(kind: cpal::ErrorKind) -> Option<&'static str> {
 }
 
 pub(super) fn make_error_callback(
-    errors: Arc<Mutex<Option<String>>>,
+    errors: StreamErrorSlot,
     notify: Arc<AtomicBool>,
 ) -> impl FnMut(cpal::Error) + Send + 'static {
     move |err: cpal::Error| {
@@ -39,7 +41,7 @@ pub(super) fn make_error_callback(
             return;
         };
         if let Ok(mut guard) = errors.try_lock() {
-            *guard = Some(label.to_owned());
+            *guard = Some(label);
         }
         notify.store(true, Ordering::Release);
     }
@@ -62,7 +64,7 @@ pub(super) fn build_typed_input_stream(
     cfg: cpal::StreamConfig,
     format: SampleFormat,
     mut producer: AudioSpscProducer,
-    errors: Arc<Mutex<Option<String>>>,
+    errors: StreamErrorSlot,
     notify: Arc<AtomicBool>,
 ) -> Result<cpal::Stream, cpal::Error> {
     let err_cb = make_error_callback(errors, notify);
@@ -116,7 +118,7 @@ pub(super) fn build_typed_output_stream(
     cfg: cpal::StreamConfig,
     format: SampleFormat,
     mut consumer: AudioSpscConsumer,
-    errors: Arc<Mutex<Option<String>>>,
+    errors: StreamErrorSlot,
     notify: Arc<AtomicBool>,
 ) -> Result<cpal::Stream, cpal::Error> {
     let err_cb = make_error_callback(errors, notify);
@@ -141,12 +143,7 @@ pub(super) fn build_typed_output_stream(
                 for chunk in data[..usable].chunks_mut(chunk_len) {
                     let _ = consumer.pop_or_zero(&mut buf[..chunk.len()]);
                     for (dst, &src) in chunk.iter_mut().zip(buf.iter()) {
-                        let clamped = if src.is_finite() {
-                            src.clamp(-1.0, 1.0)
-                        } else {
-                            0.0
-                        };
-                        *dst = (clamped * 32_767.0).round() as i16;
+                        *dst = (sanitize_clamped(src) * 32_767.0).round() as i16;
                     }
                 }
                 data[usable..].fill(0);
@@ -162,12 +159,7 @@ pub(super) fn build_typed_output_stream(
                 for chunk in data[..usable].chunks_mut(chunk_len) {
                     let _ = consumer.pop_or_zero(&mut buf[..chunk.len()]);
                     for (dst, &src) in chunk.iter_mut().zip(buf.iter()) {
-                        let clamped = if src.is_finite() {
-                            f64::from(src.clamp(-1.0, 1.0))
-                        } else {
-                            0.0
-                        };
-                        *dst = (clamped * 2_147_483_647.0).round() as i32;
+                        *dst = (f64::from(sanitize_clamped(src)) * 2_147_483_647.0).round() as i32;
                     }
                 }
                 data[usable..].fill(0);

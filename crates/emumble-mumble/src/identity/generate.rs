@@ -2,7 +2,6 @@
 
 use std::fmt;
 
-use emumble_core::events::ClientCertAlgorithmDto;
 use mumble_client_protocol::ClientIdentity;
 use rcgen::{
     CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, KeyPair,
@@ -11,35 +10,12 @@ use rcgen::{
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use time::{Duration, OffsetDateTime};
 
-use super::IdentityError;
-use super::pem::export_pem_bundle;
 use super::pkcs12::export_pkcs12_bundle;
+use super::{IdentityError, export_pem_bundle};
 use crate::tls::cert_parse::cert_der_hashes;
 
 /// Supported asymmetric key algorithms for generated Mumble client certificates.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ClientKeyAlgorithm {
-    EcdsaP256,
-    Rsa2048,
-}
-
-impl From<ClientCertAlgorithmDto> for ClientKeyAlgorithm {
-    fn from(dto: ClientCertAlgorithmDto) -> Self {
-        match dto {
-            ClientCertAlgorithmDto::EcdsaP256 => Self::EcdsaP256,
-            ClientCertAlgorithmDto::Rsa2048 => Self::Rsa2048,
-        }
-    }
-}
-
-impl From<ClientKeyAlgorithm> for ClientCertAlgorithmDto {
-    fn from(alg: ClientKeyAlgorithm) -> Self {
-        match alg {
-            ClientKeyAlgorithm::EcdsaP256 => Self::EcdsaP256,
-            ClientKeyAlgorithm::Rsa2048 => Self::Rsa2048,
-        }
-    }
-}
+pub type ClientKeyAlgorithm = emumble_core::events::ClientCertAlgorithmDto;
 
 /// Newly generated self-signed client identity with PEM, optional PKCS#12, and leaf DER hashes.
 pub struct GeneratedClientIdentity {

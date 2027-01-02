@@ -11,10 +11,10 @@ use emumble_core::error::EmumbleError;
 use emumble_core::ids::UserKey;
 
 use super::{
-    AudioCaptureBackend, AudioDeviceDirection, AudioDeviceInfo, AudioDirection, AudioDspParams,
-    AudioEngine, AudioEngineState, AudioMeterSnapshot, AudioPlaybackBackend, AudioStreamConfig,
-    AudioTransmissionMode, MAX_HOLD_MS, MixerParticipantGain, SampleFormat, StubAudioEngine,
-    clamp_finite_gain, current_platform_audio_info, validate_gain,
+    AudioDeviceDirection, AudioDeviceInfo, AudioDirection, AudioDspParams, AudioEngine,
+    AudioEngineState, AudioMeterSnapshot, AudioStreamConfig, AudioTransmissionMode, MAX_HOLD_MS,
+    MixerParticipantGain, SampleFormat, StubAudioEngine, clamp_finite_gain,
+    current_platform_audio_info, validate_gain,
 };
 
 fn assert_send_sync_static<T: Send + Sync + 'static>() {}
@@ -63,8 +63,6 @@ fn traits_are_dyn_compatible_and_send_sync_static() {
     assert_send_sync_static::<StubAudioEngine>();
     assert_send_sync_static::<Box<dyn AudioEngine>>();
     assert_send_sync_static::<Arc<dyn AudioEngine>>();
-    assert_send_sync_static::<Box<dyn AudioCaptureBackend>>();
-    assert_send_sync_static::<Box<dyn AudioPlaybackBackend>>();
 
     let engine: Arc<dyn AudioEngine> = Arc::new(StubAudioEngine::new());
     assert_eq!(engine.engine_state(), AudioEngineState::Stopped);

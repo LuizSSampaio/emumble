@@ -1,19 +1,23 @@
-//! Linux media capture and loopback seam (Wayland Portal + PipeWire, X11 MIT-SHM).
+//! Linux media capture and loopback HALs (Wayland Portal + PipeWire, X11 MIT-SHM, PA/PW).
 
-mod backends;
 pub mod pa_loopback;
 pub mod pw_loopback;
 pub mod wayland;
 pub mod x11;
 
-pub use backends::{
-    LinuxLoopbackBackend, LinuxScreenCaptureBackend, UnsupportedScreenCaptureHal,
-    default_loopback_hal, default_screen_capture_hal,
+use std::sync::Arc;
+
+use emumble_core::error::EmumbleError;
+use tokio::sync::mpsc;
+use tracing::debug;
+
+use crate::hal::{
+    ActiveLoopbackSession, LoopbackHal, LoopbackSessionEvent, RawLoopbackChunk, ScreenCaptureHal,
 };
+use crate::traits::{LoopbackAudioConfig, LoopbackSourceInfo, MediaError, validate_non_empty_id};
 
-use crate::traits::{MediaError, VideoDecoderBackend, VideoEncoderBackend, validate_non_empty_id};
-
-use super::{DisplayServerKind, LoopbackBackendKind, MediaPlatformInfo, ScreenCaptureBackendKind};
+pub use super::UnsupportedScreenCaptureHal;
+use super::{DisplayServerKind, LoopbackBackendKind};
 
 /// Detected Linux display server protocol.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,9 +46,6 @@ impl LinuxDisplayServer {
 /// 3. Non-empty trimmed `WAYLAND_DISPLAY` -> `Wayland`
 /// 4. Non-empty trimmed `DISPLAY` -> `X11`
 /// 5. Otherwise `Unknown`
-///
-/// Note that in nested sessions where `XDG_SESSION_TYPE` is explicitly `"x11"` even
-/// while `WAYLAND_DISPLAY` is set, the explicit `XDG_SESSION_TYPE` wins.
 pub fn detect_display_server_from(
     wayland_display: Option<&str>,
     xdg_session_type: Option<&str>,
@@ -145,22 +146,64 @@ impl Default for LinuxLoopbackBackendConfig {
     }
 }
 
-/// Returns static metadata describing Linux media backend capabilities.
-pub fn platform_media_info() -> MediaPlatformInfo {
-    const SCREEN_BACKENDS: &[ScreenCaptureBackendKind] = &[
-        ScreenCaptureBackendKind::WaylandPortalPipeWire,
-        ScreenCaptureBackendKind::X11MitShm,
-    ];
-    const LOOPBACK_BACKENDS: &[LoopbackBackendKind] = &[
-        LoopbackBackendKind::PipeWireMonitor,
-        LoopbackBackendKind::PulseAudioMonitor,
-    ];
-    MediaPlatformInfo {
-        os: "linux",
-        display_server: detect_display_server().as_display_server_kind(),
-        screen_capture_backends: SCREEN_BACKENDS,
-        loopback_backends: LOOPBACK_BACKENDS,
-        encoder_priority: VideoEncoderBackend::fallback_order_for_linux(),
-        decoder_priority: VideoDecoderBackend::fallback_order_for_linux(),
+struct FallbackLoopbackHal {
+    primary: Arc<dyn LoopbackHal>,
+    fallback: Arc<dyn LoopbackHal>,
+}
+
+impl LoopbackHal for FallbackLoopbackHal {
+    fn backend_kind(&self) -> LoopbackBackendKind {
+        self.primary.backend_kind()
     }
+
+    fn enumerate_sources(&self) -> Result<Vec<LoopbackSourceInfo>, EmumbleError> {
+        match self.primary.enumerate_sources() {
+            Ok(sources) if !sources.is_empty() => Ok(sources),
+            Ok(_) => self.fallback.enumerate_sources(),
+            Err(err) => {
+                debug!("primary loopback enumerate failed, trying fallback: {err}");
+                self.fallback.enumerate_sources()
+            }
+        }
+    }
+
+    fn start_session(
+        &self,
+        config: &LoopbackAudioConfig,
+        raw_tx: mpsc::Sender<RawLoopbackChunk>,
+        event_tx: mpsc::Sender<LoopbackSessionEvent>,
+    ) -> Result<Box<dyn ActiveLoopbackSession>, EmumbleError> {
+        match self
+            .primary
+            .start_session(config, raw_tx.clone(), event_tx.clone())
+        {
+            Ok(session) => Ok(session),
+            Err(err) => {
+                debug!("primary loopback start_session failed, trying fallback: {err}");
+                self.fallback.start_session(config, raw_tx, event_tx)
+            }
+        }
+    }
+}
+
+/// Builds the default Linux [`ScreenCaptureHal`] for the detected display server.
+pub fn default_screen_capture_hal() -> Arc<dyn ScreenCaptureHal> {
+    match detect_display_server() {
+        LinuxDisplayServer::Wayland => {
+            Arc::new(wayland::WaylandScreenCaptureHal::new(Default::default()))
+        }
+        LinuxDisplayServer::X11 => Arc::new(x11::X11ScreenCaptureHal::new(Default::default())),
+        LinuxDisplayServer::Unknown => Arc::new(UnsupportedScreenCaptureHal::new(
+            "no active Wayland or X11 display server detected",
+        )),
+    }
+}
+
+/// Builds the default Linux [`LoopbackHal`] (PipeWire `.monitor` with PulseAudio fallback).
+pub fn default_loopback_hal() -> Arc<dyn LoopbackHal> {
+    let cfg = LinuxLoopbackBackendConfig::default();
+    Arc::new(FallbackLoopbackHal {
+        primary: Arc::new(pw_loopback::PipeWireLoopbackHal::new(cfg)),
+        fallback: Arc::new(pa_loopback::PulseAudioLoopbackHal::new(cfg)),
+    })
 }

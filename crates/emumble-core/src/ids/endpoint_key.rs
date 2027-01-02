@@ -93,6 +93,10 @@ impl ServerEndpointKey {
         })
     }
 
+    pub fn canonicalized(&self) -> Result<Self> {
+        Self::new(&self.host, self.port)
+    }
+
     pub fn host(&self) -> &str {
         &self.host
     }
